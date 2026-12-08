@@ -1,0 +1,317 @@
+"""Что делает ядро Colab: готовит окружение и запускает этапы отдельными процессами.
+
+Отдельный процесс гарантирует, что после обучения видеопамять свободна для vLLM.
+"""
+from __future__ import annotations
+
+import codecs
+import hashlib
+import io
+import json
+import os
+import re
+import select
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import supervise
+from .config import ADAPTER_CHECK, CODE_VERSION, DIMABSA_COMMIT, NCHELLWIG_COMMIT, RunConfig
+
+GPU_STAGES = ("llm_sft.train", "llm_sft.generate")
+OUT_OF_MEMORY = re.compile(r"out of memory|No available memory for the cache blocks|OutOfMemoryError", re.I)
+
+
+def sh(cmd: list, **kw) -> str:
+    r = subprocess.run([str(c) for c in cmd], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
+    if r.returncode:
+        raise RuntimeError(f"Команда {' '.join(map(str, cmd[:4]))} … завершилась с кодом {r.returncode}:\n{r.stdout[-3000:]}")
+    return r.stdout
+
+
+def code_version(code_dir, repo_dir) -> dict:
+    """Хэш скопированного кода и, если в репозитории доступен .git, коммит. Записывается рядом с кодом."""
+    code_dir, repo_dir, sha = Path(code_dir), Path(repo_dir), hashlib.sha256()
+    for path in sorted(p for p in code_dir.rglob("*") if p.is_file()):
+        if "__pycache__" not in path.parts and path.name != CODE_VERSION:
+            sha.update(f"{path.relative_to(code_dir).as_posix()}\0{hashlib.sha256(path.read_bytes()).hexdigest()}\n".encode())
+
+    def git(*args):
+        return subprocess.run(["git", "-c", "safe.directory=*", "-c", "core.fileMode=false", "-C", str(repo_dir), *args],
+                              capture_output=True, text=True, check=True, timeout=60,
+                              env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).stdout.strip()
+    commit = changed = None
+    if (repo_dir / ".git").exists():
+        try:
+            commit = git("rev-parse", "HEAD")
+            changed = bool(git("status", "--porcelain", "--", "src", "experiments/*/requirements.txt"))
+        except (OSError, subprocess.SubprocessError):
+            pass  # коммит — справка, версию однозначно задают хэш и копия кода
+    version = {"code_sha256": sha.hexdigest(), "git_commit": commit, "differs_from_commit": changed, "repo_dir": str(repo_dir)}
+    (code_dir / CODE_VERSION).write_text(json.dumps(version, ensure_ascii=False, indent=1), encoding="utf-8")
+    return version
+
+
+def describe_version(version: dict) -> str:
+    return (f"Код: {version['code_sha256'][:12]}, коммит: {(version['git_commit'] or 'неизвестен')[:12]}"
+            + (", есть незакоммиченные изменения" if version["differs_from_commit"] else ""))
+
+
+def save_code(cfg: RunConfig, code_dir) -> str:
+    """Копия кода в папке запуска, своя для каждой версии: этапы могли работать на разных. Возвращает строку для лога."""
+    version_file = Path(code_dir) / CODE_VERSION
+    if not version_file.exists():
+        return "Версия кода неизвестна"
+    version = json.loads(version_file.read_text(encoding="utf-8"))
+    shutil.copytree(code_dir, cfg.run_dir / "code" / version["code_sha256"][:12],
+                    ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
+    return describe_version(version)
+
+
+def clone_sparse(url: str, commit: str, paths: list[str], target) -> None:
+    """Только нужные файлы одного коммита: полная копия репозитория авторов весит 2.3 ГБ."""
+    target = Path(target)
+    if not (target / ".git").exists():
+        sh(["git", "init", "-q", target])
+        sh(["git", "-C", target, "remote", "add", "origin", url])
+    sh(["git", "-C", target, "sparse-checkout", "set", "--no-cone", *paths])
+    sh(["git", "-C", target, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit])
+    sh(["git", "-C", target, "checkout", "-q", "--detach", commit])
+    head = sh(["git", "-C", target, "rev-parse", "HEAD"]).strip()
+    if head != commit:
+        raise RuntimeError(f"{target}: получен коммит {head} вместо {commit}")
+
+
+def fetch_external(cfg: RunConfig) -> None:
+    ext = Path(cfg.external_dir)
+    clone_sparse("https://github.com/NilsHellwig/nchellwig-dimabsa", NCHELLWIG_COMMIT, ["/helper.py"],
+                 ext / "nchellwig-dimabsa")
+    clone_sparse("https://github.com/DimABSA/DimABSA2026", DIMABSA_COMMIT,
+                 [f"/task-dataset/track_a/subtask_{cfg.subtask}/{cfg.lang}/", "/evaluation_script/*.py"],
+                 ext / "DimABSA2026")
+
+
+def install_env(venv, requirements) -> Path:
+    """Отдельное окружение uv: пакеты самого Colab не трогаем, поэтому ядро перезапускать не нужно."""
+    venv, python = Path(venv), Path(venv) / "bin" / "python"
+    if shutil.which("uv") is None:
+        sh([sys.executable, "-m", "pip", "install", "-q", "uv==0.9.28"])
+    if not python.exists():  # папка без bin/python осталась от прерванного создания
+        sh(["uv", "venv", "--python", "3.12", *(["--clear"] if venv.exists() else []), venv])
+    env = {**os.environ, "UV_HTTP_TIMEOUT": "300"}
+    sh(["uv", "pip", "sync", "--python", python, "--only-binary", ":all:", requirements], env=env)
+    return python
+
+
+def freeze(python) -> str:
+    return sh(["uv", "pip", "freeze", "--python", python])
+
+
+def warn_if_gpu_busy(limit_mib: int = 1024, wait: float = 15) -> int | None:
+    """Предупреждает, если видеопамять занята до начала этапа. Чужие процессы не трогает."""
+    def smi(query: str) -> list[str]:
+        out = subprocess.run(["nvidia-smi", query, "--format=csv,noheader,nounits"], capture_output=True, text=True,
+                             check=True, timeout=60).stdout
+        return [line.strip() for line in out.splitlines() if line.strip()]
+    try:
+        deadline = time.time() + wait
+        while (used := int(smi("--query-gpu=memory.used")[0])) > limit_mib and time.time() < deadline:
+            time.sleep(1)  # память только что закончившегося этапа освобождается не сразу
+        if used > limit_mib:
+            owners = smi("--query-compute-apps=pid,process_name,used_memory")
+            print(f"ВНИМАНИЕ: до начала этапа занято {used / 1024:.1f} ГиБ видеопамяти другим процессом "
+                  f"({'; '.join(owners) or 'nvidia-smi не показывает каким'}). Этапу может не хватить памяти. Если это "
+                  "остаток прошлого запуска: «Среда выполнения» → «Перезапустить сеанс», затем выполните все ячейки.")
+        return used
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
+        return None
+
+
+def _read_lines(proc):
+    """Строки вывода этапа. Не ждёт вечно, если процесс закончился, а канал остался открыт у его потомка."""
+    decoder = io.IncrementalNewlineDecoder(codecs.getincrementaldecoder("utf-8")("replace"), translate=True)
+    poll, rest, deadline = select.poll(), "", None
+    poll.register(proc.stdout, select.POLLIN | select.POLLHUP)
+    while True:
+        if deadline is None and proc.poll() is not None:
+            deadline = time.time() + 5  # дочитать то, что уже лежит в канале
+        if poll.poll(500):
+            data = os.read(proc.stdout.fileno(), 65536)
+            if not data:
+                break
+            *lines, rest = (rest + decoder.decode(data)).split("\n")
+            yield from (line + "\n" for line in lines)
+        elif deadline is not None:
+            break
+        if deadline is not None and time.time() > deadline:
+            break
+    if rest:
+        yield rest + "\n"
+
+
+def _stop(proc) -> None:
+    """Завершает всё дерево этапа. Закрытый stdin — сигнал для supervise.py; если он сам не справился, делаем это здесь."""
+    try:
+        proc.stdin.close()
+        if proc.poll() is None:
+            proc.wait(25)
+    except subprocess.TimeoutExpired:
+        pass
+    finally:
+        left = supervise.stop_stage(proc.pid, grace=2)
+        if proc.poll() is None and proc.pid not in left:
+            proc.wait()
+        proc.stdout.close()
+        if left:
+            print(f"ВНИМАНИЕ: процессы этапа {left} не завершились, видеопамять может быть занята: перезапустите сеанс")
+
+
+def run_stage(python, src_dir, module: str, cfg: RunConfig, args: tuple = (), token: str | None = None,
+              store=None) -> None:
+    """Запускает python -m module CONFIG, показывает вывод и пишет его в лог. Токен есть только в окружении процесса."""
+    cfg_path = cfg.run_dir / "config.json"
+    cfg.save(cfg_path)
+    logs = cfg.run_dir / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    log_path = logs / f"{module.split('.')[-1]}_{time.strftime('%Y%m%d_%H%M%S')}.log"
+    env = {k: v for k, v in os.environ.items() if k != "YANDEX_DISK_TOKEN"}
+    env.update(PYTHONPATH=str(src_dir), PYTHONUNBUFFERED="1", PYTHONUTF8="1", MPLBACKEND="agg",
+               UNSLOTH_DISABLE_STATISTICS="1", TOKENIZERS_PARALLELISM="false", VLLM_NO_USAGE_STATS="1")
+    token = (token or "").strip()
+    if token:
+        env["YANDEX_DISK_TOKEN"] = token
+    code_line = save_code(cfg, Path(src_dir).parent)
+    if module in GPU_STAGES:
+        warn_if_gpu_busy()
+    tail, no_memory = [], False
+    proc = subprocess.Popen([str(python), "-I", "-X", "utf8", supervise.__file__,
+                             str(python), "-m", module, str(cfg_path), *map(str, args)],
+                            env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            bufsize=0, start_new_session=True)
+    try:
+        try:
+            with open(log_path, "w", encoding="utf-8") as f:
+                f.write(code_line + "\n")
+                for line in _read_lines(proc):
+                    if token:
+                        line = line.replace(token, "***")
+                    f.write(line)
+                    f.flush()
+                    tail = (tail + [line])[-30:]
+                    no_memory = no_memory or bool(OUT_OF_MEMORY.search(line))  # после причины vLLM пишет ещё десятки строк
+                    print(line, end="")
+            code = proc.wait()
+        finally:  # и при остановке ячейки: не оставлять процессы с занятой видеопамятью
+            _stop(proc)
+    finally:
+        if store is not None:
+            try:
+                store.upload_file(log_path, f"logs/{log_path.name}")
+            except Exception as e:
+                print(f"Лог не загружен на Диск: {e}")
+    if code:
+        hint = ""
+        if no_memory:
+            hint = " Не хватило видеопамяти: перезапустите среду и проверьте nvidia-smi."
+        elif code in (128 + 9, -9):
+            hint = " Процесс убит системой, обычно из-за нехватки оперативной памяти."
+        errors = [line.strip() for line in tail if re.match(r"[\w.]*(Error|Exception|Interrupt)\b.*:", line)]
+        reason = f"\n{errors[-1][:1500]}\n" if errors else " "
+        raise RuntimeError(f"{module} завершился с кодом {code}.{hint}{reason}Полный лог: {log_path}")
+
+
+def pack_results(cfg: RunConfig) -> Path:
+    """Архив без весов: конфигурация, метрики, предсказания, сырые ответы, логи, версии, копия кода."""
+    src, stage = cfg.run_dir, cfg.run_dir.parent / f"{cfg.run_name}_results"
+    shutil.rmtree(stage, ignore_errors=True)
+    for name in (f"results_genseed{cfg.gen_seed}", "logs"):
+        shutil.copytree(src / name, stage / name)
+    if (src / "code").exists():
+        shutil.copytree(src / "code", stage / "code")
+    for extra in ("environment.txt", "gpu.txt", "config.json", f"{cfg.answers_name}/{ADAPTER_CHECK}"):
+        if (src / extra).exists():
+            shutil.copy(src / extra, stage / Path(extra).name)
+    shutil.copy(src / "adapter" / "train_meta.json", stage / "train_meta.json")
+    archive = shutil.make_archive(str(stage), "zip", stage.parent, stage.name)
+    shutil.rmtree(stage)
+    return Path(archive)
+
+
+def download_base_model(python, cfg: RunConfig) -> None:
+    """Базовая модель закреплённого коммита, один раз для обучения и генерации."""
+    code = ("import sys; from huggingface_hub import snapshot_download; "
+            "print(snapshot_download(sys.argv[1], revision=sys.argv[2], local_dir=sys.argv[3]))")
+    sh([python, "-c", code, cfg.model["repo"], cfg.model["revision"], cfg.base_model_dir])
+
+
+def reset_smoke(cfg: RunConfig, store) -> None:
+    """Быстрая проверка каждый раз начинается с нуля. Обычный запуск эта функция не трогает."""
+    if not cfg.smoke_test or not cfg.run_name.endswith("_smoke"):
+        raise RuntimeError("Удалять можно только папку быстрой проверки")
+    for name in ("checkpoints", "adapter", cfg.answers_name, f"results_genseed{cfg.gen_seed}"):
+        shutil.rmtree(cfg.run_dir / name, ignore_errors=True)
+        if store is not None:
+            store.delete(name)
+
+
+def train(python, src_dir, cfg: RunConfig, token, store, physical_batch: int = 0) -> None:
+    """Обычный запуск — один процесс. Быстрая проверка останавливается на шаге 2 и продолжает с Диска."""
+    args = ("--physical-batch", physical_batch)
+    if cfg.smoke_test:
+        reset_smoke(cfg, store)
+        print("=== Быстрая проверка, часть 1: два шага с физическим батчем 1 и загрузка чекпойнта")
+        run_stage(python, src_dir, "llm_sft.train", cfg, ("--physical-batch", 1, "--stop-after", 2), token, store)
+        if store is not None:
+            shutil.rmtree(cfg.run_dir / "checkpoints")
+        print("=== Быстрая проверка, часть 2: продолжение с Диска с обычным физическим батчем")
+    run_stage(python, src_dir, "llm_sft.train", cfg, args, token, store)
+
+
+def publish_results(cfg: RunConfig, store, archive: Path) -> None:
+    folder = cfg.run_dir / f"results_genseed{cfg.gen_seed}"
+    store.upload_file(archive, archive.name)  # первым: в архиве есть всё остальное
+    files = [p for p in folder.iterdir() if p.is_file()]
+    for path in files:
+        store.upload_file(path, f"{folder.name}/{path.name}")
+    for name in ("environment.txt", "gpu.txt", "config.json"):
+        store.upload_file(cfg.run_dir / name, name)
+    print(f"На Диск загружены архив и файлы с результатами ({len(files)}), папка {cfg.remote_root}")
+
+
+def save_results(cfg: RunConfig, store, download) -> Path:
+    """Сначала архив и скачивание в браузер, потом Диск: его сбой не должен оставить без результатов."""
+    archive = pack_results(cfg)
+    print(f"{archive}: {archive.stat().st_size / 1e6:.1f} МБ")
+    try:
+        download(str(archive))
+    except Exception as e:
+        print(f"ВНИМАНИЕ: браузер не скачал архив ({type(e).__name__}). Скачайте его вручную: панель «Файлы», {archive}")
+    if store is not None:
+        try:
+            publish_results(cfg, store, archive)
+        except Exception as e:
+            line = "!" * 80
+            print(f"{line}\nВНИМАНИЕ: результаты НЕ загружены на Яндекс Диск: {e}\n"
+                  f"Архив есть только у вас в браузере и здесь: {archive}\n"
+                  f"Убедитесь, что он скачался, и выполните эту ячейку ещё раз.\n{line}")
+    return archive
+
+
+def show_metrics(cfg: RunConfig) -> dict:
+    m = json.loads((cfg.run_dir / f"results_genseed{cfg.gen_seed}" / "metrics.json").read_text(encoding="utf-8"))
+    for split, d in m["splits"].items():
+        o = d["official"]
+        print(f"{split}: {d['sentences']} предложений, {cfg.n_samples} ответов, предсказано кортежей {d['predicted_tuples']}")
+        print(f"  cF1 {o['cF1']:.4f}   cPrec {o['cPrecision']:.4f}   cRec {o['cRecall']:.4f}")
+        print(f"  удалено кортежей: {d['dropped_tuples']}, ответов без кортежей: {d['answers_without_tuples']}, "
+              f"разных текстов на предложение: {d['mean_distinct_texts_per_sentence']}")
+    if cfg.smoke_test:
+        print("Быстрая проверка: цифры ничего не значат, важно, что весь путь пройден.")
+    elif m["published_test_cf1"] and "test" in m["splits"]:
+        got, pub = m["splits"]["test"]["official"]["cF1"], m["published_test_cf1"]
+        print(f"Опубликовано (test, среднее по 5 сидам инференса): cF1 {pub:.4f}, у нас {got:.4f}, разница {got - pub:+.4f}")
+        if (cfg.model_key, cfg.lang, cfg.subtask, cfg.data_mode) == ("mistral-small-3.2-24b", "rus", 2, "train_dev"):
+            print("Ожидаемый диапазон воспроизведения 0.565–0.585: " + ("попали" if 0.565 <= got <= 0.585 else "НЕ попали"))
+    return m
