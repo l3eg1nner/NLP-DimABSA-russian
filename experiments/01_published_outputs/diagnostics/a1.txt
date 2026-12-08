@@ -1,0 +1,31 @@
+ST 2 sent 630 rev 192 gold 1310.0 dupkeys 0 cands 3681
+0 8M7G first-answers official 59.92 M 57.2 G 56.4 mean100 59.92
+0 7M8G first-answers official 59.45 M 57.2 G 56.4 mean100 59.13
+1 8M7G first-answers official 60.21 M 57.5 G 56.29 mean100 60.04
+1 7M8G first-answers official 59.86 M 57.5 G 56.29 mean100 59.22
+2 8M7G first-answers official 60.49 M 57.52 G 56.69 mean100 60.03
+2 7M8G first-answers official 59.75 M 57.52 G 56.69 mean100 59.34
+3 8M7G first-answers official 60.13 M 57.66 G 56.47 mean100 59.87
+3 7M8G first-answers official 59.66 M 57.66 G 56.47 mean100 59.19
+4 8M7G first-answers official 60.16 M 57.39 G 56.16 mean100 59.92
+4 7M8G first-answers official 59.69 M 57.39 G 56.16 mean100 59.16
+M cF1=57.45 F1=64.87 P=65.42 R=64.32 VA=88.57 n=1288.00 TP=842.60 dA=0.92
+G cF1=56.40 F1=63.21 P=62.10 R=64.35 VA=89.23 n=1357.40 TP=843.00 dA=0.86
+8M7G cF1=59.96 F1=67.36 P=70.28 R=64.68 VA=89.01 n=1205.74 TP=847.31 dA=0.89 vs M [2.57 1.32 3.85] vs G [3.62 2.2  5.04]
+7M8G cF1=59.21 F1=66.50 P=68.42 R=64.67 VA=89.04 n=1238.23 TP=847.23 dA=0.89 vs M [1.77 0.22 3.35] vs G [2.82 1.65 4.01]
+ST 3 sent 630 rev 192 gold 1310.0 dupkeys 0 cands 4282
+0 8M7G first-answers official 53.86 M 52.85 G 51.08 mean100 54.1
+0 7M8G first-answers official 53.51 M 52.85 G 51.08 mean100 53.5
+1 8M7G first-answers official 54.0 M 52.9 G 50.86 mean100 54.23
+1 7M8G first-answers official 53.31 M 52.9 G 50.86 mean100 53.57
+2 8M7G first-answers official 54.52 M 52.94 G 51.05 mean100 54.48
+2 7M8G first-answers official 53.78 M 52.94 G 51.05 mean100 53.6
+3 8M7G first-answers official 54.24 M 52.96 G 50.88 mean100 54.35
+3 7M8G first-answers official 53.47 M 52.96 G 50.88 mean100 53.57
+4 8M7G first-answers official 54.08 M 52.72 G 50.95 mean100 54.27
+4 7M8G first-answers official 53.53 M 52.72 G 50.95 mean100 53.56
+M cF1=52.87 F1=59.59 P=60.60 R=58.63 VA=88.72 n=1267.40 TP=768.00 dA=0.94
+G cF1=50.96 F1=56.97 P=57.36 R=56.60 VA=89.45 n=1292.60 TP=741.40 dA=0.86
+8M7G cF1=54.29 F1=60.87 P=65.04 R=57.21 VA=89.18 n=1152.27 TP=749.43 dA=0.90 vs M [1.41 0.13 2.69] vs G [3.32 1.71 4.98]
+7M8G cF1=53.56 F1=60.00 P=63.55 R=56.82 VA=89.27 n=1171.22 TP=744.31 dA=0.90 vs M [ 0.65 -1.04  2.3 ] vs G [2.56 1.25 3.91]
+дубли файлов 0 []
