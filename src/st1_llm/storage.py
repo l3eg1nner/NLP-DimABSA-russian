@@ -61,11 +61,14 @@ class Storage:
         else:
             path = Path(target)
             path.parent.mkdir(parents=True, exist_ok=True)
-            pending = path.with_suffix(path.suffix + ".tmp")
-            shutil.copy2(file, pending)
-            if sha256(pending) != sha256(file):
-                raise OSError(f"File verification failed for {target}")
-            pending.replace(path)
+            pending = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+            try:
+                shutil.copy2(file, pending)
+                if sha256(pending) != sha256(file):
+                    raise OSError(f"File verification failed for {target}")
+                pending.replace(path)
+            finally:
+                pending.unlink(missing_ok=True)
 
     def upload(self, path, relative):
         if self.local:
@@ -115,15 +118,33 @@ class Storage:
         else:
             shutil.copytree(self.target(relative), path, dirs_exist_ok=True)
 
+    def restore_checkpoint(self, path, relative, artifacts):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="restore-", dir=path.parent) as temp:
+            restored = Path(temp) / "checkpoint"
+            for name in artifacts:
+                file = Path(name)
+                if file.is_absolute() or ".." in file.parts:
+                    raise ValueError(f"Invalid checkpoint path: {name}")
+                self.get_file(restored / file, f"{relative}/{name}")
+            if inventory(restored) != artifacts:
+                raise OSError("Restored checkpoint differs from its manifest")
+            if path.exists():
+                shutil.rmtree(path)
+            restored.rename(path)
+
     def finish(self, path, relative):
         artifacts = inventory(path, {"manifest.json", "COMPLETED.json", "results.zip", "latest.json"})
         write_json(path / "manifest.json", {"artifacts": artifacts, "destination": self.target(relative)})
         with zipfile.ZipFile(path / "results.zip", "w", zipfile.ZIP_DEFLATED) as archive:
             for name in sorted(artifacts.keys() | {"manifest.json"}):
-                # Full predictions and checkpoint contents stay in private storage.
-                if (name.startswith(("checkpoints/", "predictions/", "validation_predictions/")) or
-                        "/checkpoints/" in name or "/predictions/" in name or
-                        Path(name).suffix in {".pt", ".pth", ".safetensors", ".bin", ".ckpt"}):
+                file = Path(name)
+                if ({"checkpoints", "validation_predictions"} & set(file.parts) or
+                        file.suffix in {".pt", ".pth", ".safetensors", ".bin", ".ckpt"}):
+                    continue
+                # Include official submission-format outputs for team evaluation.
+                if "predictions" in file.parts and (file.suffix != ".jsonl" or
+                                                    {"individual", "cv", "tuning"} & set(file.parts)):
                     continue
                 archive.write(path / name, name)
         archive_path = path / "results.zip"

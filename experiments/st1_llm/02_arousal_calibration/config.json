@@ -1,0 +1,12 @@
+{
+  "title": "Поправка arousal",
+  "intro": "CPU-постобработка сохранённых предсказаний этапа 01.",
+  "run_id": "calibration-01",
+  "dependencies": {
+    "1": "baseline-01"
+  },
+  "options": {
+    "device": "cpu",
+    "profile": "cpu"
+  }
+}

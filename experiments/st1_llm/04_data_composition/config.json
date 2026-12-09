@@ -1,0 +1,17 @@
+{
+  "title": "Состав обучения",
+  "intro": "Два TRAIN-фолда, сопоставимый бюджет шагов. Около 10–14 GPU-часов.",
+  "run_id": "composition-01",
+  "dependencies": {
+    "3": "backbones-01"
+  },
+  "options": {
+    "seeds": [
+      42
+    ],
+    "folds": [
+      0,
+      1
+    ]
+  }
+}

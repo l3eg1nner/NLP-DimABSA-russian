@@ -56,7 +56,7 @@ def log(path, value):
 
 
 def train_run(path, relative, storage, config, train, val=None, phase2=None, resume=True):
-    """Return local best model path and metrics; resume only from committed epoch snapshots."""
+    """Return local best model path and metrics; resume only from verified optimizer-step snapshots."""
     from transformers import get_linear_schedule_with_warmup
 
     path = Path(path)
@@ -66,25 +66,14 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
                        "phase2": split_hash(phase2) if phase2 is not None else None})
     last_pointer = path / "latest.json"
     storage_key = f"{relative}/resume"
-    if resume and not last_pointer.exists() and not storage.local:
-        try:
-            storage.get_file(last_pointer, f"{storage_key}/latest.json")
-        except (FileNotFoundError,):
-            pass
-        except Exception as error:
-            import subprocess
-            if not isinstance(error, subprocess.CalledProcessError) or error.returncode not in {3, 4}:
-                raise
+    if not last_pointer.exists():
+        storage.get_optional(last_pointer, f"{storage_key}/latest.json")
     old = load_json(last_pointer) if last_pointer.exists() else None
     if old and (not resume or old["identity"] != identity):
         raise ValueError(f"{path} already contains a different run. Choose a new run ID.")
     snapshot = path / "checkpoints" / f"slot{old['slot']}" if old else None
-    if snapshot and (not snapshot.is_dir() or not (snapshot / "state.pt").is_file()):
-        storage.restore(snapshot, f"{storage_key}/slot{old['slot']}")
-    if snapshot and old["inventory"] != inventory(snapshot):
-        storage.restore(snapshot, f"{storage_key}/slot{old['slot']}")
-        if old["inventory"] != inventory(snapshot):
-            raise OSError("Resume snapshot differs from its manifest")
+    if snapshot and (not snapshot.is_dir() or old["inventory"] != inventory(snapshot)):
+        storage.restore_checkpoint(snapshot, f"{storage_key}/slot{old['slot']}", old["inventory"])
     if snapshot and (snapshot / "train.log").is_file() and not (path / "train.log").exists():
         shutil.copy2(snapshot / "train.log", path / "train.log")
     if old and old["epoch"] == config["epochs"]:
@@ -118,7 +107,9 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
     scheduler = get_linear_schedule_with_warmup(optimizer, int(steps * recipe["warmup_fraction"]), steps)
     fallback = train.labels.mean(axis=0).tolist()
     best_score, history, global_step = math.inf, [], 0
-    start = 0
+    start, offset, prior_loss, prior_tokens, prior_seconds = 0, 0, 0., 0, 0.
+    slot = old["slot"] if old else 0
+    metrics = load_json(snapshot / "best_metrics.json") if snapshot and (snapshot / "best_metrics.json").exists() else None
     if snapshot:
         state = torch.load(snapshot / "state.pt", weights_only=True, map_location="cpu")
         optimizer.load_state_dict(state["optimizer"])
@@ -128,16 +119,57 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
         restore_rng(state["rng"])
         start, global_step = state["epoch"], state["global_step"]
         history, best_score = state["history"], state["best_score"]
+        offset = state.get("window", 0)
+        prior_loss, prior_tokens, prior_seconds = (state.get("loss_total", 0.), state.get("tokens", 0),
+                                                   state.get("seconds", 0.))
+        log(path / "train.log", f"Resuming at epoch {start + 1}, after batch {offset}, step {global_step}")
+
+    def checkpoint(epoch, window=0, loss_total=0., tokens=0, seconds=0., new_best=False):
+        nonlocal snapshot, slot
+        slot = 1 - slot
+        pending = path / "checkpoints" / f"slot{slot}.tmp"
+        current = path / "checkpoints" / f"slot{slot}"
+        if pending.exists():
+            shutil.rmtree(pending)
+        save_model(model, tokenizer, config, pending / "last")
+        if new_best:
+            shutil.copytree(pending / "last", pending / "best")
+        elif metrics is not None:
+            shutil.copytree(snapshot / "best", pending / "best")
+        if metrics is not None:
+            write_json(pending / "best_metrics.json", metrics)
+        write_json(pending / "history.json", history)
+        shutil.copy2(path / "train.log", pending / "train.log")
+        torch.save({"epoch": epoch, "window": window, "loss_total": loss_total,
+                    "tokens": tokens, "seconds": seconds, "global_step": global_step,
+                    "history": history, "best_score": best_score, "optimizer": optimizer.state_dict(),
+                    "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
+                    "rng": capture_rng()}, pending / "state.pt")
+        if current.exists():
+            shutil.rmtree(current)
+        pending.rename(current)
+        storage.upload(current, f"{storage_key}/slot{slot}")
+        pointer = {"epoch": epoch, "window": window, "slot": slot, "identity": identity,
+                   "inventory": inventory(current)}
+        candidate = path / "candidate.json"
+        write_json(candidate, pointer)
+        storage.put_file(candidate, f"{storage_key}/latest.json")
+        candidate.replace(last_pointer)
+        snapshot = current
+        print(f"Checkpoint verified | epochs complete {epoch} | batches in next epoch {window} "
+              f"| optimizer steps {global_step}", flush=True)
+
     collate = Batches(tokenizer, config)
     for epoch in range(start, epochs):
         data = schedule[epoch]
         model.train()
         order = np.random.default_rng(config["seed"] + epoch).permutation(len(data.inputs))
         order = order[:max_examples]
-        loss_total, tokens = 0., 0
-        start_time = time.monotonic()
+        loss_total, tokens = prior_loss, prior_tokens
+        start_time = last_checkpoint_time = time.monotonic()
         windows = math.ceil(len(order) / effective)
-        for step, window in enumerate(batch_windows(order, effective, config["microbatch"]), 1):
+        remaining = order[offset * effective:]
+        for step, window in enumerate(batch_windows(remaining, effective, config["microbatch"]), offset + 1):
             optimizer.zero_grad(set_to_none=True)
             window_size = sum(map(len, window))
             for indices in window:
@@ -169,44 +201,24 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
             if step == 1 or step % 25 == 0:
                 log(path / "train.log", f"Epoch {epoch + 1}/{epochs} | batches {step}/{windows} "
                                            f"| optimizer steps {global_step}")
+            now = time.monotonic()
+            if step < windows and now - last_checkpoint_time >= config.get("checkpoint_interval_seconds", 1200):
+                checkpoint(epoch, step, loss_total, tokens, prior_seconds + now - start_time)
+                last_checkpoint_time = time.monotonic()
         entry = {"epoch": epoch + 1, "loss": loss_total / len(order), "global_step": global_step,
-                 "examples": len(order), "tokens": tokens, "seconds": time.monotonic() - start_time}
+                 "examples": len(order), "tokens": tokens, "seconds": prior_seconds + time.monotonic() - start_time}
         if validation is not None:
             prediction, invalid = predict(model, tokenizer, config, validation.inputs, fallback)
             entry.update(scores(prediction, validation.labels), invalid=invalid)
         history.append(entry)
         log(path / "train.log", entry)
-        slot = (epoch + 1) % 2
-        pending = path / "checkpoints" / f"slot{slot}.tmp"
-        current = path / "checkpoints" / f"slot{slot}"
-        if pending.exists():
-            shutil.rmtree(pending)
-        save_model(model, tokenizer, config, pending / "last")
         score = entry.get("RMSE_VA", 0.)
-        if validation is None or config.get("select_last") or score < best_score:
+        new_best = validation is None or config.get("select_last") or score < best_score
+        if new_best:
             best_score = score
-            shutil.copytree(pending / "last", pending / "best")
             metrics = entry | {"fallback": fallback, "trainable_parameters": sum(p.numel() for p in parameters)}
-        else:
-            shutil.copytree(snapshot / "best", pending / "best")
-            metrics = load_json(snapshot / "best_metrics.json")
-        write_json(pending / "best_metrics.json", metrics)
-        write_json(pending / "history.json", history)
-        shutil.copy2(path / "train.log", pending / "train.log")
-        torch.save({"epoch": epoch + 1, "global_step": global_step, "history": history,
-                    "best_score": best_score, "optimizer": optimizer.state_dict(),
-                    "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(), "rng": capture_rng()}, pending / "state.pt")
-        if current.exists():
-            shutil.rmtree(current)
-        pending.rename(current)
-        storage.upload(current, f"{storage_key}/slot{slot}")
-        pointer = {"epoch": epoch + 1, "slot": slot, "identity": identity,
-                   "inventory": inventory(current)}
-        candidate = path / "candidate.json"
-        write_json(candidate, pointer)
-        storage.put_file(candidate, f"{storage_key}/latest.json")
-        candidate.replace(last_pointer)
-        snapshot = current
+        checkpoint(epoch + 1, new_best=new_best)
+        offset, prior_loss, prior_tokens, prior_seconds = 0, 0., 0, 0.
     write_json(path / "history.json", history)
     write_json(path / "best_metrics.json", metrics)
     del model, optimizer

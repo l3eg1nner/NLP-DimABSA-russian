@@ -1,6 +1,7 @@
 """Execute every notebook cell against an isolated, simulated Colab boundary."""
 import csv
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -47,6 +48,9 @@ def test_run_all_from_empty_runtime(stage, storage, tmp_path, monkeypatch):
             if "exp/st1-llm" in cmd:
                 assert "synthetic-credential" not in repr(cmd)
                 assert kwargs["env"]["GIT_CONFIG_VALUE_0"].startswith("Authorization: Basic ")
+                target = Path(cmd[-1]) / "src/st1_llm/colab.py"
+                target.parent.mkdir(parents=True)
+                shutil.copyfile("src/st1_llm/colab.py", target)
             else:
                 assert "https://github.com/DimABSA/DimABSA2026" in cmd
                 assert "env" not in kwargs
@@ -66,6 +70,8 @@ def test_run_all_from_empty_runtime(stage, storage, tmp_path, monkeypatch):
         assert options["profile"] == ("cpu" if stage == 2 else "auto")
         assert Path(kwargs["cwd"]).is_dir()
         if phase == "test":
+            assert "--defer-publish" in cmd
+        if phase == "archive":
             complete = output / STAGES[stage] / run_id
             complete.mkdir(parents=True)
             with (complete / "results.csv").open("w") as stream:
@@ -97,8 +103,9 @@ def test_run_all_from_empty_runtime(stage, storage, tmp_path, monkeypatch):
     assert (("mount", "/content/drive") in calls) == (storage != "yandex")
     assert len(downloads) == 1
     assert zipfile.is_zipfile(downloads[0])
-    destination = namespace["destination"]
-    assert calls.index(("prepare", destination)) < calls.index(("test", destination))
+    destination = namespace["session"].destination
+    assert (calls.index(("prepare", destination)) < calls.index(("test", destination)) <
+            calls.index(("archive", destination)))
     if storage == "yandex":
         assert (tmp_path / "rclone.conf").stat().st_mode & 0o777 == 0o600
         monkeypatch.delenv("RCLONE_CONFIG", raising=False)
@@ -128,3 +135,17 @@ def test_no_gpu_and_cpu_stage(monkeypatch):
     assert resolve_profile("auto", 2) == "cpu"
     with pytest.raises(RuntimeError, match="CUDA GPU"):
         resolve_profile("auto", 1)
+
+
+def test_phase_stream_records_failure(tmp_path):
+    from st1_llm.colab import Session
+
+    session = Session(tmp_path, 1, "test-run", STAGES[1], {}, {})
+    session.repo.mkdir()
+    log = tmp_path / "phase.log"
+    command = [sys.executable, "-u", "-c",
+               "import sys; print('visible output'); print('visible error', file=sys.stderr); sys.exit(12)",
+               "fixture-phase"]
+    with pytest.raises(RuntimeError, match="fixture-phase"):
+        session.stream("fixture-phase", command, log)
+    assert log.read_text().splitlines() == ["visible output", "visible error"]

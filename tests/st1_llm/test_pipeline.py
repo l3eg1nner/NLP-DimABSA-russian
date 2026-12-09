@@ -189,8 +189,9 @@ def test_notebook_schema_and_python(file):
         if cell.cell_type == "code":
             compile(cell.source, str(file), "exec")
             assert cell.outputs == []
-    assert 'phase("test", destination)' in notebook.cells[-1].source
-    assert "files.download(" in notebook.cells[-1].source
+    assert any('session.phase("test")' in cell.source for cell in notebook.cells)
+    assert 'session.phase("archive")' in notebook.cells[-1].source
+    assert "session.download(files)" in notebook.cells[-1].source
 
 
 @pytest.fixture
@@ -240,9 +241,17 @@ def test_full_baseline_and_calibration_on_synthetic_data(synthetic_workflow):
     baseline.prepare()
     assert (baseline.path / "selection.json").exists()
     assert not (baseline.path / "metrics" / "test.json").exists()
-    baseline.test()
+    baseline.test(publish=False)
+    assert not baseline.completed()
+    assert (baseline.path / "tested.json").is_file()
+    baseline.publish()
     assert baseline.completed()
-    assert (baseline.path / "results.zip").is_file()
+    import zipfile
+    with zipfile.ZipFile(baseline.path / "results.zip") as archive:
+        names = archive.namelist()
+        assert "code/source.zip" in names and "environment.txt" in names and "gpu.json" in names
+        assert any(name.endswith("test_raw.jsonl") for name in names)
+        assert not any(name.endswith((".pt", ".safetensors", ".full.json")) for name in names)
     fresh = output.parent / "fresh-session"
     reopened = protocol.Experiment(1, "tiny-baseline", options, {}, storage, fresh, fake_root)
     reopened.prepare()
@@ -336,8 +345,41 @@ def test_cv_composition_ensemble_and_generation_on_synthetic_data(synthetic_work
     selection = load_json(methods.path / "selection.json")
     assert {(trial["method"], trial["budget"]) for trial in selection["trials"]} == {
         ("regression", 5), ("regression", 10), ("generation", 1), ("generation", 3)}
-    for method in ("regression", "generation"):
-        assert all("dev_rmse" in trial for trial in selection["trials"] if trial["method"] == method)
-    assert selection["selected_method"] == min(selection["trials"], key=lambda trial: trial["dev_rmse"])["method"]
+    assert selection["selected_method"] == min(selection["trials"], key=lambda trial: trial["RMSE_VA"])["method"]
+    assert not (methods.path / "metrics" / "test.json").exists()
     methods.test()
     assert methods.completed()
+
+
+def test_resume_inside_epoch_preserves_training(tiny, tmp_path, monkeypatch):
+    data, config = tiny
+    train, val = (data.select([i < 5 for i in range(8)]), data.select([i >= 5 for i in range(8)]))
+    config |= {"epochs": 1, "checkpoint_interval_seconds": 0}
+    persistent = tmp_path / "persistent"
+    storage = Storage(str(persistent))
+    upload = storage.upload
+
+    def interrupt_before_epoch_end(path, relative):
+        if relative.endswith("slot0"):
+            raise OSError("interrupted during upload")
+        upload(path, relative)
+
+    monkeypatch.setattr(storage, "upload", interrupt_before_epoch_end)
+    with pytest.raises(OSError, match="interrupted"):
+        train_run(tmp_path / "first", "run", storage, config, train, val)
+    pointer = load_json(persistent / "run/resume/latest.json")
+    assert (pointer["epoch"], pointer["window"]) == (0, 1)
+    assert not (persistent / "run/resume/slot1/best").exists()
+    # An aborted newer transfer can leave files absent from the valid checkpoint manifest.
+    (persistent / "run/resume/slot1/extra.txt").write_text("stale upload")
+    monkeypatch.setattr(storage, "upload", upload)
+    resumed_path, metrics = train_run(tmp_path / "second", "run", storage, config, train, val)
+    clean_path, expected = train_run(tmp_path / "clean", "clean", Storage("local"), config, train, val)
+    assert metrics["RMSE_VA"] == pytest.approx(expected["RMSE_VA"], abs=1e-9)
+    assert metrics["loss"] == pytest.approx(expected["loss"], abs=1e-9)
+    assert metrics["global_step"] == expected["global_step"] == 2
+    resumed_model, tokenizer = load_model(config, resumed_path)
+    clean_model, clean_tokenizer = load_model(config, clean_path)
+    actual, _ = predict(resumed_model, tokenizer, config, val.inputs, [5, 5])
+    expected, _ = predict(clean_model, clean_tokenizer, config, val.inputs, [5, 5])
+    assert actual == pytest.approx(expected, abs=1e-9)

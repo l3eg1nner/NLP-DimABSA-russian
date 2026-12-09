@@ -14,16 +14,13 @@ import time
 import numpy as np
 
 from . import calibration as cal
+from .catalog import STAGES, definition
 from .data import (CORPORA, DATA_REVISION, TRANSLATIONS, audit, digest,
                    exclude_heldout_train, fold_manifest, load, source, split_train)
 from .evaluation import official, scores, write_json, write_predictions
 from .storage import Storage, load_json, sha256
 from .recipe import training_recipe
 
-STAGES = {
-    1: "01_teleai_baseline", 2: "02_arousal_calibration", 3: "03_backbone_comparison",
-    4: "04_data_composition", 5: "05_final_ensemble", 6: "06_regression_vs_generation",
-}
 TELEAI = dict(zip(CORPORA, [1.2425, 1.2139, .6581, .5561, 1.2456, 1.3234,
                            1.7662, .4866, .6103, .9265], strict=True))
 PAI = dict(zip(TRANSLATIONS, [1.2190, 1.1888, 1.5294], strict=True))
@@ -223,6 +220,7 @@ class Experiment:
             "seed": seed, "epochs": 1 if self.smoke else epochs,
             "examples_per_epoch": 64 if self.smoke else budget,
             "code_revision": self.identity["code_revision"], "recipe": training_recipe(method),
+            "checkpoint_interval_seconds": self.options.get("checkpoint_interval_seconds", 1200),
         }
 
     def train(self, name, config, train, val=None, phase2=None):
@@ -496,8 +494,9 @@ class Experiment:
                              for name in candidates}
         rows = []
         selected_folds = self.options["folds"]
-        required_folds = list(range(5)) if self.stage == 3 else [0, 1]
-        required_seeds = [42, 43] if self.stage == 3 else [42]
+        grid = definition(self.stage)["options"]
+        required_folds = grid.get("folds", list(range(5)))
+        required_seeds = grid["seeds"]
         for fold in required_folds:
             budgets = []
             splits = {}
@@ -565,28 +564,25 @@ class Experiment:
         train, val, _ = split_train(data, seed, folds, None)
         groups, choices = {}, {}
         trials = []
-        dev_inputs = load(self.root, RUS, "dev", labels=False)
-        for method, candidates in (("regression", (5, 10)), ("generation", (1, 3))):
+        budgets = self.options.get("method_budgets") or definition(6)["options"]["method_budgets"]
+        for method in ("regression", "generation"):
+            candidates = budgets[method]
             for epochs in candidates:
                 trial = self.train(f"{method}-{epochs}", self.config(model, method, seed, epochs) | {"select_last": True},
                                    train, val)
-                file = self.path / "predictions" / "tuning" / f"{method}-{epochs}.jsonl"
-                prediction = self.infer(trial, file, dev_inputs)
-                dev = self.evaluate(f"tuning-{method}-{epochs}", "dev", RUS[0], "raw", prediction)
-                trials.append({"method": method, "budget": epochs, **trial["metrics"],
-                               "dev_rmse": dev["RMSE_VA"], "dev_artifact": dev["artifact"]})
-                write_json(self.path / "dev_trials.json", trials)
+                trials.append({"method": method, "budget": epochs, **trial["metrics"]})
+                write_json(self.path / "validation_trials.json", trials)
             best = min((x for x in trials if x["method"] == method),
-                       key=lambda x: (x["dev_rmse"], x["budget"]))
+                       key=lambda x: (x["RMSE_VA"], x["budget"]))
             choices[method] = best
             chosen = best["epoch"]
             groups[method] = [self.train(f"{method}-selected", self.config(model, method, seed, chosen), data)]
-        winner = min(choices, key=lambda x: choices[x]["dev_rmse"])
+        winner = min(choices, key=lambda x: choices[x]["RMSE_VA"])
         return {"selected_model": model, "selected_method": winner, "selected_corpora": corpora,
-                "epochs": choices[winner]["epoch"], "reason": "Lowest official rus ST1 DEV RMSE among fixed budgets on a shared TRAIN split",
+                "epochs": choices[winner]["epoch"], "reason": "Lowest RMSE among fixed budgets on shared internal TRAIN validation",
                 "trials": trials}, groups, TRANSLATIONS
 
-    def test(self):
+    def test(self, publish=True):
         if self.completed():
             return
         if (self.path / "partial.json").exists():
@@ -599,6 +595,10 @@ class Experiment:
             raise ValueError("TEST configuration differs from the frozen selection")
         if self.smoke:
             print("Smoke runs omit official TEST.")
+            return
+        if (self.path / "tested.json").exists():
+            if publish:
+                self.publish()
             return
         records = []
         if self.stage == 2:
@@ -660,5 +660,49 @@ class Experiment:
             writer = csv.DictWriter(file, fields, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(result)
+        evaluated = ["selection.json", "metrics/dev.json", "metrics/test.json", "results.csv"]
+        write_json(self.path / "tested.json",
+                   {name: sha256(self.path / name) for name in evaluated})
+        if publish:
+            self.publish()
+
+    def publish(self):
+        if self.completed():
+            return
+        if self.smoke or (self.path / "partial.json").exists():
+            return
+        tested_file = self.path / "tested.json"
+        if not tested_file.is_file():
+            raise FileNotFoundError("Run official TEST before publishing.")
+        tested = load_json(tested_file)
+        if any(sha256(self.path / name) != checksum for name, checksum in tested.items()):
+            raise ValueError("Frozen selection or evaluation files changed after TEST.")
+        self.record_environment()
         self.storage.finish(self.path, self.relative)
         print(f"Completed: {self.storage.target(self.relative)}", flush=True)
+
+    def record_environment(self):
+        code = self.path / "code"
+        code.mkdir(exist_ok=True)
+        revision = self.identity["code_revision"]
+        paths = ["src/st1_llm", "scripts/st1_llm", "configs/st1_llm", "AGENTS.md",
+                 "research/directions/00_common.md", "research/directions/01_st1_llm_head_calibration.md"]
+        for path in (f"experiments/st1_llm/{STAGES[self.stage]}",
+                     f"notebooks/st1_{STAGES[self.stage]}.ipynb"):
+            if subprocess.run(["git", "cat-file", "-e", f"{revision}:{path}"],
+                              capture_output=True).returncode == 0:
+                paths.append(path)
+        tracked_paths = [path for path in paths if git(Path.cwd(), "ls-tree", revision, path)]
+        if tracked_paths:
+            archive = code / "source.zip"
+            subprocess.run(["git", "archive", "--format=zip", "-o", str(archive),
+                            revision, "--", *tracked_paths], check=True)
+            write_json(code / "version.json", {"commit": revision, "source_sha256": sha256(archive)})
+        environment = load_json(self.path / "environment.json")
+        (self.path / "environment.txt").write_text(
+            "\n".join(sorted({f"{pkg.metadata['Name']}=={pkg.version}"
+                              for pkg in importlib.metadata.distributions() if pkg.metadata["Name"]})) + "\n",
+            encoding="utf-8")
+        hardware = {key: environment[key] for key in ("profile", "gpu", "vram_bytes", "cuda", "precision")
+                    if key in environment}
+        write_json(self.path / "gpu.json", hardware)

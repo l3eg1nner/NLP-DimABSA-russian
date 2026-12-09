@@ -3,11 +3,13 @@
 import argparse
 from pathlib import Path
 import re
+import shutil
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from st1_llm.protocol import Experiment, STAGES, dependency_artifact, load_dependency, preflight
+from st1_llm.catalog import STAGES, definition
+from st1_llm.protocol import Experiment, dependency_artifact, load_dependency, preflight
 from st1_llm.hardware import resolve_profile
 from st1_llm.storage import Storage, load_json
 from st1_llm.evaluation import write_json
@@ -15,7 +17,7 @@ from st1_llm.evaluation import write_json
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("preflight", "storage-check", "prepare", "test", "all"))
+    parser.add_argument("phase", choices=("preflight", "storage-check", "prepare", "test", "archive", "save-logs", "all"))
     parser.add_argument("--stage", type=int, choices=STAGES, required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--options", type=Path)
@@ -23,18 +25,30 @@ def main():
     parser.add_argument("--data", type=Path, default=Path("external/DimABSA2026"))
     parser.add_argument("--output", type=Path, default=Path("outputs/st1_llm"))
     parser.add_argument("--storage", default="local")
+    parser.add_argument("--session-logs", type=Path)
+    parser.add_argument("--defer-publish", action="store_true")
     args = parser.parse_args()
+    if "__" in args.run_id or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.run_id):
+        parser.error("Invalid run ID")
+    relative_run = f"{STAGES[args.stage]}/{args.run_id}"
+    if args.session_logs and not re.fullmatch(r"[a-zA-Z0-9._-]+", args.session_logs.name):
+        parser.error("Invalid session log directory")
     base = Path(__file__).resolve().parents[2] / "configs" / "st1_llm"
-    stage = load_json(base / "stages.json")[str(args.stage)]
+    stage = definition(args.stage)
     extra = load_json(args.options) if args.options else {}
-    defaults = load_json(base / "defaults.json") | stage
+    defaults = load_json(base / "defaults.json") | stage["options"]
     storage = Storage(args.storage)
     if args.phase == "storage-check":
         storage.preflight()
         return
+    if args.phase == "save-logs":
+        if args.session_logs and not storage.local:
+            for log in args.session_logs.glob("*.log"):
+                storage.put_file(log, f"{relative_run}/logs/{args.session_logs.name}/{log.name}")
+        return
     profile = resolve_profile(extra.get("profile", defaults["profile"]), args.stage)
     options = defaults | load_json(base / "profiles.json")[profile] | extra | {"profile": profile}
-    dependencies = load_json(args.dependencies) if args.dependencies else {}
+    dependencies = load_json(args.dependencies) if args.dependencies else stage["dependencies"]
     if args.stage in {3, 4}:
         options["seeds"] = options["seeds"] if options["seeds"] is not None else defaults["seeds"]
         options["folds"] = options["folds"] if options["folds"] is not None else defaults["folds"]
@@ -42,8 +56,6 @@ def main():
         if args.stage != 1:
             parser.error("The row-wise reference mode is available for stage 01 only")
         options["aggregate"] = "first"
-    if "__" in args.run_id or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.run_id):
-        parser.error("Invalid run ID")
     if min(options["microbatch"], options["effective_batch"], options["eval_batch"], options["epochs"]) < 1:
         parser.error("Batch sizes and epochs must be positive")
     if args.phase == "preflight":
@@ -88,7 +100,17 @@ def main():
     if args.phase in {"prepare", "all"}:
         instance.prepare()
     if args.phase in {"test", "all"}:
-        instance.test()
+        instance.test(publish=not args.defer_publish)
+    if args.phase == "archive":
+        if instance.completed():
+            return
+        if args.session_logs:
+            folder = instance.path / "logs" / args.session_logs.name
+            folder.mkdir(parents=True, exist_ok=True)
+            for log in args.session_logs.glob("*.log"):
+                if log.name != "archive.log":
+                    shutil.copy2(log, folder / log.name)
+        instance.publish()
 
 
 if __name__ == "__main__":

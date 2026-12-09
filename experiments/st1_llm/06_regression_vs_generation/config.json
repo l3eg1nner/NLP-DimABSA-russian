@@ -1,0 +1,23 @@
+{
+  "title": "Голова и генерация",
+  "intro": "Два бюджета эпох на метод и общая внутренняя валидация. Около 8–12 GPU-часов.",
+  "run_id": "methods-01",
+  "dependencies": {
+    "4": "composition-01"
+  },
+  "options": {
+    "seeds": [
+      42
+    ],
+    "method_budgets": {
+      "regression": [
+        5,
+        10
+      ],
+      "generation": [
+        1,
+        3
+      ]
+    }
+  }
+}
