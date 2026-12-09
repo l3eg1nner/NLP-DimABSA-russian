@@ -29,3 +29,11 @@ def eval_records(cfg: RunConfig, split: str) -> list[dict]:
         raise ValueError(f"{split} не указан в eval_splits")
     records = load_gold(cfg.track_a_dir, cfg.subtask, cfg.lang, cfg.domain, split)
     return records[: cfg.smoke_eval_examples] if cfg.smoke_test else records
+
+
+def val_records(cfg: RunConfig) -> list[dict]:
+    """Dev для наблюдения за потерями во время обучения. Пусто, если dev сам участвует в обучении."""
+    if "dev" in DATA_MODES[cfg.data_mode]:
+        return []
+    records = load_gold(cfg.track_a_dir, cfg.subtask, cfg.lang, cfg.domain, "dev")
+    return records[: cfg.smoke_eval_examples] if cfg.smoke_test else records

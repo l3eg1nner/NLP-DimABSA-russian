@@ -216,6 +216,8 @@ def test_other_adapter_on_disk_is_not_overwritten(two_trainings, disk):
 def test_answers_of_two_adapters_are_not_mixed(two_trainings, disk, store):
     cfg, adapter = two_trainings.make("s1", "A1")
     generate.prepare_folder(cfg, adapter, store)
+    generate.run_split(cfg, "test", {"1": [1]}, answer_rows([]), store)
+    assert f"{PREFIX}{cfg.answers_name}/{ans.IDENTITY}" in disk.files  # уходит раньше первой порции ответов
     generate.prepare_folder(cfg, adapter, store)
     before = dict(disk.files)
     cfg, adapter = two_trainings.make("s2", "A2")
@@ -304,7 +306,7 @@ def test_vllm_calls(tmp_path, monkeypatch):
                "vllm.lora.request": SimpleNamespace(LoRARequest=lambda *a: a)}
     for name, module in modules.items():
         monkeypatch.setitem(sys.modules, name, module)
-    monkeypatch.setattr(generate, "current_profile", lambda: PROFILES[-1])
+    monkeypatch.setattr(generate, "current_profile", lambda cfg: PROFILES[-1])
     _, probe = generate.make_vllm_generate(RunConfig(work_dir=str(tmp_path)), tmp_path)
     assert probe([1, 2], True) == probe([1, 2], False) == ([3], [{3: -0.5}], "t")
     assert [c[2] for c in calls] == [("adapter", 1, str(tmp_path)), None]
@@ -352,20 +354,170 @@ def test_generation_does_not_start_without_remote_list(tmp_path, disk, store):
         generate.run_split(RunConfig(work_dir=str(tmp_path)), "test", {"1": [1]}, None, store)
 
 
-# ---------- Последняя ячейка ----------
-def test_results_are_downloaded_even_if_disk_is_down(tmp_path, disk, store, capsys):
-    cfg = RunConfig(work_dir=str(tmp_path))
-    for name in ("results_genseed0", "logs", "adapter"):
+# ---------- Диск больше не принимает файлы ----------
+@pytest.fixture
+def trained(two_trainings, disk, store, monkeypatch):
+    """Запуск с готовым локальным адаптером и чекпойнтом на Диске, после чего лимит загрузки исчерпан."""
+    cfg, adapter = two_trainings.make("s", "A1")
+    for name in ("results_genseed0", "logs"):
         (cfg.run_dir / name).mkdir(parents=True)
     (cfg.run_dir / "results_genseed0" / "metrics.json").write_text("{}")
-    (cfg.run_dir / "adapter" / "train_meta.json").write_text("{}")
-    for name in ("environment.txt", "gpu.txt", "config.json"):
+    for name in ("environment.txt", "gpu.txt"):
         (cfg.run_dir / name).write_text("x")
-    store.part_bytes, store.retries, downloaded = 10 ** 6, 2, []
+    store.upload_bundle(fake_checkpoint(cfg.run_dir / "checkpoints", 8), "checkpoints/step-000008")
+    asked = disk.exhaust_limit()
+    return SimpleNamespace(cfg=cfg, adapter=adapter, asked=asked, train=lambda: two_trainings.train(cfg))
+
+
+def test_limit_after_training_goes_on_to_generation(trained, disk, store, capsys):
+    cfg, store.backoff = trained.cfg, 1000  # любой повтор с паузой подвесил бы тест
+    trained.train()  # раньше здесь была ошибка, и карта простаивала
+    out = capsys.readouterr().out
+    assert "адаптер НЕ загружен" in out and "исчерпан лимит" in out and "Последняя ячейка" in out
+    assert remote_steps(disk) == {"step-000008"} and (cfg.run_dir / "checkpoints" / "step-000008").exists()
+    calls = []
+    generate.prepare_folder(cfg, trained.adapter, store)
+    assert generate.run_split(cfg, "test", {str(i): [1] for i in range(4)}, answer_rows(calls), store) == 8 and sum(calls) == 8
+
+    runner.save_results(cfg, store, lambda p: None)
+    out = capsys.readouterr().out
+    assert "адаптер: НЕТ" in out and "ответы test: НЕТ" in out and "архив с результатами: НЕТ" in out
+    assert str(trained.adapter) in out and "На анализ верните один файл" in out
+    assert remote_steps(disk) == {"step-000008"}
+
+    disk.faults.clear()  # лимит восстановился: последняя ячейка догружает всё и убирает чекпойнты
+    archive = runner.save_results(cfg, store, lambda p: None)
+    out = capsys.readouterr().out
+    assert "адаптер: есть" in out and "ответы test: есть" in out and "архив с результатами: есть" in out and "НЕТ" not in out
+    assert store.bundle_manifest("adapter") and not remote_steps(disk) and PREFIX + archive.name in disk.files
+    assert f"{PREFIX}{cfg.answers_name}/{ans.IDENTITY}" in disk.files
+
+
+def test_other_errors_at_the_end_of_training_also_do_not_stop(trained, disk, store, capsys):
+    disk.faults.clear()
+    store.retries = 2
+    disk.fail_times("PUT", "adapter/", "507", 99)
+    trained.train()
+    assert "адаптер НЕ загружен" in capsys.readouterr().out and store.bundle_manifest("adapter") is None
+
+
+def test_disk_check_before_start(trained, disk, store, capsys):
+    cfg, check = trained.cfg, lambda c: runner.check_disk(c, store)
+    check(cfg)  # адаптер готов локально: впереди только генерация, запись ей не нужна
+    assert "Адаптер уже готов" in capsys.readouterr().out
+    (trained.adapter / "train_meta.json").unlink()
+    with pytest.raises(RuntimeError, match="исчерпан лимит.*Обучение не начато.*train_without_upload=True"):
+        check(cfg)
+    cfg.train_without_upload = True
+    check(cfg)
+    assert "после обрыва сеанса пропадёт" in capsys.readouterr().out
+    smoke = RunConfig(work_dir=cfg.work_dir, smoke_test=True, train_without_upload=True)
+    with pytest.raises(RuntimeError, match="Обучение не начато"):  # быстрая проверка проверяет и Диск
+        check(smoke)
+    disk.faults.clear()
+    store.part_bytes = 10 ** 8
+    check(cfg)
+    assert "Пробный файл загружен, скачан и проверен" in capsys.readouterr().out
+    store.retries = 2
+    disk.faults.append(lambda method, path, d: "503" if method == "GET /v1/disk/resources" else None)
+    with pytest.raises(YaDiskError):  # не читается — всегда стоп
+        check(cfg)
+
+
+@pytest.fixture
+def needs(store, monkeypatch):
+    """Сколько места потребовала каждая проверка Диска."""
+    asked = []
+    monkeypatch.setattr(store, "self_check", lambda need_bytes: asked.append(need_bytes) or {"free": 10 ** 11, "upload_mb_s": 50})
+    return asked
+
+
+def test_incomplete_bundles_are_not_counted_as_ready(tmp_path, disk, store, needs, capsys):
+    cfg = RunConfig(work_dir=str(tmp_path / "new"))
+    adapter = tmp_path / "adapter"
+    adapter.mkdir()
+    (adapter / "adapter_model.safetensors").write_bytes(b"w" * 2500)
+    full = cfg.disk_need_bytes()
+    for path, rel, ready in ((fake_checkpoint(tmp_path / "up", 8), "checkpoints/step-000008", {"has_checkpoint": True}),
+                             (adapter, "adapter", {"has_checkpoint": True, "has_adapter": True})):
+        store.upload_bundle(path, rel)
+        manifest = disk.files.pop(f"{PREFIX}{rel}/MANIFEST.json")  # загрузка оборвалась: части есть, манифеста нет
+        before = needs[-1] if needs else full
+        runner.check_disk(cfg, store)
+        assert needs[-1] == before and "нет ни одного полного комплекта" in capsys.readouterr().out
+        disk.files[f"{PREFIX}{rel}/MANIFEST.json"] = manifest
+        runner.check_disk(cfg, store)
+        assert needs[-1] == cfg.disk_need_bytes(**ready) < before and "полного комплекта" not in capsys.readouterr().out
+    store.upload_bundle(fake_checkpoint(tmp_path / "up", 9), "checkpoints/step-000009")
+    del disk.files[f"{PREFIX}adapter/MANIFEST.json"], disk.files[f"{PREFIX}checkpoints/step-000009/MANIFEST.json"]
+    runner.check_disk(cfg, store)  # самый новый чекпойнт неполный, но есть предыдущий
+    assert needs[-1] == cfg.disk_need_bytes(has_checkpoint=True)
+
+
+def test_answers_of_lost_adapter_stop_before_training(two_trainings, tmp_path, disk, store, needs):
+    """Адаптер не поместился на Диск, ответы поместились, сеанс закончился."""
+    cfg, adapter = two_trainings.make("s1", "A1")
+    store.upload_bundle(fake_checkpoint(tmp_path / "up", 8), "checkpoints/step-000008")
+    new = RunConfig(**{**cfg.to_dict(), "work_dir": str(tmp_path / "s2")})
+    runner.check_disk(new, store)  # обычное продолжение обучения: ответов ещё нет
+    store.retries = 2
+    disk.fail_times("PUT", "adapter/", "507", 99)
+    two_trainings.train(cfg)
+    disk.faults.clear()
+    generate.prepare_folder(cfg, adapter, store)
+    generate.run_split(cfg, "test", {"1": [1]}, answer_rows([]), store)
+    before = dict(disk.files)
+
+    runner.check_disk(cfg, store)  # тот же сеанс: адаптер есть локально
+    checked = len(needs)
+    new.train_without_upload = True  # разрешает обучать без загрузки, но не смешивать ответы
+    with pytest.raises(RuntimeError, match=f"(?s)Обучение не начато.*{cfg.answers_name}.*переименуйте на Диске папку {cfg.answers_name}") as e:
+        runner.check_disk(new, store)
+    assert "test: файлов с ответами 1" in str(e.value) and len(needs) == checked and disk.files == before
+    identity = disk.files.pop(f"{PREFIX}{cfg.answers_name}/{ans.IDENTITY}")  # ответы без паспорта тоже чужие
+    with pytest.raises(RuntimeError, match="Обучение не начато"):
+        runner.check_disk(new, store)
+    disk.files[f"{PREFIX}{cfg.answers_name}/{ans.IDENTITY}"] = identity
+    smoke = RunConfig(work_dir=str(tmp_path / "s2"), smoke_test=True)
+    assert smoke.answers_name == cfg.answers_name
+    runner.check_disk(smoke, store)  # быстрая проверка сама удаляет свои файлы
+
+    two_trainings.train(cfg)  # адаптер догружен: новый сеанс продолжает как обычно
+    runner.check_disk(new, store)
+
+
+# ---------- Последняя ячейка ----------
+def test_last_cell_notices_other_adapter_on_disk(trained, two_trainings, disk, store, capsys):
+    disk.faults.clear()
+    other, _ = two_trainings.make("parallel", "A2")
+    two_trainings.train(other)
+    uploaded = {k: v for k, v in disk.files.items() if k.startswith(PREFIX + "adapter/")}
+    cfg = trained.cfg
+    generate.prepare_folder(cfg, trained.adapter, store)
+    generate.run_split(cfg, "test", {"1": [1]}, answer_rows([]), store)
+    capsys.readouterr()
+    runner.save_results(cfg, store, lambda p: None)
+    out = capsys.readouterr().out
+    assert "адаптер: ДРУГОЙ" in out and "адаптер: есть" not in out and "адаптер другого обучения" in out
+    assert str(trained.adapter) in out and "ответы test: есть" in out and "На анализ верните один файл" in out
+    assert uploaded and all(disk.files[k] == v for k, v in uploaded.items())
+
+    for key in uploaded:  # совет из сообщения: переименовать папку и выполнить ячейку ещё раз
+        disk.files[key.replace("/adapter/", "/adapter_other/")] = disk.files.pop(key)
+    runner.save_results(cfg, store, lambda p: None)
+    out = capsys.readouterr().out
+    assert "адаптер: есть" in out and "ВНИМАНИЕ" not in out
+
+
+def test_results_are_downloaded_even_if_disk_is_down(trained, disk, store, capsys):
+    cfg, store.retries, downloaded = trained.cfg, 2, []
+    disk.faults.clear()
+    files = dict(disk.files)
     disk.faults.append(lambda method, path, d: "503" if method.startswith(("GET", "PUT /")) else None)
-    runner.save_results(cfg, store, lambda p: downloaded.append(p) or disk.files == {} or pytest.fail("Диск раньше браузера"))
+    runner.save_results(cfg, store, lambda p: downloaded.append(p) or disk.files == files or pytest.fail("Диск раньше браузера"))
     assert len(downloaded) == 1 and os.path.getsize(downloaded[0]) > 0
-    assert "НЕ загружены на Яндекс Диск" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "НЕ загружены на Яндекс Диск" in out and "адаптер: НЕИЗВЕСТНО" in out
     disk.faults.clear()
     archive = runner.save_results(cfg, store, downloaded.append)
     assert disk.files[PREFIX + archive.name] == archive.read_bytes()

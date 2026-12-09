@@ -1,6 +1,8 @@
 """Продолжение обучения на крошечной Mistral3 (CPU): другой физический батч, обрыв, неполный чекпойнт."""
 import json
 import shutil
+from contextlib import nullcontext
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,6 +13,8 @@ from llm_sft import checkpoint as ckpt
 from llm_sft import train as T
 from llm_sft.config import RunConfig
 from llm_sft.prompting import Example
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def config(**kw):
@@ -153,12 +157,66 @@ def test_oom_halves_physical_batch(examples, tmp_path):
 def test_loss_scaling_guard(examples):
     cfg = config()
     model = tiny_model(cfg)
-    from contextlib import nullcontext
     T.check_loss_scaling(model, examples[0], 11, "cpu", nullcontext)
     original = model.forward
     model.forward = lambda *a, num_items_in_batch=None, **k: original(*a, **k)
     with pytest.raises(RuntimeError, match="num_items_in_batch"):
         T.check_loss_scaling(model, examples[0], 11, "cpu", nullcontext)
+
+
+# ---------- Потери на dev ----------
+def test_mistral_dev_loss_equals_forward_loss(examples):
+    """Для Mistral потери на dev считает другой код, чем потери обучения. Числа должны быть одни."""
+    model = with_lora_b(tiny_model(config()))
+    batch = T.collate(examples[:8], 11, "cpu")
+    want = float(model(**batch, use_cache=False).loss)
+    for physical in (8, 3):
+        assert T.mean_loss(model, examples[:8], physical, 11, "cpu", nullcontext) == pytest.approx(want, rel=1e-5)
+
+
+def test_dev_loss_does_not_change_training(examples, tmp_path):
+    cfg = config()
+    plain, want = run(cfg, examples, tmp_path / "a", 4)
+    res, got = run(cfg, examples, tmp_path / "b", 4, val_examples=examples[:7])
+    assert max_diff(want, got) == 0.0 and plain["history"] == res["history"]
+    assert plain["val_history"] == [] and [v["step"] for v in res["val_history"]] == [3, 6, 9] and res["steps_per_epoch"] == 3
+    assert all(set(v) == {"step", "loss"} and v["loss"] > 0 for v in res["val_history"])
+    # RNG и режим модели те же, что до расчёта, и градиентов он не оставляет.
+    model = tiny_model(cfg).train()
+    before, np_before = torch.get_rng_state(), np.random.get_state()[1].copy()
+    head = model.get_base_model().lm_head
+    original = head.forward
+    head.forward = lambda x: original(x) + 0 * torch.rand(1) + 0 * np.random.rand()  # слой, который тратит случайные числа
+    T.mean_loss(model, examples[:7], 4, 11, "cpu", nullcontext)
+    assert torch.equal(before, torch.get_rng_state()) and (np_before == np.random.get_state()[1]).all()
+    assert model.training and all(m.training for m in model.modules()) and all(p.grad is None for p in model.parameters())
+
+
+def test_dev_losses_survive_resume(examples, tmp_path):
+    cfg, val = config(), examples[:7]
+    full, _ = run(cfg, examples, tmp_path / "a", 4, val_examples=val)
+    run(cfg, examples, tmp_path / "b", 4, val_examples=val, stop_after=6)  # чекпойнт ровно на границе эпохи
+    path = ckpt.fetch_latest(tmp_path / "b", None)
+    state = json.loads((path / "state.json").read_text(encoding="utf-8"))
+    assert state["val_history"] == full["val_history"][:2]
+    res, _ = run(cfg, examples, tmp_path / "b", 4, val_examples=val, resume_from=path)
+    assert res["val_history"] == full["val_history"]
+    del state["val_history"]  # чекпойнт эксперимента 02
+    (path / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    res, _ = run(cfg, examples, tmp_path / "c", 4, resume_from=path)
+    assert res["step"] == 9 and res["val_history"] == []
+
+
+def test_failed_dev_loss_does_not_stop_training(examples, tmp_path, monkeypatch, capsys):
+    cfg = config()
+    _, want = run(cfg, examples, tmp_path / "a", 4)
+
+    def broken(*args):
+        raise torch.OutOfMemoryError("CUDA out of memory")
+    monkeypatch.setattr(T, "target_loss_sum", broken)
+    res, got = run(cfg, examples, tmp_path / "b", 4, val_examples=examples[:3])
+    assert res["val_history"] == [] and max_diff(want, got) == 0.0
+    assert "потери на dev не посчитаны" in capsys.readouterr().out
 
 
 def test_other_config_is_rejected(examples, tmp_path):

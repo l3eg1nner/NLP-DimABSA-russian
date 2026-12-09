@@ -17,8 +17,10 @@ import sys
 import time
 from pathlib import Path
 
+from . import answers as ans
 from . import supervise
-from .config import ADAPTER_CHECK, CODE_VERSION, DIMABSA_COMMIT, NCHELLWIG_COMMIT, RunConfig
+from .adapter_store import LINE, OtherAdapter, publish_adapter, weights_sha256
+from .config import ADAPTER_CHECK, BASE_VOTES, CODE_VERSION, DIMABSA_COMMIT, NCHELLWIG_COMMIT, RunConfig
 
 GPU_STAGES = ("llm_sft.train", "llm_sft.generate")
 OUT_OF_MEMORY = re.compile(r"out of memory|No available memory for the cache blocks|OutOfMemoryError", re.I)
@@ -269,6 +271,69 @@ def train(python, src_dir, cfg: RunConfig, token, store, physical_batch: int = 0
     run_stage(python, src_dir, "llm_sft.train", cfg, args, token, store)
 
 
+def check_answers_have_adapter(cfg: RunConfig, store) -> None:
+    """Вызывается, когда готового адаптера нет нигде. Ответы на Диске тогда получены потерянным адаптером.
+
+    Повторное обучение даст другие веса, и генерация остановилась бы на сверке ответов, но уже после обучения. Чекпойнт
+    не спасает: последние шаги всё равно считаются заново.
+    """
+    found = [ans.IDENTITY] if store.stat(f"{cfg.answers_name}/{ans.IDENTITY}") is not None else []
+    for split in cfg.eval_splits:
+        parts = [i for i in store.listdir(f"{cfg.answers_name}/{split}") if Path(i["name"]).match("part-*.jsonl")]
+        found += [f"{split}: файлов с ответами {len(parts)}"] if parts else []
+    if found:
+        folder, archive = f"{cfg.remote_root}/{cfg.answers_name}", f"{cfg.run_name}_results.zip"
+        raise RuntimeError(
+            f"Обучение не начато. На Яндекс Диске есть ответы этого запуска ({folder}; {', '.join(found)}), а адаптера, "
+            "которым они получены, целиком нет ни на Диске, ни на этой машине. Новое обучение даст другой адаптер, смешивать "
+            "его ответы со старыми нельзя.\n"
+            "Если сеанс с этим адаптером ещё открыт, выполните в нём последнюю ячейку: она догрузит адаптер на Диск.\n"
+            f"Если нет, переименуйте на Диске папку {cfg.answers_name}, например в {cfg.answers_name}_old, и выполните все ячейки: "
+            f"обучение и генерация пройдут заново. Старый архив {archive}, если он там есть, тоже переименуйте, иначе новый его "
+            "заменит. Сам ноутбук ничего не удалил")
+
+
+def check_disk(cfg: RunConfig, store) -> None:
+    """Проверка Диска до долгой работы: чтение, свободное место, пробная загрузка.
+
+    Не читается — всегда ошибка: готовое можно принять за отсутствующее и посчитать заново. Не пишется — ошибка, только
+    если впереди обучение: его чекпойнты и адаптер некуда было бы сохранить. Генерации запись не нужна.
+    Готовым считается только полный комплект: после сбоя загрузки на Диске остаётся папка без манифеста.
+    """
+    from yadisk_store import YaDiskError
+    names = {i["name"] for i in store.listdir()}
+    has_adapter = store.bundle_manifest("adapter") is not None
+    steps = sorted((i["name"] for i in store.listdir("checkpoints") if i["name"].startswith("step-")), reverse=True)
+    has_checkpoint = any(store.bundle_manifest(f"checkpoints/{step}") is not None for step in steps)
+    need = cfg.disk_need_bytes(has_checkpoint=has_checkpoint, has_adapter=has_adapter)
+    print(f"Папка: {cfg.remote_root}, уже есть: {sorted(names) or 'ничего'}")
+    for name, complete in (("adapter", has_adapter), ("checkpoints", has_checkpoint)):
+        if name in names and not complete:
+            print(f"В папке {name} на Диске нет ни одного полного комплекта, она не используется")
+    # Быстрая проверка удаляет прошлые файлы и обучает заново, готовое ей не нужно.
+    trained = not cfg.smoke_test and (has_adapter or (cfg.run_dir / "adapter" / "train_meta.json").is_file())
+    if not trained and not cfg.smoke_test:
+        check_answers_have_adapter(cfg, store)
+    try:
+        info = store.self_check(need_bytes=need)
+    except YaDiskError as e:
+        if not trained and (cfg.smoke_test or not cfg.train_without_upload):
+            raise RuntimeError(
+                f"Диск не принимает файлы: {e}. Обучение не начато: его чекпойнты и адаптер остались бы только на этой машине. "
+                "Если готовы рискнуть, поставьте train_without_upload=True: готовое с Диска прочитается, а результаты скачает "
+                "браузер в конце, но после обрыва сеанса обучение придётся повторить") from None
+        print(f"{LINE}\nВНИМАНИЕ: Диск не принимает файлы: {e}\n"
+              f"{'Адаптер уже готов, генерации это не мешает.' if trained else 'Обучение начнётся, но после обрыва сеанса пропадёт.'} "
+              f"Новые файлы останутся только на этой машине, последняя ячейка попробует загрузить их ещё раз.\n{LINE}")
+        return
+    print(f"Яндекс Диск: свободно {info['free'] / 1e9:.1f} ГБ, этому запуску нужно до {need / 1e9:.1f} ГБ")
+    print(f"Пробный файл загружен, скачан и проверен, скорость загрузки {info['upload_mb_s']:.1f} МБ/с")
+    if info["upload_mb_s"] < 3:
+        size = 6 * cfg.model["lora_params"] * cfg.lora_r / 64 / 1e6
+        print(f"ВНИМАНИЕ: загрузка медленная, чекпойнт ({size / 1000:.1f} ГБ) будет идти около {size / info['upload_mb_s'] / 60:.0f} мин. "
+              "Обучение её не ждёт, но при обрыве сеанса потеряется больше шагов")
+
+
 def publish_results(cfg: RunConfig, store, archive: Path) -> None:
     folder = cfg.run_dir / f"results_genseed{cfg.gen_seed}"
     store.upload_file(archive, archive.name)  # первым: в архиве есть всё остальное
@@ -280,38 +345,105 @@ def publish_results(cfg: RunConfig, store, archive: Path) -> None:
     print(f"На Диск загружены архив и файлы с результатами ({len(files)}), папка {cfg.remote_root}")
 
 
+OTHER = "other"  # на Диске полный адаптер, но не тот, что на этой машине
+
+
+def disk_contents(cfg: RunConfig, store, archive: Path) -> dict[str, bool | str | None]:
+    """Что из этого запуска лежит на Диске целиком. Проверяет сам Диск, а не помнит, что загружалось. None — не удалось узнать."""
+    def adapter() -> bool | str:
+        manifest = store.bundle_manifest("adapter")
+        if manifest is None:
+            return False
+        remote, local = weights_sha256(manifest, cfg.run_dir / "adapter")
+        return True if remote == local else OTHER
+
+    def answers(split: str) -> bool:
+        rel = f"{cfg.answers_name}/{split}"
+        remote, parts = {i["name"]: i for i in store.listdir(rel)}, ans.part_paths(cfg.run_dir / rel)
+        return bool(parts) and all(store.has_same_file(remote.get(p.name), p) for p in parts)
+    checks = {"адаптер": adapter,
+              **{f"ответы {s}": lambda s=s: answers(s) for s in cfg.eval_splits},
+              "архив с результатами": lambda: store.has_same_file(store.stat(archive.name), archive)}
+    found = {}
+    for name, check in checks.items():
+        try:
+            found[name] = check()
+        except Exception:
+            found[name] = None
+    return found
+
+
 def save_results(cfg: RunConfig, store, download) -> Path:
-    """Сначала архив и скачивание в браузер, потом Диск: его сбой не должен оставить без результатов."""
+    """Сначала архив и скачивание в браузер, потом Диск: его сбой не должен оставить без результатов.
+
+    На Диск догружается всё, что не загрузилось раньше, в том числе адаптер. В конце написано, что там есть, а чего нет.
+    """
     archive = pack_results(cfg)
     print(f"{archive}: {archive.stat().st_size / 1e6:.1f} МБ")
     try:
         download(str(archive))
     except Exception as e:
         print(f"ВНИМАНИЕ: браузер не скачал архив ({type(e).__name__}). Скачайте его вручную: панель «Файлы», {archive}")
-    if store is not None:
+    if store is None:
+        print("Яндекс Диск выключен (use_yadisk=False): адаптер, ответы и архив есть только на этой машине")
+    else:
         try:
             publish_results(cfg, store, archive)
         except Exception as e:
-            line = "!" * 80
-            print(f"{line}\nВНИМАНИЕ: результаты НЕ загружены на Яндекс Диск: {e}\n"
-                  f"Архив есть только у вас в браузере и здесь: {archive}\n"
-                  f"Убедитесь, что он скачался, и выполните эту ячейку ещё раз.\n{line}")
+            print(f"Результаты не загружены на Диск: {e}")
+        for split in cfg.eval_splits:
+            rel = f"{cfg.answers_name}/{split}"
+            if ans.part_paths(cfg.run_dir / rel):
+                ans.upload_missing(cfg.run_dir / rel, store, rel)
+        try:
+            publish_adapter(cfg, store, cfg.run_dir / "adapter")
+        except OtherAdapter:  # что делать после генерации, напишет report_disk
+            print("Адаптер не загружен на Диск: там уже лежит другой, он не перезаписан")
+        except Exception as e:
+            print(f"Адаптер не загружен на Диск: {e}")
+        report_disk(cfg, disk_contents(cfg, store, archive))
+    print(f"\nНа анализ верните один файл: {archive.name}")
     return archive
+
+
+def report_disk(cfg: RunConfig, found: dict[str, bool | str | None]) -> None:
+    status = {True: "есть, проверено", False: "НЕТ", None: "НЕИЗВЕСТНО, Диск не отвечает",
+              OTHER: "ДРУГОЙ, не тот, которым получены эти результаты"}
+    print(f"\nНа Яндекс Диске в папке {cfg.remote_root}:")
+    for name, ok in found.items():
+        print(f"  {name}: {status[ok]}")
+    if found["адаптер"] == OTHER:
+        print(f"{LINE}\nВНИМАНИЕ: на Яндекс Диске лежит адаптер другого обучения, а адаптер этих результатов есть только на этой "
+              f"машине: {cfg.run_dir / 'adapter'}\nАдаптер на Диске не перезаписан. Чтобы сохранить свой, не завершайте сеанс: переименуйте "
+              f"на Диске папку {cfg.remote_root}/adapter, например в adapter_other, и выполните эту ячейку ещё раз.\n{LINE}")
+    if all(found.values()):
+        return
+    print(f"{LINE}\nВНИМАНИЕ: результаты НЕ загружены на Яндекс Диск полностью, остальное есть только на этой машине.\n"
+          "Убедитесь, что браузер скачал архив: для анализа его достаточно, ответы в нём есть.")
+    if not found["адаптер"]:
+        print(f"Адаптера в архиве нет. Без него новые ответы этой модели не получить, придётся обучать заново. Если он нужен, "
+              f"не завершайте сеанс: скачайте папку {cfg.run_dir / 'adapter'} через панель «Файлы».")
+    print(f"Когда Диск снова станет принимать файлы, выполните эту ячейку ещё раз: загрузится только недостающее.\n{LINE}")
 
 
 def show_metrics(cfg: RunConfig) -> dict:
     m = json.loads((cfg.run_dir / f"results_genseed{cfg.gen_seed}" / "metrics.json").read_text(encoding="utf-8"))
     for split, d in m["splits"].items():
-        o = d["official"]
-        print(f"{split}: {d['sentences']} предложений, {cfg.n_samples} ответов, предсказано кортежей {d['predicted_tuples']}")
-        print(f"  cF1 {o['cF1']:.4f}   cPrec {o['cPrecision']:.4f}   cRec {o['cRecall']:.4f}")
+        print(f"{split}: {d['sentences']} предложений, ответов на предложение {cfg.n_samples}")
+        for n, v in d["by_votes"].items():
+            o = v["official"]
+            print(f"  ответов {n}, порог {v['threshold']}:   cF1 {o['cF1']:.4f}   cPrec {o['cPrecision']:.4f}   "
+                  f"cRec {o['cRecall']:.4f}   кортежей {v['predicted_tuples']}")
         print(f"  удалено кортежей: {d['dropped_tuples']}, ответов без кортежей: {d['answers_without_tuples']}, "
               f"разных текстов на предложение: {d['mean_distinct_texts_per_sentence']}")
     if cfg.smoke_test:
         print("Быстрая проверка: цифры ничего не значат, важно, что весь путь пройден.")
     elif m["published_test_cf1"] and "test" in m["splits"]:
         got, pub = m["splits"]["test"]["official"]["cF1"], m["published_test_cf1"]
-        print(f"Опубликовано (test, среднее по 5 сидам инференса): cF1 {pub:.4f}, у нас {got:.4f}, разница {got - pub:+.4f}")
-        if (cfg.model_key, cfg.lang, cfg.subtask, cfg.data_mode) == ("mistral-small-3.2-24b", "rus", 2, "train_dev"):
+        print(f"Опубликовано (test, {BASE_VOTES} ответов, обучение на train+dev, среднее по 5 сидам инференса): cF1 {pub:.4f}, "
+              f"у нас {got:.4f}, разница {got - pub:+.4f}")
+        if cfg.data_mode == "train_only":
+            print("Наша модель dev при обучении не видела, поэтому это справка, а не проверка воспроизведения.")
+        elif (cfg.model_key, cfg.lang, cfg.subtask) == ("mistral-small-3.2-24b", "rus", 2):
             print("Ожидаемый диапазон воспроизведения 0.565–0.585: " + ("попали" if 0.565 <= got <= 0.585 else "НЕ попали"))
     return m

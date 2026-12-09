@@ -14,15 +14,16 @@ DIMABSA_COMMIT = "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1"
 
 # Ключ модели -> репозиторий HF, коммит, семейство шаблона чата.
 # lora_params — число параметров LoRA при r=64 (расчёт по config.json), нужно для оценки места на Диске.
+# own_loss — потери считаем сами по скрытым состояниям: forward Gemma3 в transformers не учитывает num_items_in_batch.
 MODELS = {
     "mistral-small-3.2-24b": {
         "repo": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-bnb-4bit",
         "revision": "07735581e6480b532be5e8433813df15108cb66a", "family": "mistral",
-        "lora_params": 369_623_040},
+        "lora_params": 369_623_040, "own_loss": False},
     "gemma-3-27b": {
         "repo": "unsloth/gemma-3-27b-it-bnb-4bit",
         "revision": "c08b2ba63738aa8cfc60f06741d6356ef4e60b3f", "family": "gemma",
-        "lora_params": 454_066_176},
+        "lora_params": 454_066_176, "own_loss": True},
 }
 
 # Опубликованный cF1 на test: 15 ответов, среднее по 5 сидам инференса одной модели (таблица 7 статьи).
@@ -37,6 +38,7 @@ ADAPTER_CHECK = "adapter_check.json"  # лежит в папке ответов:
 CODE_VERSION = "code_version.json"  # лежит рядом с src/: хэш и коммит, см. runner.code_version
 
 DATA_MODES = {"train_dev": ("train", "dev"), "train_only": ("train",)}
+BASE_VOTES = 15  # столько ответов у авторов и в эксперименте 02; метрику при этом числе считаем всегда
 
 
 @dataclass
@@ -72,11 +74,14 @@ class RunConfig:
     gen_chunk_examples: int = 128
     require_adapter_effect: bool = True  # False — только предупредить, если vLLM отвечает как базовая модель
     # Чекпойнты
-    checkpoint_minutes: float = 20.0
+    checkpoint_minutes: float = 30.0
     checkpoint_every_steps: int = 0  # 0 — только по времени
     keep_last_checkpoint: bool = False  # после проверенной загрузки адаптера состояние оптимизатора не нужно
     use_yadisk: bool = True
     yadisk_dir: str = "nlp-project-DimABSA"  # папка на Яндекс Диске от корня; не меняйте после начала запуска
+    train_without_upload: bool = False  # True — обучать, даже если Диск не принимает файлы: обрыв сеанса сотрёт обучение
+    # Карта
+    allow_small_gpu: bool = False  # True — попробовать Gemma на 24 ГБ, см. select_profile
     # Быстрый режим
     smoke_train_examples: int = 48
     smoke_epochs: int = 2
@@ -146,6 +151,11 @@ class RunConfig:
         return f"answers_genseed{self.gen_seed}"
 
     @property
+    def vote_sizes(self) -> list[int]:
+        """По скольким первым ответам голосовать: 15 и, если ответов больше, все."""
+        return sorted({min(BASE_VOTES, self.n_samples), self.n_samples})
+
+    @property
     def base_model_dir(self) -> Path:
         return Path(self.models_dir) / self.model["repo"].split("/")[-1]
 
@@ -205,6 +215,13 @@ def digest(obj) -> str:
     return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
+def check_identity(saved: dict, current: dict, what: str) -> None:
+    diff = {k: (saved.get(k), current.get(k)) for k in saved.keys() | current.keys()
+            if saved.get(k) != current.get(k)}
+    if diff:
+        raise RuntimeError(f"{what} получен с другими параметрами, продолжать нельзя (было, стало): {diff}")
+
+
 # ---------- Видеокарты ----------
 @dataclass(frozen=True)
 class GpuProfile:
@@ -216,25 +233,37 @@ class GpuProfile:
     vllm_enforce_eager: bool
 
 
-# Порядок важен: берётся первый профиль, которому хватает памяти карты.
+# Порядок важен: берётся первый профиль, которому хватает памяти карты. На 40 ГБ и больше Mistral и Gemma
+# работают с одинаковыми настройками.
 PROFILES = (
     GpuProfile("96gb", 90, 8, 0.90, 512, False),   # G4, RTX PRO 6000
     GpuProfile("80gb", 75, 8, 0.90, 512, False),   # A100 80 ГБ
     GpuProfile("40gb", 38, 4, 0.90, 256, False),   # A100 40 ГБ
     GpuProfile("24gb", 21.5, 2, 0.90, 96, True),   # L4; при нехватке памяти батч сам уменьшится до 1
 )
+GEMMA_24GB = GpuProfile("24gb-gemma", 21.5, 1, 0.95, 4, True)  # не проверен, только с allow_small_gpu=True
+GEMMA_24GB_HELP = (
+    "Gemma-3-27B на карту 24 ГБ с запасом не помещается. Расчёт: обучению нужно 20.5–21.5 ГиБ из 22.0 (веса 15.2, LoRA и "
+    "градиенты по 1.7, оптимизатор 0.8, активации от 1.1), а при генерации под KV-кэш остаётся 1–2 ГиБ, это 2–4 ответа "
+    "одновременно, весь запуск занял бы 9–10 часов. Модель не скачивалась. Выберите G4 или A100 (Среда выполнения → Сменить среду "
+    "выполнения). Чтобы всё же попробовать, поставьте allow_small_gpu=True")
 NO_BF16 = ("T4", "P100", "V100", "P4", "K80")
 
 
-def select_profile(gpu_name: str, total_gib: float) -> GpuProfile:
+def select_profile(gpu_name: str, total_gib: float, cfg: RunConfig | None = None) -> GpuProfile:
+    """Без cfg — профиль для Mistral."""
     if any(x in gpu_name.replace("-", " ").split() for x in NO_BF16):
         raise RuntimeError(
             f"{gpu_name} не поддерживается: нет аппаратного bf16, а 4-битной модели на 24–27B параметров не "
             "хватит памяти. Выберите в Colab G4, A100 или L4 (Среда выполнения → Сменить среду выполнения).")
-    for p in PROFILES:
-        if total_gib >= p.min_gib:
-            return p
-    raise RuntimeError(f"{gpu_name}: {total_gib:.1f} ГиБ мало, нужно не меньше 21.5 ГиБ (L4, A100 или G4)")
+    profile = next((p for p in PROFILES if total_gib >= p.min_gib), None)
+    if profile is None:
+        raise RuntimeError(f"{gpu_name}: {total_gib:.1f} ГиБ мало, нужно не меньше 21.5 ГиБ (L4, A100 или G4)")
+    if profile.name == "24gb" and cfg is not None and cfg.model["family"] == "gemma":
+        if not cfg.allow_small_gpu:
+            raise RuntimeError(f"{gpu_name}, {total_gib:.1f} ГиБ. {GEMMA_24GB_HELP}")
+        return GEMMA_24GB
+    return profile
 
 
 def detect_gpu() -> tuple[str, float]:
@@ -248,5 +277,5 @@ def detect_gpu() -> tuple[str, float]:
     return name.strip(), float(mib) / 1024
 
 
-def current_profile() -> GpuProfile:
-    return select_profile(*detect_gpu())
+def current_profile(cfg: RunConfig) -> GpuProfile:
+    return select_profile(*detect_gpu(), cfg)

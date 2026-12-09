@@ -24,6 +24,7 @@ import numpy as np
 import torch
 
 from . import checkpoint as ckpt
+from .adapter_store import fetch_adapter, publish_or_warn
 from .config import CODE_VERSION, RunConfig, current_profile, digest
 
 DEVICE = "cuda"
@@ -62,7 +63,21 @@ def collate(examples, pad_id: int, device) -> dict:
     return {"input_ids": ids.to(device), "attention_mask": mask.to(device), "labels": labels.to(device)}
 
 
-def backward_batch(model, examples, physical_batch: int, pad_id: int, device, autocast, n_items=None) -> float:
+def target_loss_sum(model, batch: dict) -> torch.Tensor:
+    """Сумма потерь на целевых токенах, посчитанная нами по скрытым состояниям.
+
+    Логиты считаются только там, где есть метка: у Gemma в словаре 262 тысячи токенов, и логиты всего батча заняли бы
+    гигабайты. Слои, LoRA и приведение логитов к float32 те же, что в forward модели, поэтому и потери те же (тест).
+    """
+    base = model.get_base_model() if hasattr(model, "get_base_model") else model
+    hidden = base.model(input_ids=batch["input_ids"], attention_mask=batch["attention_mask"], use_cache=False).last_hidden_state
+    target = batch["labels"][:, 1:]
+    logits = base.lm_head(hidden[:, :-1][target != -100])
+    return torch.nn.functional.cross_entropy(logits.float(), target[target != -100], reduction="sum")
+
+
+def backward_batch(model, examples, physical_batch: int, pad_id: int, device, autocast, n_items=None,
+                   own_loss: bool = False) -> float:
     """Градиент эффективного батча по частям. Возвращает среднюю потерю на целевой токен."""
     n_items = n_items or sum(e.n_targets for e in examples)
     examples = sorted(examples, key=lambda e: -len(e.input_ids))  # меньше паддинга, на сумму не влияет
@@ -70,18 +85,40 @@ def backward_batch(model, examples, physical_batch: int, pad_id: int, device, au
     for i in range(0, len(examples), physical_batch):
         batch = collate(examples[i:i + physical_batch], pad_id, device)
         with autocast():
-            loss = model(**batch, use_cache=False, num_items_in_batch=torch.tensor(n_items, device=device)).loss
+            if own_loss:
+                loss = target_loss_sum(model, batch) / n_items
+            else:
+                loss = model(**batch, use_cache=False, num_items_in_batch=torch.tensor(n_items, device=device)).loss
         loss.backward()
         total += float(loss.detach())
     return total
 
 
-def check_loss_scaling(model, example, pad_id, device, autocast) -> None:
+@torch.no_grad()
+def mean_loss(model, examples, physical_batch: int, pad_id: int, device, autocast) -> float:
+    """Средняя потеря на целевой токен без градиентов. Состояние обучения, включая RNG, не меняется.
+
+    Через forward модели считать нельзя: вызов без меток меняет в Unsloth режим torch.compile, и это задело бы обучение.
+    """
+    rng, training = ckpt.rng_state(), model.training
+    model.eval()  # заодно выключает gradient checkpointing
+    try:
+        examples, total = sorted(examples, key=lambda e: -len(e.input_ids)), 0.0
+        for i in range(0, len(examples), physical_batch):
+            with autocast():
+                total += float(target_loss_sum(model, collate(examples[i:i + physical_batch], pad_id, device)))
+    finally:
+        model.train(training)
+        ckpt.set_rng_state(rng)
+    return total / sum(e.n_targets for e in examples)
+
+
+def check_loss_scaling(model, example, pad_id, device, autocast, own_loss: bool = False) -> None:
     """num_items_in_batch должен делить градиент. Если модель его игнорирует, накопление даёт неверный масштаб."""
     norms = []
     for k in (1, 2):
         model.zero_grad(set_to_none=True)
-        backward_batch(model, [example], 1, pad_id, device, autocast, n_items=k * example.n_targets)
+        backward_batch(model, [example], 1, pad_id, device, autocast, n_items=k * example.n_targets, own_loss=own_loss)
         norms.append(math.sqrt(sum(float(p.grad.float().pow(2).sum()) for p in ckpt.trainable(model).values()
                                    if p.grad is not None)))
     model.zero_grad(set_to_none=True)
@@ -92,18 +129,36 @@ def check_loss_scaling(model, example, pad_id, device, autocast) -> None:
 
 def train_loop(model, examples, cfg: RunConfig, *, pad_id: int, physical_batch: int, device, ckpt_root,
                identity: dict, store=None, autocast=contextlib.nullcontext, resume_from=None, stop_after=None,
-               on_oom=lambda: None) -> dict:
-    """Доводит обучение до конца или до шага stop_after (он нужен для проверки продолжения)."""
+               on_oom=lambda: None, val_examples=()) -> dict:
+    """Доводит обучение до конца или до шага stop_after (он нужен для проверки продолжения).
+
+    Потери на val_examples считаются после каждой эпохи только для наблюдения: по ним ничего не выбирается.
+    """
     from transformers import get_linear_schedule_with_warmup
-    total_steps = cfg.epochs * steps_per_epoch(len(examples), cfg.effective_batch)
+    epoch_steps = steps_per_epoch(len(examples), cfg.effective_batch)
+    total_steps = cfg.epochs * epoch_steps
     params = list(ckpt.trainable(model).values())
     optimizer = make_optimizer(cfg, params)
     scheduler = get_linear_schedule_with_warmup(optimizer, cfg.warmup_steps, total_steps)
-    step, history = 0, []
+    step, history, val_history = 0, [], []
     if resume_from is not None:
-        step, history = ckpt.load_checkpoint(resume_from, model, optimizer, scheduler, identity)
+        step, history, val_history = ckpt.load_checkpoint(resume_from, model, optimizer, scheduler, identity)
         log(f"Продолжаю с шага {step} из {total_steps}, физический батч {physical_batch}")
     uploader = ckpt.CheckpointUploader(ckpt_root, store, log)
+
+    def validate() -> None:
+        started = time.time()
+        try:
+            model.zero_grad(set_to_none=True)  # градиенты шага уже не нужны, а память занимают
+            loss = mean_loss(model, val_examples, physical_batch, pad_id, device, autocast)
+            if not math.isfinite(loss):
+                raise RuntimeError(f"получилось {loss}")
+        except Exception as e:  # это наблюдение, останавливать из-за него обучение нельзя
+            log(f"ВНИМАНИЕ: потери на dev не посчитаны ({type(e).__name__}: {str(e)[:300]}). Обучение идёт дальше")
+            return
+        val_history.append({"step": step, "loss": round(loss, 5)})
+        log(f"эпоха {step // epoch_steps}/{cfg.epochs}: средние потери на dev {loss:.4f} (только наблюдение), "
+            f"{len(val_examples)} предложений, {time.time() - started:.0f} с")
 
     def last_checkpoint() -> str:
         path = ckpt.latest_local(ckpt_root)
@@ -118,7 +173,7 @@ def train_loop(model, examples, cfg: RunConfig, *, pad_id: int, physical_batch: 
             while loss is None:
                 model.zero_grad(set_to_none=True)
                 try:
-                    loss = backward_batch(model, batch, physical_batch, pad_id, device, autocast)
+                    loss = backward_batch(model, batch, physical_batch, pad_id, device, autocast, own_loss=cfg.model["own_loss"])
                 except torch.OutOfMemoryError:
                     if physical_batch == 1:
                         raise
@@ -143,10 +198,15 @@ def train_loop(model, examples, cfg: RunConfig, *, pad_id: int, physical_batch: 
                 log(f"шаг {step}/{total_steps} loss {loss:.4f} lr {lr:.2e} норма {norm:.2f}, "
                     f"{(time.time() - window) / (step - logged):.1f} с/шаг{peak}")
                 window, logged = time.time(), step
+            if val_examples and step % epoch_steps == 0:  # до чекпойнта, чтобы число в него попало
+                started = time.time()
+                validate()
+                window += time.time() - started
             by_steps = cfg.checkpoint_every_steps and step % cfg.checkpoint_every_steps == 0
             by_time = time.time() - last_save > cfg.checkpoint_minutes * 60
             if step < total_steps and (by_steps or by_time or step == stop_after):
-                uploader.submit(ckpt.save_checkpoint(ckpt_root, step, model, optimizer, scheduler, identity, history))
+                uploader.submit(ckpt.save_checkpoint(ckpt_root, step, model, optimizer, scheduler, identity, history,
+                                                     val_history))
                 last_save = time.time()
     finally:
         if step == total_steps:
@@ -154,7 +214,8 @@ def train_loop(model, examples, cfg: RunConfig, *, pad_id: int, physical_batch: 
         elif not uploader.wait(0):  # остановка или ошибка: последний чекпойнт должен попасть на Диск
             log("Жду окончания загрузки чекпойнта")
             uploader.wait()
-    return {"step": step, "total_steps": total_steps, "history": history, "physical_batch": physical_batch,
+    return {"step": step, "total_steps": total_steps, "history": history, "val_history": val_history,
+            "steps_per_epoch": epoch_steps, "physical_batch": physical_batch,
             "uploader": uploader, "upload_error": str(uploader.last_error) if uploader.last_error else None}
 
 
@@ -275,65 +336,6 @@ def save_adapter(model, out_dir, cfg: RunConfig, meta: dict) -> Path:
     return out
 
 
-def fetch_adapter(cfg: RunConfig, store) -> Path | None:
-    """Готовый адаптер: локальный или с Диска. Проверяет, что он обучен с теми же параметрами."""
-    path = cfg.run_dir / "adapter"
-    if not (path / "train_meta.json").is_file():
-        if store is None:
-            return None
-        from yadisk_store import YaDiskError
-        try:
-            if store.bundle_manifest("adapter") is None:
-                return None
-            log("Скачиваю готовый адаптер с Диска")
-            store.download_bundle("adapter", path)
-        except YaDiskError as e:  # продолжить значило бы обучать заново то, что уже готово
-            raise RuntimeError(f"Не удалось проверить или скачать готовый адаптер с Диска ({e}). Выполните ячейку ещё раз") from None
-    saved = json.loads((path / "train_meta.json").read_text(encoding="utf-8"))["identity"]
-    ckpt.check_identity({k: v for k, v in saved.items() if k != "data_digest"}, cfg.train_identity(), "Адаптер")
-    return path
-
-
-def check_same_adapter(cfg: RunConfig, manifest: dict, path: Path) -> None:
-    """Адаптер на Диске должен быть тем же, что локальный: по нему уже могли получить ответы."""
-    from yadisk_store import file_hashes
-    name = "adapter_model.safetensors"
-    remote = next((f["sha256"] for f in manifest["files"] if f["name"] == name), None)
-    local = file_hashes(path / name)["sha256"]
-    if remote != local:
-        raise RuntimeError(
-            f"На Яндекс Диске уже лежит другой адаптер этого запуска (sha256 {str(remote)[:12]}, локальный {local[:12]}). "
-            f"Ничего не перезаписано. Чтобы взять адаптер с Диска, удалите локальную папку {cfg.run_dir}. Чтобы оставить "
-            f"локальный, переименуйте на Диске папку {cfg.remote_root}. Затем выполните все ячейки")
-
-
-def publish_adapter(cfg: RunConfig, store, path: Path) -> None:
-    """Загружает адаптер и убирает чекпойнты. Повторный запуск доделывает то, что не успел предыдущий."""
-    from yadisk_store import YaDiskError
-    if store is not None:
-        try:
-            manifest = store.bundle_manifest("adapter")
-            if manifest is not None:
-                check_same_adapter(cfg, manifest, path)
-            else:
-                store.upload_bundle(path, "adapter")
-                if store.bundle_manifest("adapter") is None:
-                    raise YaDiskError("после загрузки комплект неполный")
-                log("Адаптер загружен на Диск и проверен")
-        except YaDiskError as e:
-            raise RuntimeError(f"Обучение закончено, но адаптер не загружен на Диск ({e}). Он сохранён локально: {path}. "
-                               "Выполните ячейку ещё раз, обучение не повторится; если Диск недоступен надолго, в этом же "
-                               "сеансе поставьте use_yadisk=False") from None
-    if cfg.keep_last_checkpoint:
-        return
-    if store is not None:
-        try:
-            store.delete("checkpoints")
-        except YaDiskError as e:
-            log(f"ВНИМАНИЕ: чекпойнты на Диске не удалены и занимают место ({e}). Их удалит повторный запуск ячейки")
-    shutil.rmtree(cfg.run_dir / "checkpoints", ignore_errors=True)
-
-
 def set_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
@@ -348,29 +350,32 @@ def main(argv=None) -> None:
     args = parser.parse_args(argv)
     cfg = RunConfig.load(args.config)
     store = ckpt.store_from_env(cfg, log)
-    ready = fetch_adapter(cfg, store)
+    ready = fetch_adapter(cfg, store, log)
     if ready is not None:
-        publish_adapter(cfg, store, ready)
+        publish_or_warn(cfg, store, ready, log)
         log("Обучение уже закончено, адаптер на месте")
         return
-    profile = current_profile()
+    profile = current_profile(cfg)
     if not torch.cuda.is_bf16_supported(including_emulation=False):
         raise RuntimeError(f"{torch.cuda.get_device_name(0)} не поддерживает bf16 аппаратно")
     physical = args.physical_batch or profile.physical_batch
     log(f"Карта {torch.cuda.get_device_name(0)}, профиль {profile.name}, физический батч {physical}, "
         f"эффективный {cfg.effective_batch}")
 
-    from .data import train_records
+    from .data import train_records, val_records
     from .prompting import encode_example, load_get_prompt, load_tokenizer
     if cfg.backend == "unsloth":
         import unsloth  # noqa: F401  # Unsloth просит импортировать его раньше transformers
     set_seed(cfg.seed)
     tokenizer, get_prompt = load_tokenizer(cfg.base_model_dir), load_get_prompt(cfg.helper_path)
     examples = [encode_example(r, cfg, tokenizer, get_prompt) for r in train_records(cfg)]
+    val_examples = [encode_example(r, cfg, tokenizer, get_prompt) for r in val_records(cfg)]
     lengths = [len(e.input_ids) for e in examples]
     identity = {**cfg.train_identity(), "data_digest": digest([[e.id, e.input_ids, e.prompt_len] for e in examples])}
     log(f"Примеров {len(examples)}, токенов в среднем {np.mean(lengths):.0f}, максимум {max(lengths)}")
     first = examples[0]
+    if val_examples:
+        log(f"Потери на dev считаются после каждой эпохи, предложений {len(val_examples)}. На обучение они не влияют")
     log("Начало примера: " + repr(tokenizer.decode(first.input_ids[:12])))
     log("Учится только ответ: " + repr(tokenizer.decode(first.input_ids[first.prompt_len:])))
 
@@ -390,11 +395,11 @@ def main(argv=None) -> None:
         torch.cuda.empty_cache()
 
     pad_id = tokenizer.pad_token_id
-    check_loss_scaling(model, first, pad_id, DEVICE, autocast)
+    check_loss_scaling(model, first, pad_id, DEVICE, autocast, own_loss=cfg.model["own_loss"])
     started = time.time()
     result = train_loop(model, examples, cfg, pad_id=pad_id, physical_batch=physical, device=DEVICE, ckpt_root=root,
                         identity=identity, store=store, autocast=autocast, resume_from=resume,
-                        stop_after=args.stop_after, on_oom=on_oom)
+                        stop_after=args.stop_after, on_oom=on_oom, val_examples=val_examples)
     if result["step"] < result["total_steps"]:
         if store is not None and result["upload_error"]:
             raise RuntimeError(f"Остановка на шаге {result['step']}, но чекпойнт не загружен: {result['upload_error']}")
@@ -404,13 +409,14 @@ def main(argv=None) -> None:
     meta = {"identity": identity, "code_version": json.loads(version.read_text(encoding="utf-8")) if version.exists() else None,
             "steps": result["step"], "physical_batch_last": result["physical_batch"],
             "gpu_last": torch.cuda.get_device_name(0), "seconds_this_session": round(time.time() - started),
-            "peak_memory_gib": round(torch.cuda.max_memory_allocated() / 2**30, 2), "history": result["history"]}
+            "peak_memory_gib": round(torch.cuda.max_memory_allocated() / 2**30, 2),
+            "steps_per_epoch": result["steps_per_epoch"], "history": result["history"], "val_history": result["val_history"]}
     path = save_adapter(model, cfg.run_dir / "adapter", cfg, meta)
     log(f"Обучение закончено за {(time.time() - started) / 60:.0f} мин в этом сеансе, адаптер {path}")
     if store is not None:
         result["uploader"].wait(30)  # загрузка отменена и прерывается на ближайшем блоке
         result["uploader"].drop_incomplete()
-    publish_adapter(cfg, store, path)
+    publish_or_warn(cfg, store, path, log)
 
 
 if __name__ == "__main__":

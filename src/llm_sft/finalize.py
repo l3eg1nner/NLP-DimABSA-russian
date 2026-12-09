@@ -16,13 +16,24 @@ from .data import eval_records
 from .parsing import clean_tuples, parse_answer
 
 
+def threshold(n: int) -> int:
+    """Большинство: 8 из 15, 16 из 30."""
+    return n // 2 + 1
+
+
+def predictions_name(cfg: RunConfig, split: str, n: int) -> str:
+    """Голосование по первым 15 ответам — predictions_test.jsonl, как в эксперименте 02, по 30 — predictions_test_n30.jsonl."""
+    return f"predictions_{split}.jsonl" if n == cfg.vote_sizes[0] else f"predictions_{split}_n{n}.jsonl"
+
+
 def evaluate_split(cfg: RunConfig, split: str, out_dir: Path) -> dict:
     gold = eval_records(cfg, split)
     rows = ans.read_answers(cfg.run_dir / cfg.answers_name / split)
     missing = ans.pending([r["ID"] for r in gold], cfg.n_samples, rows)
     if missing:
         raise RuntimeError(f"{split}: не хватает {len(missing)} ответов, запустите генерацию ещё раз")
-    reasons, finish, parsed_rows, raw_rows, preds = Counter(), Counter(), [], [], {}
+    reasons, finish, parsed_rows, raw_rows = Counter(), Counter(), [], []
+    preds = {n: {} for n in cfg.vote_sizes}
     empty = distinct = same_seed = 0
     allow_null = cfg.lang == "jpn" and cfg.domain == "hotel"  # исключение авторов
     for r in gold:
@@ -33,7 +44,7 @@ def evaluate_split(cfg: RunConfig, split: str, out_dir: Path) -> dict:
             found, rejected = parse_answer(row["text"], cfg.subtask)
             kept, dropped = clean_tuples(found, r["Text"], allow_null)
             dropped = rejected + dropped
-            samples.append(kept)  # пустой и неразобранный ответ тоже передаём как []: порог всегда 8 из 15
+            samples.append(kept)  # пустой и неразобранный ответ тоже передаём как []: порог от этого не меняется
             texts.add(row["text"])
             seeds.add(row["seed"])
             finish[row["finish_reason"]] += 1
@@ -43,19 +54,24 @@ def evaluate_split(cfg: RunConfig, split: str, out_dir: Path) -> dict:
         distinct += len(texts)
         same_seed += len(seeds) != cfg.n_samples
         assert len(samples) == cfg.n_samples
-        preds[r["ID"]] = vote(samples, ignore_case=False)  # авторы сравнивают строки с учётом регистра
+        for n in preds:  # ответы с номерами 0…n-1, порог — большинство; авторы сравнивают строки с учётом регистра
+            preds[n][r["ID"]] = vote(samples[:n], threshold(n), ignore_case=False)
     if same_seed:
         raise RuntimeError("У ответов на одно предложение совпали сиды")
-    records = to_records(preds, cfg.subtask)
     out_dir.mkdir(parents=True, exist_ok=True)
     write_jsonl(out_dir / f"raw_answers_{split}.jsonl", raw_rows)
     write_jsonl(out_dir / f"parsed_answers_{split}.jsonl", parsed_rows)
-    write_jsonl(out_dir / f"predictions_{split}.jsonl", records)
-    n = len(gold)
-    return {"official": score(records, gold, cfg.subtask, cfg.eval_script), "sentences": n,
-            "answers": n * cfg.n_samples, "finish_reasons": dict(finish), "dropped_tuples": dict(reasons),
+    by_votes = {}
+    for k, pred in preds.items():
+        records = to_records(pred, cfg.subtask)
+        write_jsonl(out_dir / predictions_name(cfg, split, k), records)
+        by_votes[str(k)] = {"threshold": threshold(k), "official": score(records, gold, cfg.subtask, cfg.eval_script),
+                            "predicted_tuples": sum(map(len, pred.values()))}
+    n, base = len(gold), by_votes[str(cfg.vote_sizes[0])]
+    return {"official": base["official"], "by_votes": by_votes, "sentences": n, "answers": n * cfg.n_samples,
+            "finish_reasons": dict(finish), "dropped_tuples": dict(reasons),
             "answers_without_tuples": empty, "mean_distinct_texts_per_sentence": round(distinct / n, 2),
-            "predicted_tuples": sum(map(len, preds.values()))}
+            "predicted_tuples": base["predicted_tuples"]}
 
 
 def main(argv) -> None:

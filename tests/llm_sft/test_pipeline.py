@@ -1,4 +1,5 @@
-"""Весь путь ноутбука на CPU: крошечная модель вместо Mistral-24B, поддельные vLLM и Яндекс Диск."""
+"""Весь путь ноутбука на CPU: крошечная модель вместо Mistral-24B или Gemma-27B, поддельные vLLM и Яндекс Диск."""
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -15,14 +16,17 @@ from llm_sft import train as T
 from llm_sft.config import RunConfig, select_profile
 from llm_sft.data import eval_records
 from llm_sft.prompting import label_text
+from test_gemma import tiny_gemma_base
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture
-def cfg(tmp_path, official):
+@pytest.fixture(params=["experiment 02", "experiment 03, gemma"])
+def cfg(request, tmp_path, official):
     from huggingface_hub import snapshot_download
-    cfg = RunConfig(smoke_test=True, optim="adamw_torch", backend="hf", lora_r=4, external_dir=str(ROOT / "external"),
+    kw = {} if request.param == "experiment 02" else dict(
+        experiment="03_train_only_st2", model_key="gemma-3-27b", data_mode="train_only", eval_splits=["dev", "test"], gen_seed=200)
+    cfg = RunConfig(**kw, smoke_test=True, optim="adamw_torch", backend="hf", lora_r=4, external_dir=str(ROOT / "external"),
                     work_dir=str(tmp_path / "runs"), models_dir=str(tmp_path / "models"), smoke_train_examples=20)
     try:
         snapshot_download(cfg.model["repo"], revision=cfg.model["revision"], local_dir=cfg.base_model_dir,
@@ -54,17 +58,18 @@ def small_vocab(collate):
 
 def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
     store.part_bytes = 10 ** 6
-    profile = select_profile("NVIDIA L4", 22.5)
+    gemma = cfg.model["family"] == "gemma"
+    profile = select_profile("NVIDIA A100-SXM4-40GB", 40.0, cfg)
     monkeypatch.setattr(T, "DEVICE", "cpu")
     monkeypatch.setattr(T, "collate", small_vocab(T.collate))
-    monkeypatch.setattr(T, "load_hf_base", tiny_base)
-    monkeypatch.setattr(T, "current_profile", lambda: profile)
+    monkeypatch.setattr(T, "load_hf_base", (lambda path: tiny_gemma_base(1000, 8)) if gemma else tiny_base)
+    monkeypatch.setattr(T, "current_profile", lambda c: profile)
     monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda **k: True)
-    monkeypatch.setattr(torch.cuda, "get_device_name", lambda i: "NVIDIA L4")
+    monkeypatch.setattr(torch.cuda, "get_device_name", lambda i: "NVIDIA A100")
     monkeypatch.setattr(torch.cuda, "max_memory_allocated", lambda: 0)
     monkeypatch.setattr(ckpt, "store_from_env", lambda c, log: store)
     monkeypatch.setattr(generate, "store_from_env", lambda c, log: store)
-    texts = {r["ID"]: label_text(r, 2) for r in eval_records(cfg, "test")}
+    texts = {r["ID"]: label_text(r, 2) for split in cfg.eval_splits for r in eval_records(cfg, split)}
     engines = []
 
     def fake_vllm(c, adapter):
@@ -85,9 +90,13 @@ def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
     runner.train("py", "src", cfg, TOKEN, store)
     out = capsys.readouterr().out
     assert "Остановлено на шаге 2" in out and "Скачиваю checkpoints/step-000002" in out
-    assert "Продолжаю с шага 2 из 4, физический батч 2" in out and "Адаптер загружен" in out
+    assert "Продолжаю с шага 2 из 4, физический батч 4" in out and "Адаптер загружен" in out
     assert not [f for f in disk.files if "/checkpoints/" in f]
     assert [f for f in disk.files if "/adapter/" in f]
+    meta = json.loads((cfg.run_dir / "adapter" / "train_meta.json").read_text(encoding="utf-8"))
+    assert meta["steps_per_epoch"] == 2 and len(meta["history"]) == 4
+    # Потери на dev есть, только если dev не участвует в обучении; число после первой эпохи пришло из чекпойнта.
+    assert [v["step"] for v in meta["val_history"]] == ([2, 4] if gemma else []) and ("потери на dev" in out) == gemma
     T.main([str(cfg.run_dir / "config.json")])
     assert "Обучение уже закончено" in capsys.readouterr().out
 
@@ -102,14 +111,17 @@ def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
     runner.run_stage("py", "src", "llm_sft.finalize", cfg)
     m = runner.show_metrics(cfg)
     assert m["splits"]["test"]["official"]["cF1"] == pytest.approx(1.0) and m["splits"]["test"]["sentences"] == 8
+    assert list(m["splits"]) == cfg.eval_splits
     (cfg.run_dir / "logs").mkdir()
     for name in ("environment.txt", "gpu.txt"):
         (cfg.run_dir / name).write_text("x")
     archive = runner.save_results(cfg, store, lambda path: None)
     assert disk.files[f"DimABSA/exp/run/{archive.name}"] == archive.read_bytes()
     names = {Path(n).name for n in zipfile.ZipFile(archive).namelist()}
-    assert {"adapter_check.json", "metrics.json", "predictions_test.jsonl", "raw_answers_test.jsonl", "parsed_answers_test.jsonl",
-            "train_meta.json", "config.json", "environment.txt"} <= names
+    assert {"adapter_check.json", "metrics.json", "train_meta.json", "config.json", "environment.txt"} <= names
+    assert {f"{kind}_{split}.jsonl" for kind in ("predictions", "raw_answers", "parsed_answers") for split in cfg.eval_splits} <= names
+    out = capsys.readouterr().out
+    assert "адаптер: есть" in out and "НЕТ" not in out
     assert not any(TOKEN.encode() in data for data in disk.files.values())
 
 

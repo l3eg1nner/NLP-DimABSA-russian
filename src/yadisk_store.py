@@ -38,6 +38,10 @@ class YaDiskError(RuntimeError):
         self.retryable = retryable
 
 
+class UploadLimitReached(YaDiskError):
+    """Диск больше не принимает файлы: исчерпан лимит загрузки аккаунта. Читать и удалять по-прежнему можно."""
+
+
 class UploadCancelled(YaDiskError):
     """Загрузку отменил вызывающий код (см. YaDiskStore.cancel_on)."""
 
@@ -161,9 +165,16 @@ class YaDiskStore:
     def _raise_for(self, what: str, r: requests.Response) -> None:
         try:
             body = r.json()
-            detail = str(body.get("message") or body.get("error") or "")
+            code, message = str(body.get("error") or ""), str(body.get("message") or "")
         except (ValueError, AttributeError):
-            detail = ""
+            code = message = ""
+        # Остальные 423 («ресурс заблокирован другой операцией», технические работы) временные, их повторяем.
+        if r.status_code == 423 and ("TrafficLimit" in code or "ограничения по загрузке" in message):
+            raise UploadLimitReached(
+                f"{what}: HTTP 423, исчерпан лимит загрузки файлов на Яндекс Диск (трафик аккаунта за 30 дней). За минуты он "
+                "не восстановится, повторы бесполезны. Скачивание работает. Что делать: подождать, расширить лимит "
+                "подпиской или взять токен другого аккаунта", status=423)
+        detail = message or code
         hints = {401: "токен неверный или просрочен", 403: "у токена нет нужных прав или Диск переполнен",
                  413: "файл больше допустимого размера", 507: "на Диске нет места"}
         detail = hints.get(r.status_code) or detail[:300]

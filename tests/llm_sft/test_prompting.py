@@ -7,7 +7,7 @@ pytest.importorskip("torch")
 pytest.importorskip("transformers")
 from llm_sft import prompting as P
 from llm_sft.config import RunConfig
-from llm_sft.data import eval_records, train_records
+from llm_sft.data import eval_records, train_records, val_records
 from llm_sft.train import collate
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,8 +20,7 @@ def cfg(official):
     return RunConfig(external_dir=str(ROOT / "external"))
 
 
-@pytest.fixture(scope="module")
-def tok(cfg):
+def load_tok(cfg):
     from huggingface_hub import snapshot_download
     try:
         path = snapshot_download(cfg.model["repo"], revision=cfg.model["revision"],
@@ -31,12 +30,20 @@ def tok(cfg):
     return P.load_tokenizer(path)
 
 
+@pytest.fixture(scope="module")
+def tok(cfg):
+    return load_tok(cfg)
+
+
 def test_train_set_size_and_outlier(cfg):
     records = train_records(cfg)
     assert len(records) == 1239 + 48
     assert "24713:3_998" not in {r["ID"] for r in records}
     only = RunConfig(external_dir=cfg.external_dir, data_mode="train_only", eval_splits=["dev", "test"])
     assert len(train_records(only)) == 1239
+    val = val_records(only)  # потери на dev считаются, только если dev нет в обучении
+    assert len(val) == 48 and not {r["ID"] for r in val} & {r["ID"] for r in train_records(only)}
+    assert val_records(cfg) == []
     test_ids = {r["ID"] for r in eval_records(cfg, "test")}
     assert len(test_ids) == 630 and not test_ids & {r["ID"] for r in records}
     with pytest.raises(ValueError, match="dev"):

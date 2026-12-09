@@ -76,6 +76,26 @@ def test_majority_counts_empty_answers_and_case(cfg, monkeypatch, good, expected
     assert finalize.evaluate_split(cfg, "test", cfg.run_dir / "r")["predicted_tuples"] == expected
 
 
+def test_votes_of_first_15_and_all_30(cfg, monkeypatch):
+    """Первые 15 ответов, порог 8, и все 30, порог 16. Число для 15 не зависит от остальных ответов."""
+    cfg.smoke_test, cfg.smoke_eval_examples, cfg.n_samples = True, 1, 30
+    gold = eval_records(cfg, "test")
+    a, o = gold[0]["Triplet"][0]["Aspect"], gold[0]["Triplet"][0]["Opinion"]
+    early, late = (a, o, "7.00", "6.00"), (o, a, "5.00", "5.00")  # первая пара: 8 голосов, вторая: 15
+    rows = [{"id": gold[0]["ID"], "sample": k, "seed": k, "finish_reason": "stop",
+             "text": str([early] * (k < 8) + [late] * (k >= 15))} for k in range(30)]
+    ans.write_part(cfg.run_dir / cfg.answers_name / "test", rows)
+    monkeypatch.setattr(finalize, "score", lambda records, *args: {"cF1": float(len(records[0]["Triplet"]))})
+    d = finalize.evaluate_split(cfg, "test", cfg.run_dir / "r")
+    assert {k: (v["threshold"], v["predicted_tuples"]) for k, v in d["by_votes"].items()} == {"15": (8, 1), "30": (16, 0)}
+    assert d["official"] == {"cF1": 1.0} and d["predicted_tuples"] == 1  # главные числа — по первым 15, как в эксперименте 02
+    assert {p.name for p in (cfg.run_dir / "r").iterdir()} == {
+        "raw_answers_test.jsonl", "parsed_answers_test.jsonl", "predictions_test.jsonl", "predictions_test_n30.jsonl"}
+    assert len((cfg.run_dir / "r" / "raw_answers_test.jsonl").read_text(encoding="utf-8").splitlines()) == 30
+    assert (RunConfig().vote_sizes, RunConfig(n_samples=30).vote_sizes, RunConfig(n_samples=30, smoke_test=True).vote_sizes) \
+        == ([15], [15, 30], [3])
+
+
 def test_missing_answers_are_an_error(cfg):
     gold = eval_records(cfg, "test")[:2]
     ans.write_part(cfg.run_dir / cfg.answers_name / "test",

@@ -9,27 +9,16 @@ import time
 
 from . import answers as ans
 from .adapter_check import check_adapter, explain
-from .checkpoint import check_identity, store_from_env
-from .config import ADAPTER_CHECK, RunConfig, current_profile
+from .adapter_store import fetch_adapter
+from .checkpoint import store_from_env
+from .config import ADAPTER_CHECK, RunConfig, check_identity, current_profile
 from .data import eval_records
 from .prompting import encode_prompt, load_get_prompt, load_tokenizer
-from .train import fetch_adapter, log
+from .train import log
 
 
 DISK_HELP = ("Уже записанные локально ответы не потеряны. Выполните ячейку ещё раз; если Диск недоступен надолго, "
              "в этом же сеансе поставьте use_yadisk=False")
-
-
-def upload_missing(folder, store, rel: str) -> None:
-    """Загружает порции, которых на Диске нет или которые загрузились не целиком. Сбой Диска генерацию не останавливает."""
-    try:
-        remote = {i["name"]: i for i in store.listdir(rel)}
-        for path in ans.part_paths(folder):
-            if not store.has_same_file(remote.get(path.name), path):
-                store.upload_file(path, f"{rel}/{path.name}")
-    except Exception as e:
-        log(f"ВНИМАНИЕ: ответы не загружены на Диск ({e}). Локально они сохранены в {folder}, при обрыве сеанса пропадут. "
-            "Повторный запуск ячейки только догрузит их")
 
 
 def run_split(cfg: RunConfig, split: str, prompts: dict[str, list[int]], generate, store=None) -> int:
@@ -54,10 +43,10 @@ def run_split(cfg: RunConfig, split: str, prompts: dict[str, list[int]], generat
             raise RuntimeError("Порядок ответов не совпал с порядком запросов")
         ans.write_part(folder, rows)
         if store is not None:
-            upload_missing(folder, store, rel)
+            ans.upload_missing(folder, store, rel, log)
         log(f"{split}: {min(start + size, len(todo))}/{len(todo)} ответов, порция за {time.time() - t:.0f} с")
     if store is not None:
-        upload_missing(folder, store, rel)
+        ans.upload_missing(folder, store, rel, log)
     return len(todo)
 
 
@@ -65,13 +54,13 @@ def make_vllm_generate(cfg: RunConfig, adapter_dir):
     """Возвращает две функции: generate(порция запросов) и probe(промпт, с адаптером ли) для проверки адаптера."""
     from vllm import LLM, SamplingParams
     from vllm.lora.request import LoRARequest
-    profile = current_profile()
+    profile = current_profile(cfg)
     log(f"Запуск vLLM, профиль {profile.name}")
     llm = LLM(model=str(cfg.base_model_dir), tokenizer=str(cfg.base_model_dir), dtype="bfloat16",
               enable_lora=True, max_lora_rank=cfg.lora_r, max_loras=1, max_model_len=cfg.max_model_len,
               gpu_memory_utilization=profile.vllm_memory_utilization, max_num_seqs=profile.vllm_max_num_seqs,
               enforce_eager=profile.vllm_enforce_eager, enable_prefix_caching=True, seed=cfg.gen_seed,
-              limit_mm_per_prompt={"image": 0})  # картинок нет, vLLM не загружает зрительную часть
+              limit_mm_per_prompt={"image": 0})  # картинок нет; зрительную часть Mistral vLLM тогда не загружает, Gemma — загружает
     lora = LoRARequest("adapter", 1, str(adapter_dir))
 
     def generate(chunk):
@@ -124,17 +113,15 @@ def prepare_folder(cfg: RunConfig, adapter, store) -> None:
     identity = cfg.gen_identity(file_hashes(adapter / "adapter_model.safetensors")["sha256"])
     folder = cfg.run_dir / cfg.answers_name
     folder.mkdir(parents=True, exist_ok=True)
-    id_file, check_file = folder / "identity.json", folder / ADAPTER_CHECK
+    id_file, check_file = folder / ans.IDENTITY, folder / ADAPTER_CHECK
     local = json.loads(id_file.read_text(encoding="utf-8")) if id_file.exists() else None
-    remote = store.read_json(f"{cfg.answers_name}/identity.json") if store is not None else None
+    remote = store.read_json(f"{cfg.answers_name}/{ans.IDENTITY}") if store is not None else None
     # Сверяем обе: после работы с use_yadisk=False локальные ответы и ответы на Диске могут быть от разных обучений.
     for saved, where in ((local, f"локально, {folder}"), (remote, "на Яндекс Диске")):
         if saved is not None:
             check_identity(saved, json.loads(json.dumps(identity)), f"Набор ответов {cfg.answers_name} ({where})")
     id_file.write_text(json.dumps(identity, ensure_ascii=False, indent=1), encoding="utf-8")
-    if store is not None:
-        if remote is None:
-            store.upload_file(id_file, f"{cfg.answers_name}/identity.json")
+    if store is not None:  # identity.json загрузит ans.upload_missing: если Диск не принимает файлы, это не повод стоять
         if not check_file.exists() and store.stat(f"{cfg.answers_name}/{ADAPTER_CHECK}") is not None:
             store.download_file(f"{cfg.answers_name}/{ADAPTER_CHECK}", check_file)
 
@@ -145,13 +132,13 @@ def main(argv=None) -> None:
     parser.add_argument("config")
     cfg = RunConfig.load(parser.parse_args(argv).config)
     store = store_from_env(cfg, log)
-    adapter = fetch_adapter(cfg, store)
+    adapter = fetch_adapter(cfg, store, log)
     if adapter is None:
         raise RuntimeError("Адаптер не найден ни локально, ни на Диске: сначала закончите обучение")
     try:
         prepare_folder(cfg, adapter, store)
     except YaDiskError as e:
-        raise RuntimeError(f"Генерация не начата, Диск не отвечает: {e}. {DISK_HELP}") from None
+        raise RuntimeError(f"Генерация не начата, с Диска не читаются сведения о готовых ответах: {e}. {DISK_HELP}") from None
 
     tokenizer, get_prompt = load_tokenizer(cfg.base_model_dir), load_get_prompt(cfg.helper_path)
     engine = None

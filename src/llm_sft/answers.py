@@ -72,3 +72,27 @@ def sync_from_store(folder, store, rel: str, log=print) -> None:
             except (ValueError, KeyError, TypeError):
                 tmp.unlink()
                 log(f"{rel}/{item['name']} на Диске испорчен, эти ответы будут посчитаны заново")
+
+
+IDENTITY = "identity.json"  # лежит в папке ответов: каким адаптером и с какими параметрами они получены
+
+
+def upload_missing(folder, store, rel: str, log=print) -> bool:
+    """Загружает порции, которых на Диске нет или которые загрузились не целиком. Сбой Диска генерацию не останавливает.
+
+    identity.json уходит раньше порций: без него в другом сеансе эти ответы можно было бы принять за ответы другого адаптера.
+    """
+    folder = Path(folder)
+    try:
+        id_file, id_rel = folder.parent / IDENTITY, f"{rel.rpartition('/')[0]}/{IDENTITY}"
+        if id_file.exists() and store.stat(id_rel) is None:
+            store.upload_file(id_file, id_rel)
+        remote = {i["name"]: i for i in store.listdir(rel)}
+        for path in part_paths(folder):
+            if not store.has_same_file(remote.get(path.name), path):
+                store.upload_file(path, f"{rel}/{path.name}")
+        return True
+    except Exception as e:
+        log(f"ВНИМАНИЕ: ответы не загружены на Диск ({e}). Локально они сохранены в {folder}, генерация идёт дальше. "
+            "Последняя ячейка попробует загрузить их ещё раз; в архиве с результатами они тоже будут")
+        return False

@@ -18,7 +18,7 @@ import numpy as np
 import torch
 from safetensors.torch import load_file, save_file
 
-from .config import digest
+from .config import check_identity, digest
 
 _STEP = re.compile(r"^step-(\d{6})$")
 
@@ -40,7 +40,8 @@ def set_rng_state(s: dict) -> None:
         torch.cuda.set_rng_state(s["cuda"])
 
 
-def save_checkpoint(root, step: int, model, optimizer, scheduler, identity: dict, history: list) -> Path:
+def save_checkpoint(root, step: int, model, optimizer, scheduler, identity: dict, history: list,
+                    val_history: list = ()) -> Path:
     """Пишет во временную папку и переименовывает, чтобы обрыв не оставил полузаписанный чекпойнт."""
     root = Path(root)
     final, tmp = root / f"step-{step:06d}", root / f".tmp-step-{step:06d}"
@@ -51,21 +52,15 @@ def save_checkpoint(root, step: int, model, optimizer, scheduler, identity: dict
     torch.save({"optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "rng": rng_state()},
                tmp / "training_state.pt")
     (tmp / "state.json").write_text(json.dumps(
-        {"step": step, "identity": identity, "identity_digest": digest(identity), "history": history},
+        {"step": step, "identity": identity, "identity_digest": digest(identity), "history": history,
+         "val_history": list(val_history)},
         ensure_ascii=False), encoding="utf-8")
     shutil.rmtree(final, ignore_errors=True)
     tmp.rename(final)
     return final
 
 
-def check_identity(saved: dict, current: dict, what: str) -> None:
-    diff = {k: (saved.get(k), current.get(k)) for k in saved.keys() | current.keys()
-            if saved.get(k) != current.get(k)}
-    if diff:
-        raise RuntimeError(f"{what} получен с другими параметрами, продолжать нельзя (было, стало): {diff}")
-
-
-def load_checkpoint(path, model, optimizer, scheduler, identity: dict) -> tuple[int, list]:
+def load_checkpoint(path, model, optimizer, scheduler, identity: dict) -> tuple[int, list, list]:
     path = Path(path)
     state = json.loads((path / "state.json").read_text(encoding="utf-8"))
     check_identity(state["identity"], json.loads(json.dumps(identity)), f"Чекпойнт {path.name}")
@@ -82,7 +77,7 @@ def load_checkpoint(path, model, optimizer, scheduler, identity: dict) -> tuple[
     optimizer.load_state_dict(extra["optimizer"])
     scheduler.load_state_dict(extra["scheduler"])
     set_rng_state(extra["rng"])
-    return state["step"], state["history"]
+    return state["step"], state["history"], state.get("val_history", [])  # в чекпойнтах эксперимента 02 ряда dev нет
 
 
 def _steps(names) -> list[int]:

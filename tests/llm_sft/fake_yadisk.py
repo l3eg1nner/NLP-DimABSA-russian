@@ -8,6 +8,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 TOKEN = "y0_SECRET-token-123"
+# Ответ настоящего Диска на любую загрузку после исчерпания лимита (логи эксперимента 02) и обычная временная блокировка.
+LIMIT_423 = {"error": "DiskUploadTrafficLimitExceeded",
+             "message": "Загрузка файлов недоступна, можно только просматривать и скачивать. Вы достигли ограничения по загрузке файлов."}
+BUSY_423 = {"error": "DiskResourceLockedError", "message": "Ресурс заблокирован. Возможно, над ним выполняется другая операция."}
 
 
 class FakeDisk:
@@ -71,6 +75,8 @@ class FakeDisk:
                     return self.reply(401, {"message": f"bad {self.headers.get('Authorization')}"})
                 path = q.get("path", "").removeprefix("disk:/").strip("/")
                 fault = disk.fault(self.command + " " + url.path, path)
+                if fault in ("limit", "busy"):
+                    return self.reply(423, LIMIT_423 if fault == "limit" else BUSY_423)
                 if fault:
                     return self.reply(int(fault), {"message": f"сбой {self.headers.get('Authorization')}"})
                 if url.path == "/v1/disk":
@@ -129,6 +135,17 @@ class FakeDisk:
             if name := f(method, path, self):
                 return name
         return None
+
+    def exhaust_limit(self):
+        """С этого момента Диск не выдаёт ссылок на загрузку. Возвращает счётчик таких запросов."""
+        asked = Counter()
+
+        def rule(method, path, _):
+            if method == "GET /v1/disk/resources/upload":
+                asked[path.rpartition("/")[2]] += 1
+                return "limit"
+        self.faults.append(rule)
+        return asked
 
     def fail_times(self, method, path_part, name, times):
         left = [times]

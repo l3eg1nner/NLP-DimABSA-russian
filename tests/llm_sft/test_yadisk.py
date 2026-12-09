@@ -5,8 +5,8 @@ import pytest
 
 pytest.importorskip("requests")
 from conftest import make_store
-from fake_yadisk import TOKEN, FakeDisk
-from yadisk_store import MANIFEST, YaDiskError, YaDiskStore
+from fake_yadisk import LIMIT_423, TOKEN, FakeDisk
+from yadisk_store import MANIFEST, UploadLimitReached, YaDiskError, YaDiskStore
 
 
 @pytest.fixture
@@ -43,6 +43,23 @@ def test_network_drop_and_5xx_are_retried(disk, store, folder, tmp_path):
     store.upload_bundle(folder, "b")
     store.download_bundle("b", tmp_path / "back")
     assert same(folder, tmp_path / "back")
+
+
+def test_upload_limit_is_not_retried_but_busy_is(disk, store, folder, tmp_path, monkeypatch):
+    disk.fail_times("GET /v1/disk/resources/upload", "state_json", "busy", 3)  # обычный 423: ресурс занят
+    store.upload_bundle(folder, "b")
+    asked = disk.exhaust_limit()
+    for store.backoff in (0.01, 1000):  # с паузой в 1000 с повтор был бы виден
+        with pytest.raises(UploadLimitReached, match="исчерпан лимит.*повторы бесполезны.*Что делать") as e:
+            store.upload_bundle(folder, "c")
+        assert e.value.status == 423 and not e.value.retryable
+    assert sum(asked.values()) == 2
+    store.download_bundle("b", tmp_path / "back")  # читать и удалять по-прежнему можно
+    store.delete("b")
+    # Если код ошибки другой, лимит узнаётся по тексту.
+    monkeypatch.setitem(LIMIT_423, "error", "")
+    with pytest.raises(UploadLimitReached):
+        store.upload_bundle(folder, "d")
 
 
 def test_corrupted_upload_is_resent(disk, store, folder):
