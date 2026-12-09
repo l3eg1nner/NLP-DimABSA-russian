@@ -1,7 +1,7 @@
 {
   "title": "Qwen2.5-7B и Qwen3-8B",
   "intro": "Два сида на каждом из пяти общих TRAIN-фолдов. Около 10–15 GPU-часов.",
-  "run_id": "backbones-01",
+  "run_id": "qwen_rus-restaurant_st1_backbone_cv",
   "dependencies": {},
   "options": {
     "seeds": [

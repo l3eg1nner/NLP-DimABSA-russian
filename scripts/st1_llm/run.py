@@ -17,7 +17,7 @@ from st1_llm.evaluation import write_json
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("preflight", "storage-check", "prepare", "test", "archive", "save-logs", "all"))
+    parser.add_argument("phase", choices=("preflight", "storage-check", "prepare", "train", "dev", "test", "pack", "archive", "all"))
     parser.add_argument("--stage", type=int, choices=STAGES, required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--options", type=Path)
@@ -27,10 +27,10 @@ def main():
     parser.add_argument("--storage", default="local")
     parser.add_argument("--session-logs", type=Path)
     parser.add_argument("--defer-publish", action="store_true")
+    parser.add_argument("--storage-checked", action="store_true")
     args = parser.parse_args()
     if "__" in args.run_id or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.run_id):
         parser.error("Invalid run ID")
-    relative_run = f"{STAGES[args.stage]}/{args.run_id}"
     if args.session_logs and not re.fullmatch(r"[a-zA-Z0-9._-]+", args.session_logs.name):
         parser.error("Invalid session log directory")
     base = Path(__file__).resolve().parents[2] / "configs" / "st1_llm"
@@ -40,11 +40,6 @@ def main():
     storage = Storage(args.storage)
     if args.phase == "storage-check":
         storage.preflight()
-        return
-    if args.phase == "save-logs":
-        if args.session_logs and not storage.local:
-            for log in args.session_logs.glob("*.log"):
-                storage.put_file(log, f"{relative_run}/logs/{args.session_logs.name}/{log.name}")
         return
     profile = resolve_profile(extra.get("profile", defaults["profile"]), args.stage)
     options = defaults | load_json(base / "profiles.json")[profile] | extra | {"profile": profile}
@@ -61,7 +56,8 @@ def main():
     if args.phase == "preflight":
         print(preflight(args.data, profile, args.stage != 2 and options["device"] == "cuda", args.stage),
               flush=True)
-        storage.preflight()
+        if not args.storage_checked:
+            storage.preflight()
         return
     if args.stage != 2:
         # Persist resolved revisions before training. Resuming cannot silently follow a moving ref.
@@ -96,21 +92,25 @@ def main():
         write_json(local, revisions)
         storage.put_file(local, relative)
     instance = Experiment(args.stage, args.run_id, options,
-                          dependencies, args.storage, args.output, args.data)
+                          dependencies, storage, args.output, args.data)
     if args.phase in {"prepare", "all"}:
         instance.prepare()
+    if args.phase == "train":
+        instance.prepare_training(storage_checked=args.storage_checked)
+    if args.phase == "dev":
+        instance.prepare_dev()
     if args.phase in {"test", "all"}:
         instance.test(publish=not args.defer_publish)
-    if args.phase == "archive":
+    if args.phase in {"pack", "archive"}:
         if instance.completed():
             return
         if args.session_logs:
             folder = instance.path / "logs" / args.session_logs.name
             folder.mkdir(parents=True, exist_ok=True)
             for log in args.session_logs.glob("*.log"):
-                if log.name != "archive.log":
+                if log.name.startswith(("train_", "dev_", "test_", "prepare_")):
                     shutil.copy2(log, folder / log.name)
-        instance.publish()
+        instance.publish(upload=args.phase == "archive")
 
 
 if __name__ == "__main__":

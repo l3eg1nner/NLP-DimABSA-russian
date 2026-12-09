@@ -1,9 +1,9 @@
 {
   "title": "Состав обучения",
   "intro": "Два TRAIN-фолда, сопоставимый бюджет шагов. Около 10–14 GPU-часов.",
-  "run_id": "composition-01",
+  "run_id": "qwen_rus-restaurant_st1_composition_cv",
   "dependencies": {
-    "3": "backbones-01"
+    "3": "qwen_rus-restaurant_st1_backbone_cv"
   },
   "options": {
     "seeds": [

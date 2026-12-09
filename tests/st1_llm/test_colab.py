@@ -18,97 +18,142 @@ from st1_llm.protocol import STAGES
 
 
 @pytest.mark.parametrize("stage", STAGES)
-@pytest.mark.parametrize("storage", ["drive", "yandex", "unavailable-yandex"])
+@pytest.mark.parametrize("storage", ["drive", "yandex", "unavailable-yandex", "denied-yandex", "mirror"])
 def test_run_all_from_empty_runtime(stage, storage, tmp_path, monkeypatch):
     file = next(Path("notebooks").glob(f"st1_{stage:02d}_*.ipynb"))
     cells = [cell.source for cell in nbformat.read(file, as_version=4).cells if cell.cell_type == "code"]
 
+    calls, downloads = [], []
     colab = ModuleType("google.colab")
     colab.drive = SimpleNamespace(mount=lambda path: calls.append(("mount", path)))
     colab.files = SimpleNamespace(download=lambda path: downloads.append(Path(path)))
     class MissingSecret(Exception):
         pass
+    class DeniedDisk(RuntimeError):
+        pass
 
     def get_secret(name):
         calls.append(("secret", name))
-        if name == "RCLONE_CONFIG" and storage == "unavailable-yandex":
+        if name == "YANDEX_DISK_TOKEN" and storage == "unavailable-yandex":
             raise MissingSecret(name)
-        return {"GITHUB_TOKEN": "synthetic-credential", "RCLONE_CONFIG": "synthetic-config"}[name]
+        return {"GITHUB_TOKEN": "synthetic-credential", "YANDEX_DISK_TOKEN": "test-token"}[name]
+
+    class Disk:
+        def __init__(self, token, root):
+            assert token == "test-token" and root == "nlp-project-DimABSA/ST1_LLM"
+
+        def listdir(self, relative):
+            assert relative.startswith(STAGES[stage] + "/")
+            return []
+
+        def self_check(self, need_bytes):
+            if storage == "denied-yandex":
+                raise DeniedDisk("simulated 403")
+            assert need_bytes > 0
+            return {"free": 30e9, "upload_mb_s": 17}
 
     colab.userdata = SimpleNamespace(get=get_secret, SecretNotFoundError=MissingSecret,
                                      NotebookAccessError=MissingSecret)
-    monkeypatch.setitem(sys.modules, "google.colab", colab)
-    calls, downloads = [], []
-    def run(cmd, **kwargs):
-        cmd = tuple(cmd)
-        calls.append(cmd)
-        if cmd[:2] == ("git", "clone"):
-            assert not Path(cmd[-1]).exists()
-            Path(cmd[-1]).mkdir()
-            if "exp/st1-llm" in cmd:
-                assert "synthetic-credential" not in repr(cmd)
-                assert kwargs["env"]["GIT_CONFIG_VALUE_0"].startswith("Authorization: Basic ")
-                target = Path(cmd[-1]) / "src/st1_llm/colab.py"
-                target.parent.mkdir(parents=True)
-                shutil.copyfile("src/st1_llm/colab.py", target)
-            else:
-                assert "https://github.com/DimABSA/DimABSA2026" in cmd
-                assert "env" not in kwargs
-        return SimpleNamespace(returncode=0)
 
-    def exists(self):
-        return True if str(self) == "/content/drive/MyDrive" else original_is_dir(self)
-
-    def launch(cmd, **kwargs):
-        phase = cmd[3]
-        output = Path(cmd[cmd.index("--output") + 1])
-        run_id = cmd[cmd.index("--run-id") + 1]
-        destination = cmd[cmd.index("--storage") + 1]
+    def simulate_phase(python, code_dir, phase, args, logs, *, token, store, relative):
+        del python, code_dir, logs
+        output = Path(args[args.index("--output") + 1])
+        run_id = args[args.index("--run-id") + 1]
+        destination = args[args.index("--storage") + 1]
         calls.append((phase, destination))
-        options = json.loads(Path(cmd[cmd.index("--options") + 1]).read_text())
+        options = json.loads(Path(args[args.index("--options") + 1]).read_text())
         assert options["mode"] == "full"
         assert options["profile"] == ("cpu" if stage == 2 else "auto")
-        assert Path(kwargs["cwd"]).is_dir()
-        if phase == "test":
-            assert "--defer-publish" in cmd
-        if phase == "archive":
-            complete = output / STAGES[stage] / run_id
-            complete.mkdir(parents=True)
+        assert relative == f"{STAGES[stage]}/{run_id}"
+        assert (token == "test-token") == (storage == "yandex")
+        assert (store is not None) == (storage == "yandex")
+        if phase == "pack":
+            complete = output / relative
             with (complete / "results.csv").open("w") as stream:
                 writer = csv.writer(stream)
                 writer.writerow(["split", "corpus", "model", "variant", "RMSE_VA"])
                 writer.writerow(["test", "rus_restaurant", "fixture", "raw", 1])
-            with zipfile.ZipFile(complete / "results.zip", "w") as archive:
+            with zipfile.ZipFile(complete / f"{run_id}_results.zip", "w") as archive:
                 archive.write(complete / "results.csv", "results.csv")
+        if phase == "archive":
+            assert downloads and zipfile.is_zipfile(downloads[0])
 
-        from contextlib import nullcontext
-        return nullcontext(SimpleNamespace(stdout=["simulated child log"], wait=lambda: 0))
+    # The notebook loads only files cloned into its new runtime, even in this simulation.
+    fixture = ModuleType("st1_colab_fixture")
+    from st1_llm import runner
+    fixture.runner = SimpleNamespace(
+        fetch_external=lambda path: calls.append(("pinned data", path)),
+        install_env=lambda venv, requirements: sys.executable,
+        freeze=lambda python: "torch==2.8.0",
+        run_stage=simulate_phase,
+        show_metrics=runner.show_metrics,
+        save_results=runner.save_results,
+        browser_download=colab.files.download,
+    )
+    fixture.YaDiskStore = Disk
+    fixture.YaDiskError = DeniedDisk
+    for name in tuple(sys.modules):
+        if name.split(".")[0] in {"st1_llm", "yadisk_store"}:
+            monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setitem(sys.modules, "st1_colab_fixture", fixture)
+    monkeypatch.setitem(sys.modules, "google.colab", colab)
+
+    def run(cmd, **kwargs):
+        cmd = tuple(cmd)
+        if cmd[:2] == ("git", "clone"):
+            target = Path(cmd[-1])
+            assert not target.exists()
+            assert "exp/st1-llm" in cmd
+            assert "synthetic-credential" not in repr(cmd)
+            if storage == "mirror":
+                assert "--no-local" in cmd and "env" not in kwargs
+            else:
+                assert kwargs["env"]["GIT_CONFIG_VALUE_0"].startswith("Authorization: Basic ")
+            (target / "src/st1_llm").mkdir(parents=True)
+            (target / "src/st1_llm/__init__.py").touch()
+            (target / "src/st1_llm/runner.py").write_text(
+                "from st1_colab_fixture import runner\nglobals().update(vars(runner))\n")
+            (target / "src/yadisk_store.py").write_text(
+                "from st1_colab_fixture import YaDiskStore, YaDiskError\n")
+            (target / "configs/st1_llm").mkdir(parents=True)
+            (target / "configs/st1_llm/requirements.txt").touch()
+        content = "https://github.com/Arnak101/nlp-project-DimABSA.git" if "get-url" in cmd else "a" * 40
+        return SimpleNamespace(returncode=0, stdout=content + "\n")
 
     original_is_dir = Path.is_dir
-    monkeypatch.setattr(Path, "is_dir", exists)
+
+    def is_dir(self):
+        return str(self) == "/content/drive/MyDrive" or original_is_dir(self)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
     monkeypatch.setattr(tempfile, "mkdtemp", lambda **_: str(tmp_path))
     monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(subprocess, "Popen", launch)
-    monkeypatch.setattr(subprocess, "check_output",
-                        lambda cmd, **_: "2.8.0+cu126\n" if cmd[0] != "git" else "a" * 40 + "\n")
-
-    monkeypatch.delenv("RCLONE_CONFIG", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/nvidia-smi")
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=100 * GIB))
     namespace = {}
     exec(cells[0], namespace)
-    if storage != "drive":
-        namespace["STORAGE"] = "yandex"
-    for source in cells[1:]:
-        exec(source, namespace)
-    assert ("secret", "GITHUB_TOKEN") in calls
-    assert (("mount", "/content/drive") in calls) == (storage != "yandex")
+    if storage in {"drive", "mirror"}:
+        namespace["CONFIG"]["use_yadisk"] = False
+    if storage == "mirror":
+        namespace["REPO_DIR"] = str(tmp_path / "mirror")
+        (Path(namespace["REPO_DIR"]) / ".git").mkdir(parents=True)
+    try:
+        for source in cells[1:]:
+            exec(source, namespace)
+    finally:
+        for name in tuple(sys.modules):
+            if name.split(".")[0] in {"st1_llm", "yadisk_store"}:
+                del sys.modules[name]
+    assert (("secret", "GITHUB_TOKEN") in calls) == (storage != "mirror")
+    assert (("secret", "YANDEX_DISK_TOKEN") in calls) == (storage not in {"drive", "mirror"})
+    assert ("mount", "/content/drive") in calls
     assert len(downloads) == 1
-    assert zipfile.is_zipfile(downloads[0])
-    destination = namespace["session"].destination
-    assert (calls.index(("prepare", destination)) < calls.index(("test", destination)) <
-            calls.index(("archive", destination)))
-    if storage == "yandex":
-        assert (tmp_path / "rclone.conf").stat().st_mode & 0o777 == 0o600
-        monkeypatch.delenv("RCLONE_CONFIG", raising=False)
+    destination = namespace["destination"]
+    assert destination == ("yadisk:nlp-project-DimABSA/ST1_LLM" if storage == "yandex"
+                           else namespace["DRIVE_DIR"])
+    assert [phase for phase, target in calls if target == destination] == [
+        "preflight", "train", "dev", "test", "pack", "archive"]
 
 
 @pytest.mark.parametrize(("name", "profile"), [("NVIDIA A100-SXM4-40GB", "a100"),
@@ -138,14 +183,12 @@ def test_no_gpu_and_cpu_stage(monkeypatch):
 
 
 def test_phase_stream_records_failure(tmp_path):
-    from st1_llm.colab import Session
+    from st1_llm.runner import run_stage
 
-    session = Session(tmp_path, 1, "test-run", STAGES[1], {}, {})
-    session.repo.mkdir()
-    log = tmp_path / "phase.log"
-    command = [sys.executable, "-u", "-c",
-               "import sys; print('visible output'); print('visible error', file=sys.stderr); sys.exit(12)",
-               "fixture-phase"]
-    with pytest.raises(RuntimeError, match="fixture-phase"):
-        session.stream("fixture-phase", command, log)
-    assert log.read_text().splitlines() == ["visible output", "visible error"]
+    (tmp_path / "scripts/st1_llm").mkdir(parents=True)
+    (tmp_path / "scripts/st1_llm/run.py").write_text(
+        "import sys; print('visible output'); print('visible error', file=sys.stderr); sys.exit(12)")
+    logs = tmp_path / "logs"
+    with pytest.raises(RuntimeError, match="fixture-phase, код 12"):
+        run_stage(sys.executable, tmp_path, "fixture-phase", (), logs)
+    assert next(logs.glob("*.log")).read_text().splitlines() == ["visible output", "visible error"]

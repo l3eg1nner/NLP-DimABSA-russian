@@ -189,9 +189,10 @@ def test_notebook_schema_and_python(file):
         if cell.cell_type == "code":
             compile(cell.source, str(file), "exec")
             assert cell.outputs == []
-    assert any('session.phase("test")' in cell.source for cell in notebook.cells)
-    assert 'session.phase("archive")' in notebook.cells[-1].source
-    assert "session.download(files)" in notebook.cells[-1].source
+    code = "\n".join(cell.source for cell in notebook.cells if cell.cell_type == "code")
+    assert '"train"' in code and '"dev"' in code and '"test"' in code
+    assert "runner.save_results" in code
+    assert "YANDEX_DISK_TOKEN" in code and "RCLONE_CONFIG" not in code
 
 
 @pytest.fixture
@@ -238,16 +239,23 @@ def test_full_baseline_and_calibration_on_synthetic_data(synthetic_workflow):
     protocol, options, output, fake_root = synthetic_workflow
     storage = str(output.parent / "persistent")
     baseline = protocol.Experiment(1, "tiny-baseline", options, {}, storage, output, fake_root)
-    baseline.prepare()
+    baseline.prepare_training()
+    assert not (baseline.path / "selection.json").exists()
+    baseline.prepare_dev()
     assert (baseline.path / "selection.json").exists()
     assert not (baseline.path / "metrics" / "test.json").exists()
     baseline.test(publish=False)
     assert not baseline.completed()
     assert (baseline.path / "tested.json").is_file()
+    baseline.publish(upload=False)
+    assert not baseline.completed()
+    assert (baseline.path / "tiny-baseline_results.zip").is_file()
     baseline.publish()
     assert baseline.completed()
+    adapter = Path(storage) / baseline.relative / "adapter"
+    assert list(adapter.glob("**/adapter_model.safetensors"))
     import zipfile
-    with zipfile.ZipFile(baseline.path / "results.zip") as archive:
+    with zipfile.ZipFile(baseline.path / "tiny-baseline_results.zip") as archive:
         names = archive.namelist()
         assert "code/source.zip" in names and "environment.txt" in names and "gpu.json" in names
         assert any(name.endswith("test_raw.jsonl") for name in names)
@@ -257,7 +265,7 @@ def test_full_baseline_and_calibration_on_synthetic_data(synthetic_workflow):
     reopened.prepare()
     reopened.test()
     assert reopened.completed()
-    assert (reopened.path / "results.zip").read_bytes() == (baseline.path / "results.zip").read_bytes()
+    assert (reopened.path / "tiny-baseline_results.zip").read_bytes() == (baseline.path / "tiny-baseline_results.zip").read_bytes()
     assert not (reopened.path / "runs").exists()
     stage2 = protocol.Experiment(2, "tiny-calibration", options, {"1": "tiny-baseline"},
                                  storage, output.parent / "calibration-session", fake_root)
@@ -267,26 +275,6 @@ def test_full_baseline_and_calibration_on_synthetic_data(synthetic_workflow):
     results = load_json(stage2.path / "metrics" / "test.json")
     assert {row["variant"] for row in results} == {"raw", "shift", "linear", "sinkhorn", "selected"}
     assert stage2.completed()
-
-
-def test_rclone_verified_round_trip_on_local_backend(tmp_path, monkeypatch):
-    import shutil
-
-    if not shutil.which("rclone"):
-        pytest.skip("rclone CLI is not installed")
-    config = tmp_path / "rclone.conf"
-    config.write_text("[test_local]\ntype = local\n")
-    monkeypatch.setenv("RCLONE_CONFIG", str(config))
-    storage = Storage(f"test_local:{tmp_path / 'remote'}")
-    storage.preflight()
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "metrics.json").write_text("{}\n")
-    storage.finish(source, "run")
-    restored = tmp_path / "restored"
-    storage.restore(restored, "run")
-    assert load_json(restored / "COMPLETED.json")["storage"] == "verified"
-    assert (restored / "metrics.json").read_bytes() == b"{}\n"
 
 
 def test_cv_composition_ensemble_and_generation_on_synthetic_data(synthetic_workflow, tmp_path, monkeypatch):

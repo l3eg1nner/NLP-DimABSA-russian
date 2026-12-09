@@ -1,12 +1,14 @@
-"""Versioned checkpoints and verified local or rclone publication."""
+"""ST1 artifact paths and publication through the team YaDiskStore."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 import uuid
 import zipfile
+
+from yadisk_store import YaDiskError, YaDiskStore
 
 from .evaluation import write_json
 
@@ -25,74 +27,79 @@ def inventory(path, exclude=()):
 class Storage:
     def __init__(self, destination):
         self.destination = destination.rstrip("/")
-        self.remote = ":" in destination
         self.local = destination == "local"
-
-    @staticmethod
-    def rclone(*args):
-        return subprocess.run(["rclone", *args], check=True, stdout=subprocess.PIPE).stdout
+        self.yadisk = None
+        if destination.startswith("yadisk:"):
+            self.yadisk = YaDiskStore(os.environ.pop("YANDEX_DISK_TOKEN", ""),
+                                      destination.removeprefix("yadisk:"))
+        elif ":" in destination:
+            raise ValueError("Use yadisk:<directory>, a persistent filesystem path, or local")
 
     def target(self, relative):
-        return f"{self.destination}/{relative}"
+        root = f"disk:/{self.yadisk.root}" if self.yadisk else self.destination
+        return f"{root}/{relative}"
 
     def preflight(self):
         if self.local:
             return
-        if self.remote:
-            remote = self.destination.split(":", 1)[0] + ":"
-            if remote not in self.rclone("listremotes").decode().splitlines():
-                raise RuntimeError(f"Configure rclone remote {remote} or use a persistent filesystem path")
-        else:
-            Path(self.destination).mkdir(parents=True, exist_ok=True)
-        marker = f"_preflight/{uuid.uuid4().hex}"
+        if self.yadisk:
+            info = self.yadisk.self_check(need_bytes=0)
+            print(f"Яндекс Диск: свободно {info['free'] / 1e9:.1f} ГБ. "
+                  f"Пробный файл проверен, загрузка {info['upload_mb_s']:.1f} МБ/с.", flush=True)
+            return
+        Path(self.destination).mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "probe"
             path.write_bytes(b"DimABSA ST1 write/read check")
-            self.put_file(path, marker)
-
+            self.put_file(path, f"_preflight/{uuid.uuid4().hex}")
     def put_file(self, file, relative):
         if self.local:
             return
-        target = self.target(relative)
-        if self.remote:
-            self.rclone("copyto", str(file), target)
-            if self.rclone("cat", target) != file.read_bytes():
-                raise OSError(f"File verification failed for {target}")
-        else:
-            path = Path(target)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            pending = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-            try:
-                shutil.copy2(file, pending)
-                if sha256(pending) != sha256(file):
-                    raise OSError(f"File verification failed for {target}")
-                pending.replace(path)
-            finally:
-                pending.unlink(missing_ok=True)
+        if self.yadisk:
+            if not self.yadisk.has_same_file(self.yadisk.stat(relative), file):
+                self.yadisk.upload_file(file, relative)
+            return
+        path = Path(self.target(relative))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pending = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        try:
+            shutil.copy2(file, pending)
+            if sha256(pending) != sha256(file):
+                raise OSError(f"File verification failed for {path}")
+            pending.replace(path)
+        finally:
+            pending.unlink(missing_ok=True)
 
     def upload(self, path, relative):
-        if self.local:
-            return
-        target = self.target(relative)
-        if self.remote:
-            self.rclone("copy", str(path), target)
-            self.rclone("check", str(path), target, "--one-way", "--download")
+        if not self.local:
+            for file in sorted(path.rglob("*")):
+                name = file.relative_to(path)
+                if file.is_file() and "checkpoints" not in name.parts:
+                    self.put_file(file, f"{relative}/{name}")
+
+    def upload_checkpoint(self, path, relative):
+        if self.yadisk:
+            manifest = self.yadisk.upload_bundle(path, relative)
+            if self.yadisk.bundle_manifest(relative) != manifest:
+                raise OSError(f"Checkpoint bundle not confirmed: {relative}")
         else:
-            for file in path.rglob("*"):
-                if file.is_file():
-                    self.put_file(file, f"{relative}/{file.relative_to(path)}")
+            self.upload(path, relative)
 
     def get_file(self, file, relative):
         if self.local:
             raise FileNotFoundError(file)
+        if self.yadisk:
+            try:
+                self.yadisk.download_file(relative, file)
+            except YaDiskError as error:
+                if error.status == 404:
+                    raise FileNotFoundError(relative) from error
+                raise
+            return
         file.parent.mkdir(parents=True, exist_ok=True)
-        target = self.target(relative)
         pending = file.with_suffix(file.suffix + ".download.tmp")
         try:
-            if self.remote:
-                self.rclone("copyto", target, str(pending))
-            else:
-                shutil.copy2(target, pending)
+            shutil.copy2(self.target(relative), pending)
             pending.replace(file)
         finally:
             pending.unlink(missing_ok=True)
@@ -102,41 +109,33 @@ class Storage:
             self.get_file(file, relative)
         except FileNotFoundError:
             return False
-        except subprocess.CalledProcessError as error:
-            if error.returncode in {3, 4}:
-                return False
-            raise
         return True
-
-    def restore(self, path, relative):
-        if self.local:
-            if not path.is_dir():
-                raise FileNotFoundError(path)
-            return
-        if self.remote:
-            self.rclone("copy", self.target(relative), str(path))
-        else:
-            shutil.copytree(self.target(relative), path, dirs_exist_ok=True)
 
     def restore_checkpoint(self, path, relative, artifacts):
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="restore-", dir=path.parent) as temp:
             restored = Path(temp) / "checkpoint"
-            for name in artifacts:
-                file = Path(name)
-                if file.is_absolute() or ".." in file.parts:
-                    raise ValueError(f"Invalid checkpoint path: {name}")
-                self.get_file(restored / file, f"{relative}/{name}")
+            if self.yadisk:
+                self.yadisk.download_bundle(relative, restored)
+            else:
+                for name in artifacts:
+                    file = Path(name)
+                    if file.is_absolute() or ".." in file.parts:
+                        raise ValueError(f"Invalid checkpoint path: {name}")
+                    self.get_file(restored / file, f"{relative}/{name}")
             if inventory(restored) != artifacts:
                 raise OSError("Restored checkpoint differs from its manifest")
             if path.exists():
                 shutil.rmtree(path)
             restored.rename(path)
 
-    def finish(self, path, relative):
-        artifacts = inventory(path, {"manifest.json", "COMPLETED.json", "results.zip", "latest.json"})
+    def pack_results(self, path, relative):
+        archive_path = path / f"{path.name}_results.zip"
+        artifacts = {name: info for name, info in inventory(
+            path, {"manifest.json", "COMPLETED.json", archive_path.name, "latest.json"}).items()
+            if "checkpoints" not in Path(name).parts}
         write_json(path / "manifest.json", {"artifacts": artifacts, "destination": self.target(relative)})
-        with zipfile.ZipFile(path / "results.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
             for name in sorted(artifacts.keys() | {"manifest.json"}):
                 file = Path(name)
                 if ({"checkpoints", "validation_predictions"} & set(file.parts) or
@@ -147,9 +146,15 @@ class Storage:
                                                     {"individual", "cv", "tuning"} & set(file.parts)):
                     continue
                 archive.write(path / name, name)
-        archive_path = path / "results.zip"
         artifacts[archive_path.name] = {"size": archive_path.stat().st_size, "sha256": sha256(archive_path)}
         write_json(path / "manifest.json", {"artifacts": artifacts, "destination": self.target(relative)})
+        return archive_path
+
+    def finish(self, path, relative):
+        archive = path / f"{path.name}_results.zip"
+        if not archive.is_file():
+            self.pack_results(path, relative)
+        self.put_file(archive, f"{relative}/{archive.name}")
         self.upload(path, relative)
         status = {"completed": True, "storage": "local" if self.local else "verified",
                   "manifest_sha256": sha256(path / "manifest.json")}

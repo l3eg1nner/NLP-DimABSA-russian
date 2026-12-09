@@ -148,7 +148,7 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
         if current.exists():
             shutil.rmtree(current)
         pending.rename(current)
-        storage.upload(current, f"{storage_key}/slot{slot}")
+        storage.upload_checkpoint(current, f"{storage_key}/slot{slot}")
         pointer = {"epoch": epoch, "window": window, "slot": slot, "identity": identity,
                    "inventory": inventory(current)}
         candidate = path / "candidate.json"

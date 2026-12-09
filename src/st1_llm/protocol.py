@@ -18,7 +18,7 @@ from .catalog import STAGES, definition
 from .data import (CORPORA, DATA_REVISION, TRANSLATIONS, audit, digest,
                    exclude_heldout_train, fold_manifest, load, source, split_train)
 from .evaluation import official, scores, write_json, write_predictions
-from .storage import Storage, load_json, sha256
+from .storage import Storage, inventory, load_json, sha256
 from .recipe import training_recipe
 
 TELEAI = dict(zip(CORPORA, [1.2425, 1.2139, .6581, .5561, 1.2456, 1.3234,
@@ -109,7 +109,7 @@ def load_dependency(output, storage, stage, run_id):
         if not (path / name).exists():
             try:
                 storage.get_file(path / name, f"{relative}/{name}")
-            except (FileNotFoundError, subprocess.CalledProcessError) as error:
+            except FileNotFoundError as error:
                 raise RuntimeError(f"Этап {stage:02d}: завершённый запуск {run_id} не найден "
                                    f"в {storage.target(relative)}. Запустите обязательный предыдущий этап "
                                    "в том же хранилище.") from error
@@ -138,7 +138,7 @@ class Experiment:
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", run_id):
             raise ValueError("Use a portable run ID containing letters, digits, hyphens or underscores")
         self.stage, self.run_id, self.options, self.dependencies = stage, run_id, options, dependencies
-        self.storage = Storage(storage)
+        self.storage = storage if isinstance(storage, Storage) else Storage(storage)
         self.output, self.root = Path(output).resolve(), Path(data_root).resolve()
         self.relative = f"{STAGES[stage]}/{run_id}"
         self.path = self.output / self.relative
@@ -162,15 +162,8 @@ class Experiment:
     def completed(self):
         marker = self.path / "COMPLETED.json"
         if not marker.exists() and not self.storage.local:
-            import subprocess
-            try:
-                self.storage.get_file(marker, f"{self.relative}/COMPLETED.json")
-            except FileNotFoundError:
+            if not self.storage.get_optional(marker, f"{self.relative}/COMPLETED.json"):
                 return False
-            except subprocess.CalledProcessError as error:
-                if error.returncode in {3, 4}:
-                    return False
-                raise
             try:
                 self.storage.get_file(self.path / "manifest.json", f"{self.relative}/manifest.json")
                 manifest = self.path / "manifest.json"
@@ -180,7 +173,7 @@ class Experiment:
                 if sha256(self.path / "config.json") != contents["config.json"]["sha256"]:
                     raise ValueError("Remote run ID already used for a different configuration")
                 self.artifact((self.path, self.relative), "results.csv")
-                self.artifact((self.path, self.relative), "results.zip")
+                self.artifact((self.path, self.relative), f"{self.run_id}_results.zip")
             except Exception:
                 marker.unlink()
                 raise
@@ -336,10 +329,15 @@ class Experiment:
         write_json(self.path / "metrics" / f"{split}.json", records)
 
     def prepare(self):
-        if self.completed():
+        self.prepare_training()
+        self.prepare_dev()
+
+    def prepare_training(self, storage_checked=False):
+        if self.completed() or (self.path / "trained.json").is_file():
             return
         check_dataset(self.root)
-        self.storage.preflight()
+        if not storage_checked:
+            self.storage.preflight()
         from tempfile import TemporaryDirectory
 
         with TemporaryDirectory() as temp:
@@ -356,7 +354,9 @@ class Experiment:
         folds = fold_manifest(self.root)
         write_json(self.path / "splits" / "folds.json", {"folds": folds, "sha256": digest(folds)})
         if self.stage == 2:
-            self.prepare_calibration()
+            dependency = self.dependency(1)
+            self.artifact(dependency, "selection.json")
+            write_json(self.path / "trained.json", {"identity": digest(self.identity)})
             return
         selection, groups, corpora = self.select_and_train(folds)
         if selection.get("partial"):
@@ -364,6 +364,20 @@ class Experiment:
             self.storage.upload(self.path, self.relative)
             return
         (self.path / "partial.json").unlink(missing_ok=True)
+        write_json(self.path / "trained.json",
+                   {"selection": selection, "groups": groups, "corpora": corpora,
+                    "identity": digest(self.identity)})
+
+    def prepare_dev(self):
+        if self.completed() or (self.path / "partial.json").exists() or (self.path / "selection.json").exists():
+            return
+        trained = load_json(self.path / "trained.json")
+        if trained["identity"] != digest(self.identity):
+            raise ValueError("DEV configuration differs from the training run")
+        if self.stage == 2:
+            self.prepare_calibration()
+            return
+        selection, groups, corpora = (trained[key] for key in ("selection", "groups", "corpora"))
         records, policies = [], {}
         dev_sources = {(corpus, "dev"): load(self.root, (corpus,), "dev", labels=False) for corpus in corpora}
         dev_sources[RUS[0], "dev2"] = load(self.root, RUS, "dev2", labels=False)
@@ -509,15 +523,8 @@ class Experiment:
                     label = f"{candidates.index(name)}-fold{fold}-seed{seed}"
                     file = self.path / "cv" / f"{label}.json"
                     chosen = fold in selected_folds and seed in seeds
-                    if not file.exists() and not self.storage.local:
-                        import subprocess
-                        try:
-                            self.storage.get_file(file, f"{self.relative}/cv/{file.name}")
-                        except FileNotFoundError:
-                            pass
-                        except subprocess.CalledProcessError as error:
-                            if error.returncode not in {3, 4}:
-                                raise
+                    if not file.exists():
+                        self.storage.get_optional(file, f"{self.relative}/cv/{file.name}")
                     if file.exists():
                         rows.append(load_json(file))
                     elif chosen:
@@ -666,7 +673,7 @@ class Experiment:
         if publish:
             self.publish()
 
-    def publish(self):
+    def publish(self, upload=True):
         if self.completed():
             return
         if self.smoke or (self.path / "partial.json").exists():
@@ -677,9 +684,27 @@ class Experiment:
         tested = load_json(tested_file)
         if any(sha256(self.path / name) != checksum for name, checksum in tested.items()):
             raise ValueError("Frozen selection or evaluation files changed after TEST.")
-        self.record_environment()
-        self.storage.finish(self.path, self.relative)
-        print(f"Completed: {self.storage.target(self.relative)}", flush=True)
+        adapters = {}
+        selected = load_json(self.path / "selection.json")
+        for members in selected.get("groups", {}).values():
+            for member in members:
+                checkpoint = self.path / member["checkpoint"]
+                relative = f"adapter/{member['id']}"
+                adapters[member["id"]] = {
+                    "path": relative, "checkpoint": member["checkpoint"],
+                    "files": inventory(checkpoint), "config": member["config"],
+                }
+        if not upload or not (self.path / f"{self.run_id}_results.zip").is_file():
+            write_json(self.path / "adapters.json", adapters)
+            self.record_environment()
+            archive = self.storage.pack_results(self.path, self.relative)
+            print(f"{archive.name}: {archive.stat().st_size / 1e6:.1f} МБ", flush=True)
+        if upload:
+            for info in adapters.values():
+                self.storage.upload_checkpoint(self.path / info["checkpoint"],
+                                               f"{self.relative}/{info['path']}")
+            self.storage.finish(self.path, self.relative)
+            print(f"Completed: {self.storage.target(self.relative)}", flush=True)
 
     def record_environment(self):
         code = self.path / "code"
@@ -692,6 +717,7 @@ class Experiment:
             if subprocess.run(["git", "cat-file", "-e", f"{revision}:{path}"],
                               capture_output=True).returncode == 0:
                 paths.append(path)
+        paths.append("src/yadisk_store.py")
         tracked_paths = [path for path in paths if git(Path.cwd(), "ls-tree", revision, path)]
         if tracked_paths:
             archive = code / "source.zip"
