@@ -1,0 +1,33 @@
+Код: 65abf7f5d114, коммит: ed1fa6665758
+{
+  "run": "mistral-small-3.2-24b_rus-restaurant_st2_train_dev_seed0",
+  "gen_seed": 0,
+  "n_samples": 15,
+  "published_test_cf1": 0.5745,
+  "splits": {
+    "test": {
+      "official": {
+        "TP": 751.5031290901202,
+        "FP": 486,
+        "FN": 461,
+        "cPrecision": 0.5629236922023372,
+        "cRecall": 0.573666510755817,
+        "cF1": 0.5682443320152137
+      },
+      "sentences": 630,
+      "answers": 9450,
+      "finish_reasons": {
+        "stop": 9450
+      },
+      "dropped_tuples": {
+        "not_in_text": 652,
+        "unparsed": 33,
+        "bad_va": 2,
+        "duplicate": 1
+      },
+      "answers_without_tuples": 147,
+      "mean_distinct_texts_per_sentence": 13.72,
+      "predicted_tuples": 1335
+    }
+  }
+}
