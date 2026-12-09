@@ -107,25 +107,9 @@ Opinion auxiliary token head (gold Opinion только как цель обуч
 
 ## 3. Структура кода и ноутбуков — обязательный deliverable
 
-Создай изолированный каталог кода направления и отдельную папку **`notebooks/`** для запускаемых `.ipynb`. Не размещай ноутбуки только в research/ или в корне. Предлагаемая структура (сохраняй существующие чужие файлы):
+Сохраняй структуру ZIP `exp/llm-ensemble`. Каждый этап направления 01 представлен папкой `experiments/<эксперимент>/` с `notebook.ipynb`, `plan.md`, `config.json` и README. Общий журнал — `experiments/log.md`, запуск и обучение — `src/llm_sft/`, данные и оценка — `src/dimabsa/`, тесты — `tests/llm_sft/`. Научные материалы сохраняй в `research/`.
 
-```text
-src/st1_llm/              # data, splits, modeling, losses, train, predict, calibration, evaluation, storage
-configs/st1_llm/          # явные конфиги этапов, профили A100/L4
-scripts/st1_llm/          # CLI, preflight, запуск/восстановление
-notebooks/
-  st1_01_teleai_baseline.ipynb
-  st1_02_arousal_calibration.ipynb
-  st1_03_backbone_comparison.ipynb
-  st1_04_data_composition.ipynb
-  st1_05_final_ensemble.ipynb
-  st1_06_regression_vs_generation.ipynb
-  README_st1.md
-tests/st1_llm/
-research/st1_llm/          # PROGRESS.md, EXPERIMENTS.md, RUNBOOK.md, deviations.md
-```
-
-Имена можно уточнить, но шесть обязательных этапов должны быть представлены отдельными ноутбуками. Не дублируй весь training pipeline в каждой ячейке: ноутбук вызывает версионированный код из репозитория, содержит понятные пояснения и полный исполняемый workflow. Участник команды должен открыть ноутбук в Colab и нажать Run all после настройки секретов/конфига; не заставляй его вручную редактировать десятки файлов. Не требуй наличия локальных файлов с моего Mac. Поддержи приватный форк с read-only GitHub token (Colab Secrets `GITHUB_TOKEN`), публичный форк без токена, точный repo URL/ref в одной конфигурационной ячейке. Не угадывай URL форка: возьми из фактического git remote или сделай обязательный конфиг. Проверяй checkout commit, не печатай токены и не сохраняй их в remote URL, логи или notebook outputs.
+В исходных ноутбуках ZIP нет URL командного GitHub-репозитория: они читают код с Google Drive. Google Drive в направлении 01 запрещён. До подтверждения канонического URL с веткой `exp/st1-llm` ячейка клонирования останавливается с объяснением. Адрес форка подставлять нельзя. После появления URL проверяй ветку и используемый SHA.
 
 ### Что должно быть в каждом ноутбуке
 
@@ -140,10 +124,10 @@ research/st1_llm/          # PROGRESS.md, EXPERIMENTS.md, RUNBOOK.md, deviations
 
 ## 4. Хранение результатов на командном Яндекс Диске
 
-Корень командного проекта в эталонной ветке — `nlp-project-DimABSA`. Результаты направления 01 сохраняются в отдельной подпапке `ST1_LLM`:
+Корень командного проекта в эталонной ветке — `nlp-project-DimABSA`. Результаты направления 01 сохраняются в отдельных папках экспериментов непосредственно в этом корне:
 
 ```text
-disk:/nlp-project-DimABSA/ST1_LLM/
+disk:/nlp-project-DimABSA/
   01_teleai_baseline/<run_id>/
   02_arousal_calibration/<run_id>/
   03_backbone_comparison/<run_id>/
@@ -152,7 +136,7 @@ disk:/nlp-project-DimABSA/ST1_LLM/
   06_regression_vs_generation/<run_id>/
 ```
 
-Используй `YaDiskStore` из эталонной реализации и Colab Secret `YANDEX_DISK_TOKEN`. До обучения проверь права, квоту, пробную запись и чтение. Не запрашивай секреты в чате и не передавай между участниками OAuth-токены. Если доступ к командной папке через API недоступен, сохраняй результаты на Google Drive текущего участника.
+Используй `YaDiskStore` из эталонной реализации и Colab Secret `YANDEX_DISK_TOKEN`. До обучения проверь права, квоту, пробную запись и чтение. Не запрашивай секреты в чате и не передавай между участниками OAuth-токены. Если доступ к API недоступен, завершай выполнение до обучения. Постоянное хранилище — только командный Яндекс Диск.
 
 Обучение выполняется на локальном диске GPU. Чекпоинты и адаптеры выгружай комплектами с манифестом и контрольными суммами. После шага оптимизатора по таймеру и в конце каждой эпохи сохраняй состояние для продолжения: адаптер, голову, optimizer/scheduler/scaler при наличии, RNG, позицию обучения, split и конфигурацию. Лучшие веса публикуй отдельно от состояния возобновления. Восстанавливай базовую модель по закреплённому SHA. При ошибке передачи оставляй локальные копии и предыдущий проверенный чекпоинт. Помечай запуск завершённым после подтверждения выгрузки.
 
@@ -164,7 +148,7 @@ disk:/nlp-project-DimABSA/ST1_LLM/
   environment.json               # версии, hardware, precision, effective batch
   splits/                        # manifests и hashes
   adapter/<member>/             # лучший adapter + head + tokenizer/config
-  runs/<member>/resume/          # состояние для resume
+  checkpoints/<member>/          # состояние для resume
   logs/train.log
   history.json                   # train loss, internal val metrics по эпохам
   best_metrics.json
