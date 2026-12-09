@@ -1,0 +1,200 @@
+"""One-device optimizer-step accumulation and resumable training."""
+import gc
+import math
+from pathlib import Path
+import random
+import shutil
+import time
+
+import numpy as np
+import torch
+
+from .data import digest
+from .evaluation import scores, write_json
+from .modeling import Batches, load_model, predict, regression_loss, save_model
+from .storage import inventory, load_json
+
+
+def batch_windows(indices, effective_batch, microbatch):
+    for start in range(0, len(indices), effective_batch):
+        window = indices[start:start + effective_batch]
+        yield [window[i:i + microbatch] for i in range(0, len(window), microbatch)]
+
+
+def seed_all(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+
+def capture_rng():
+    name, keys, position, has_gaussian, cached = np.random.get_state()
+    return {"python": random.getstate(),
+            "numpy": (name, keys.tolist(), position, has_gaussian, cached),
+            "torch": torch.get_rng_state(),
+            "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else []}
+
+
+def restore_rng(state):
+    random.setstate(state["python"])
+    name, keys, position, has_gaussian, cached = state["numpy"]
+    np.random.set_state((name, np.asarray(keys, dtype=np.uint32), position, has_gaussian, cached))
+    torch.set_rng_state(state["torch"])
+    if state["cuda"]:
+        torch.cuda.set_rng_state_all(state["cuda"])
+
+
+def split_hash(dataset):
+    return digest([(x.key, x.group, list(va)) for x, va in zip(dataset.inputs, dataset.labels, strict=True)])
+
+
+def log(path, value):
+    with path.open("a", encoding="utf-8") as file:
+        file.write(str(value) + "\n")
+    print(value, flush=True)
+
+
+def train_run(path, relative, storage, config, train, val=None, phase2=None, resume=True):
+    """Return local best model path and metrics; resume only from committed epoch snapshots."""
+    from transformers import get_linear_schedule_with_warmup
+
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    identity = digest({"config": config, "train": split_hash(train),
+                       "validation": split_hash(val) if val is not None else None,
+                       "phase2": split_hash(phase2) if phase2 is not None else None})
+    last_pointer = path / "latest.json"
+    storage_key = f"{relative}/resume"
+    if resume and not last_pointer.exists() and not storage.local:
+        try:
+            storage.get_file(last_pointer, f"{storage_key}/latest.json")
+        except (FileNotFoundError,):
+            pass
+        except Exception as error:
+            import subprocess
+            if not isinstance(error, subprocess.CalledProcessError) or error.returncode not in {3, 4}:
+                raise
+    old = load_json(last_pointer) if last_pointer.exists() else None
+    if old and (not resume or old["identity"] != identity):
+        raise ValueError(f"{path} already contains a different run. Choose a new run ID.")
+    snapshot = path / "checkpoints" / f"slot{old['slot']}" if old else None
+    if snapshot and (not snapshot.is_dir() or not (snapshot / "state.pt").is_file()):
+        storage.restore(snapshot, f"{storage_key}/slot{old['slot']}")
+    if snapshot and old["inventory"] != inventory(snapshot):
+        storage.restore(snapshot, f"{storage_key}/slot{old['slot']}")
+        if old["inventory"] != inventory(snapshot):
+            raise OSError("Resume snapshot differs from its manifest")
+    if old and old["epoch"] == config["epochs"]:
+        return snapshot / "best", load_json(snapshot / "best_metrics.json")
+
+    write_json(path / "config.json", config)
+    write_json(path / "splits.json", {
+        "train": split_hash(train), "validation": split_hash(val) if val is not None else None,
+        "train_groups": sorted({x.group for x in train.inputs}),
+        "validation_groups": sorted({x.group for x in val.inputs}) if val is not None else [],
+    })
+    seed_all(config["seed"])
+    model, tokenizer = load_model(config, snapshot / "last" if snapshot else None)
+    parameters = [p for p in model.parameters() if p.requires_grad]
+    groups = [{"params": parameters, "lr": 1e-4}]
+    if config["method"] == "regression":
+        groups = [{"params": [p for p in model.backbone.parameters() if p.requires_grad], "lr": 1e-4},
+                  {"params": list(model.head.parameters()), "lr": 1e-3}]
+    optimizer = torch.optim.AdamW(groups, weight_decay=.01)
+    effective = config["effective_batch"]
+    max_examples = config.get("examples_per_epoch")
+    validation = val
+    epochs = config["epochs"]
+    schedule = [train] * epochs
+    if phase2 is not None:
+        schedule[math.ceil(epochs / 2):] = [phase2] * (epochs // 2)
+    steps = sum(math.ceil(min(len(data.inputs), max_examples or len(data.inputs)) / effective)
+                for data in schedule)
+    scheduler = get_linear_schedule_with_warmup(optimizer, int(steps * .1), steps)
+    fallback = train.labels.mean(axis=0).tolist()
+    best_score, history, global_step = math.inf, [], 0
+    start = 0
+    if snapshot:
+        state = torch.load(snapshot / "state.pt", weights_only=True, map_location="cpu")
+        optimizer.load_state_dict(state["optimizer"])
+        scheduler.load_state_dict(state["scheduler"])
+        restore_rng(state["rng"])
+        start, global_step = state["epoch"], state["global_step"]
+        history, best_score = state["history"], state["best_score"]
+    collate = Batches(tokenizer, config)
+    for epoch in range(start, epochs):
+        data = schedule[epoch]
+        model.train()
+        order = np.random.default_rng(config["seed"] + epoch).permutation(len(data.inputs))
+        order = order[:max_examples]
+        loss_total, tokens = 0., 0
+        start_time = time.monotonic()
+        for window in batch_windows(order, effective, config["microbatch"]):
+            optimizer.zero_grad(set_to_none=True)
+            window_size = sum(map(len, window))
+            for indices in window:
+                va = data.labels[indices]
+                batch = collate([data.inputs[i] for i in indices], va)
+                batch = {key: value.to(config["device"]) for key, value in batch.items()}
+                tokens += int(batch["attention_mask"].sum())
+                if config["method"] == "generation":
+                    # Equal weight per example across microbatches even when answers differ in length.
+                    result = model(input_ids=batch["input_ids"], attention_mask=batch["attention_mask"])
+                    target = batch["labels"][:, 1:]
+                    logits = result.logits[:, :-1].float()
+                    per_token = torch.nn.functional.cross_entropy(logits.transpose(1, 2), target,
+                                                                  reduction="none")
+                    loss = (per_token.sum(1) / (target != -100).sum(1)).mean()
+                else:
+                    loss = regression_loss(model, batch, torch.as_tensor(va, dtype=torch.float32,
+                                               device=config["device"]), config)
+                (loss * (len(indices) / window_size)).backward()
+                loss_total += float(loss.detach()) * len(indices)
+            torch.nn.utils.clip_grad_norm_(parameters, 1., error_if_nonfinite=True)
+            optimizer.step()
+            scheduler.step()
+            global_step += 1
+        entry = {"epoch": epoch + 1, "loss": loss_total / len(order), "global_step": global_step,
+                 "examples": len(order), "tokens": tokens, "seconds": time.monotonic() - start_time}
+        if validation is not None:
+            prediction, invalid = predict(model, tokenizer, config, validation.inputs, fallback)
+            entry.update(scores(prediction, validation.labels), invalid=invalid)
+        history.append(entry)
+        log(path / "train.log", entry)
+        slot = (epoch + 1) % 2
+        pending = path / "checkpoints" / f"slot{slot}.tmp"
+        current = path / "checkpoints" / f"slot{slot}"
+        if pending.exists():
+            shutil.rmtree(pending)
+        save_model(model, tokenizer, config, pending / "last")
+        score = entry.get("RMSE_VA", 0.)
+        if validation is None or config.get("select_last") or score < best_score:
+            best_score = score
+            shutil.copytree(pending / "last", pending / "best")
+            metrics = entry | {"fallback": fallback, "trainable_parameters": sum(p.numel() for p in parameters)}
+        else:
+            shutil.copytree(snapshot / "best", pending / "best")
+            metrics = load_json(snapshot / "best_metrics.json")
+        write_json(pending / "best_metrics.json", metrics)
+        write_json(pending / "history.json", history)
+        torch.save({"epoch": epoch + 1, "global_step": global_step, "history": history,
+                    "best_score": best_score, "optimizer": optimizer.state_dict(),
+                    "scheduler": scheduler.state_dict(), "rng": capture_rng()}, pending / "state.pt")
+        if current.exists():
+            shutil.rmtree(current)
+        pending.rename(current)
+        storage.upload(current, f"{storage_key}/slot{slot}")
+        pointer = {"epoch": epoch + 1, "slot": slot, "identity": identity,
+                   "inventory": inventory(current)}
+        candidate = path / "candidate.json"
+        write_json(candidate, pointer)
+        storage.put_file(candidate, f"{storage_key}/latest.json")
+        candidate.replace(last_pointer)
+        snapshot = current
+    write_json(path / "history.json", history)
+    write_json(path / "best_metrics.json", metrics)
+    del model, optimizer
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return snapshot / "best", metrics

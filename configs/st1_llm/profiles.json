@@ -1,0 +1,5 @@
+{
+  "a100": {"microbatch": 4, "eval_batch": 16},
+  "l4": {"microbatch": 2, "eval_batch": 8},
+  "cpu": {"microbatch": 2, "eval_batch": 4, "device": "cpu"}
+}
