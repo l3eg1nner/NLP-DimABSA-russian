@@ -12,6 +12,7 @@ from dimabsa.bootstrap import bootstrap_diff_counts, review_counts, review_weigh
 from dimabsa.data import load_gold, read_jsonl, records_to_dict
 from dimabsa.evaluate import fast_cf1
 from dimabsa.shift import apply_arousal_shift, estimate_arousal_shift
+from llm_sft.config import DIMABSA_COMMIT, RunConfig
 
 ROOT = Path(__file__).resolve().parents[1]
 EXP = ROOT / "experiments" / "04_agreement_ensemble"
@@ -136,20 +137,47 @@ def test_decide_main_system():
     assert d["arousal_shift"]["M1+G1"]["b"] == 0 and d["arousal_shift"]["M1+G1"]["apply"] is False
 
 
+# ---------- Сравнения и отчёт ----------
+def test_two_mistral_always_compared_with_one():
+    s = run.Scores({n: i / 100 for i, n in enumerate(CFG["systems"])}, {n: np.full(5, i / 100) for i, n in enumerate(CFG["systems"])})
+    rows = [r for r in run.comparisons(CFG, {"without_shift": (s, s)}) if r["new"] == ["M0+M1"]]
+    assert [(r["kind"], r["base"]) for r in rows] == [("mistral_30", ["M0x30", "M1x30"]), ("mistral_15", ["M0", "M1"])]
+    assert rows[0]["without_shift"]["diff"] == pytest.approx(s.point["M0+M1"] - (s.point["M0x30"] + s.point["M1x30"]) / 2)
+
+
+def test_polarity_diagnostic_by_hand():
+    gold = {"a:1": [t(v=5.0, ar=5.0), t("сервис", v=4.9, ar=7.0), t("пропущен", v=2.0)]}
+    pred = {"a:1": [t(v=5.0, ar=6.0), t("сервис", v=4.9, ar=7.0), t("лишний", v=3.0)]}
+    d = run.polarity_diagnostic(pred, apply_arousal_shift(pred, 1.0), gold)
+    far = 1 - 1 / np.sqrt(128)
+    assert d["positive"] == {"n_pairs": 1, "without_shift": {"arousal_error": 1.0, "va_quality": pytest.approx(far)},
+                             "final": {"arousal_error": 0.0, "va_quality": 1.0}}
+    assert d["negative"] == {"n_pairs": 1, "without_shift": {"arousal_error": 0.0, "va_quality": 1.0},
+                             "final": {"arousal_error": -1.0, "va_quality": pytest.approx(far)}}
+    only_positive = run.polarity_diagnostic(pred, pred, {"a:1": gold["a:1"][:1]})
+    assert only_positive["negative"] == {"n_pairs": 0, "without_shift": None, "final": None}
+    assert "| M0+G0 | < 5 | 0 | — | — | — | — |" in run.polarity_table({"M0+G0": only_positive}, {"M0+G0": {"apply": True}})
+
+
 # ---------- Чтение запусков ----------
 MINI = {**CFG, "n_sentences": {"dev": 2, "test": 3}}
 
 
+RECIPE = {k: v for k, v in RunConfig().to_dict().items() if k in (*run.SHARED_TRAIN, *run.SHARED_GENERATION, "warmup_steps")}
+
+
 def write_run(folder: Path, role: str, rows: dict, zipped=True, meta=None, **over) -> Path:
     """Папка или архив с той же структурой, что делает runner.pack_results. rows — разобранные ответы dev и test."""
-    cfg = {**CFG["run_requirements"], **CFG["runs"][role], "gen_seed": {"M": 100, "G": 200}[role[0]] + int(role[1]), **over}
+    cfg = {**RECIPE, **CFG["run_requirements"], **CFG["runs"][role], "gen_seed": {"M": 100, "G": 200}[role[0]] + int(role[1]), **over}
     stage = folder / (f"{cfg['model_key']}_rus-restaurant_st2_{cfg['data_mode']}_seed{cfg['seed']}"
                       + ("_smoke" if cfg["smoke_test"] else "") + "_results")
     res = stage / f"results_genseed{cfg['gen_seed']}"
     res.mkdir(parents=True)
     for p in (stage / "config.json", res / "config.json"):
         p.write_text(json.dumps(cfg), encoding="utf-8")
-    identity = {k: cfg[k] for k in ("model_key", "seed", "data_mode", "smoke_test", "epochs", "subtask", "lang", "domain")}
+    identity = {k: cfg[k] for k in ("model_key", "seed", "data_mode", "smoke_test", "epochs", "subtask", "lang", "domain",
+                                    "backend", "lora_r", "lora_alpha", "learning_rate", "effective_batch", "warmup_steps")}
+    identity["data_commit"] = DIMABSA_COMMIT
     (stage / "train_meta.json").write_text(json.dumps({"identity": {**identity, **(meta or {})}}), encoding="utf-8")
     for split, lines in rows.items():
         (res / f"parsed_answers_{split}.jsonl").write_text(
@@ -248,6 +276,38 @@ def test_broken_zip_smoke_next_to_full_and_dependent_runs(tmp_path, capsys):
         run.find_runs(c, MINI)
 
 
+def test_shared_fields_exist_in_run_config():
+    assert set(run.SHARED_TRAIN) <= RunConfig().train_identity().keys()
+    assert set(run.SHARED_GENERATION) <= RunConfig().gen_identity("x").keys()
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"G1": {"meta": {"warmup_steps": 9}}}, "двух сидов одной модели: warmup_steps = 5 у G0 и 9 у G1"),
+    ({"M1": {"meta": {"data_digest": "x"}}}, "двух сидов одной модели: data_digest = None у M0 и 'x' у M1"),
+    ({"G0": {"lora_r": 32}, "G1": {"lora_r": 32}}, "разных моделей: lora_r = 64 у M0 и 32 у G0"),
+    ({"G0": {"meta": {"data_commit": "x"}}, "G1": {"meta": {"data_commit": "x"}}}, "разных моделей: data_commit"),
+    ({"M1": {"max_new_tokens": 256}}, "генерация: max_new_tokens = 512 у M0 и 256 у M1"),
+    ({"G0": {"max_new_tokens": 256}, "G1": {"max_new_tokens": 256}}, "генерация: max_new_tokens = 512 у M0 и 256 у G0")])
+def test_different_recipes_are_rejected(tmp_path, changes, message):
+    for role in CFG["runs"]:
+        write_run(tmp_path, role, mini_rows(role), **changes.get(role, {}))
+    with pytest.raises(SystemExit, match=message):
+        run.find_runs(tmp_path, MINI)
+
+
+def test_model_specific_fields_may_differ(tmp_path):
+    for role in CFG["runs"]:
+        write_run(tmp_path, role, mini_rows(role), meta={"revision": role[0], "data_digest": role[0]})
+    assert len(run.find_runs(tmp_path, MINI)[0]) == 4
+
+
+def test_missing_recipe_field_is_rejected(tmp_path, monkeypatch):
+    mini_runs(tmp_path)
+    monkeypatch.setattr(run, "SHARED_TRAIN", (*run.SHARED_TRAIN, "no_such"))
+    with pytest.raises(SystemExit, match="M0: в train_meta.json нет поля no_such"):
+        run.find_runs(tmp_path, MINI)
+
+
 def test_answers_are_ordered_by_sample_number(tmp_path):
     records = [{"ID": f"{i}:1", "Text": "m0 x"} for i in range(2)]
     rows = [{"id": f"{i}:1", "sample": k, "tuples": [["M0", "x", 5.0, float(k)]]} for i in range(2) for k in (2, 0, 1)]
@@ -302,6 +362,12 @@ def quick_config(tmp_path):
     return path
 
 
+@pytest.fixture(scope="module")
+def published_metrics(published_runs, tmp_path_factory):
+    exp = run.Experiment({**CFG, "n_boot": 200}, published_runs)
+    return exp.test(exp.dev())[0]
+
+
 def snapshot(folder):
     return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
@@ -342,6 +408,30 @@ def test_end_to_end_on_published_answers(published_runs, quick_config, official,
     quick_config.write_text(json.dumps({**CFG, "n_boot": 999}), encoding="utf-8")
     with pytest.raises(SystemExit, match="config_sha256"):
         run.main(["test", *args])
+
+
+@pytest.mark.parametrize("applied, rejected", [((), False), (("M0+G0",), False), (("M0+G0", "M1+G1"), False), ((), True), (("M0+M1",), True)])
+def test_report_is_honest_about_skipped_shift(published_metrics, applied, rejected):
+    """Меняем в готовых метриках только решения: проверяется текст отчёта, а не числа."""
+    m = json.loads(json.dumps(published_metrics))
+    main = ["M0+M1"] if rejected else CFG["main_pairs"]
+    m["decisions"]["main_systems"], m["decisions"]["gemma"]["rejected"] = main, rejected
+    for n in main:
+        m["decisions"]["arousal_shift"][n]["apply"] = n in applied
+        m["test"]["main_by_gold_polarity"].setdefault(n, m["test"]["main_by_gold_polarity"]["M0+G0"])
+    lines = run.build_report(m).split("\n")
+    dev = next(x for x in lines if x.startswith("Главная система на dev"))
+    row = next(x for x in lines if x.startswith("| **главная:"))
+    if not applied:
+        assert dev.endswith("без сдвига, сдвиг по правилу не применяется.") and row.endswith("| — | — | не применяется | — |")
+    elif len(applied) < len(main):
+        assert "сдвиг применён только у пары M0+G0" in dev and "сдвиг применён только у пары M0+G0" in row
+        assert "со сдвигом" not in dev
+    else:
+        assert "со сдвигом" in dev and "применён только" not in dev + row and "не применяется" not in dev + row
+    assert any(x.startswith("- Две главные пары") for x in lines) is not rejected
+    assert any(x.startswith("- Главная система одна, M0+M1") for x in lines) is rejected
+    assert sum(x.startswith("| (б) M0+M1 |") for x in lines) == 2
 
 
 def test_dev_step_does_not_parse_test(published_runs, quick_config, tmp_path, monkeypatch):
