@@ -1,4 +1,5 @@
 # Локальное окружение: uv venv --python 3.10 .venv && uv pip install -p .venv -r requirements-dev.txt
 numpy==2.2.6
 scipy==1.15.3  # нужен только официальному оценщику
+matplotlib==3.10.3  # src/plots.py
 pytest==8.4.1

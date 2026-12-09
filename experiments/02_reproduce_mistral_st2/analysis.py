@@ -68,10 +68,14 @@ def summary(preds: dict) -> dict:
             "matched": len(pairs), "predicted": n_pred, "gold": n_gold}
 
 
-def own_ci(preds: dict) -> list[float]:
-    c = review_counts(preds, GOLD)
-    s = review_weights(len(c), N_BOOT, SEED) @ c
-    return np.quantile(2 * s[:, 0] / (s[:, 1] + s[:, 2]), [0.025, 0.975]).tolist()
+def own_ci(preds) -> list[float]:
+    """Интервал самой cF1; для списка предсказаний — их средней cF1, усреднение внутри каждой выборки отзывов."""
+    vals = []
+    for p in [preds] if isinstance(preds, dict) else preds:
+        c = review_counts(p, GOLD)
+        s = review_weights(len(c), N_BOOT, SEED) @ c
+        vals.append(2 * s[:, 0] / (s[:, 1] + s[:, 2]))
+    return np.quantile(np.mean(vals, axis=0), [0.025, 0.975]).tolist()
 
 
 def diff(a, b) -> dict:
@@ -293,7 +297,7 @@ def main() -> None:
     assert all(abs(official[k] - recomputed[k]) < 1e-12 for k in official), "metrics.json не повторился"
 
     pub = [summary(p) for p in p_pub]
-    res["metric"] = {"ours": summary(p_ours), "ours_ci": own_ci(p_ours), "published_per_seed": pub,
+    res["metric"] = {"ours": summary(p_ours), "ours_ci": own_ci(p_ours), "published_mean_ci": own_ci(p_pub), "published_per_seed": pub,
                      "ours_ignore_case_cF1": fast_cf1(clip_va({s: vote([a[s] for a in ours]) for s in GOLD}), GOLD),
                      "published_mean": {k: float(np.mean([x[k] for x in pub])) for k in pub[0]},
                      "ours_minus_published": diff(p_pub, p_ours),
