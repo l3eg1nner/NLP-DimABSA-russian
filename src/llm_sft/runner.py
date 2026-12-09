@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import base64
 import codecs
 import hashlib
 import io
@@ -15,12 +16,14 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 from . import answers as ans
 from . import supervise
 from .adapter_store import LINE, OtherAdapter, publish_adapter, weights_sha256
-from .config import ADAPTER_CHECK, BASE_VOTES, CODE_VERSION, DIMABSA_COMMIT, NCHELLWIG_COMMIT, RunConfig
+from .config import (ADAPTER_CHECK, BASE_VOTES, CODE_VERSION, DIMABSA_COMMIT, NCHELLWIG_COMMIT, RunConfig, detect_gpu,
+                     select_profile)
 
 GPU_STAGES = ("llm_sft.train", "llm_sft.generate")
 OUT_OF_MEMORY = re.compile(r"out of memory|No available memory for the cache blocks|OutOfMemoryError", re.I)
@@ -447,3 +450,169 @@ def show_metrics(cfg: RunConfig) -> dict:
         elif (cfg.model_key, cfg.lang, cfg.subtask) == ("mistral-small-3.2-24b", "rus", 2):
             print("Ожидаемый диапазон воспроизведения 0.565–0.585: " + ("попали" if 0.565 <= got <= 0.585 else "НЕ попали"))
     return m
+
+
+# ---------- Несколько запусков подряд (эксперимент 03) ----------
+RULE = "=" * 80
+
+
+def plan_runs(runs, models: dict, smoke_test: bool, **common) -> list[RunConfig]:
+    """Проверяет весь список, карту и место до начала работы. В быстром режиме возвращает только первый запуск.
+
+    runs — пары (модель, сид обучения), models — параметры каждой модели. gen_seed запуска = gen_seed модели + сид.
+    """
+    cfgs, names = [], []
+    for run in runs:
+        if not (isinstance(run, (tuple, list)) and len(run) == 2 and run[0] in models
+                and type(run[1]) is int and 0 <= run[1] < 100):
+            raise ValueError(f"RUNS: {run!r} не подходит, нужна пара (модель, сид), например (\"mistral\", 0). Модели: {', '.join(models)}")
+        name, seed = run
+        if (name, seed) in names:
+            raise ValueError(f"RUNS: запуск {(name, seed)} указан дважды")
+        names.append((name, seed))
+        params = {**common, **models[name]}
+        cfgs.append(RunConfig(**{**params, "gen_seed": params["gen_seed"] + seed}, seed=seed, smoke_test=smoke_test))
+    if not cfgs:
+        raise ValueError("RUNS: список пуст")
+
+    gpu_name, gib = detect_gpu()
+    select_profile(gpu_name, gib)  # карта, которая не подходит ни одной модели
+    profiles = []
+    for cfg in cfgs:
+        try:
+            profiles.append(select_profile(gpu_name, gib, cfg))
+        except RuntimeError as e:
+            fit = [n for n, c in zip(names, cfgs) if c.model["family"] == "mistral"] or [("mistral", 0), ("mistral", 1)]
+            raise RuntimeError(f"На этой карте оставьте в списке только mistral: RUNS = {fit}\n{e}") from None
+    if smoke_test:
+        cfgs = cfgs[:1]
+    print(f"Карта: {gpu_name}, {gib:.1f} ГиБ")
+    for i, (cfg, profile) in enumerate(zip(cfgs, profiles), 1):
+        print(f"Запуск {i} из {len(cfgs)}: {cfg.run_name}, сид генерации {cfg.gen_seed}, ответов {cfg.n_samples}, "
+              f"профиль {profile.name}, физический батч {profile.physical_batch}")
+    free = shutil.disk_usage(Path(cfgs[0].work_dir).parent).free / 1e9
+    to_download = len({c.base_model_dir for c in cfgs if not c.base_model_dir.exists()})
+    need = 25 + 20 * to_download
+    print(f"Свободно на локальном диске: {free:.0f} ГБ")
+    if to_download and free < need:
+        raise RuntimeError(f"Нужно около {need} ГБ локального диска: модели по 14–16 ГБ (скачать: {to_download}), окружение, чекпойнты")
+    return cfgs
+
+
+def check_disk_early(cfgs: list[RunConfig], stores: list) -> None:
+    """Проверка Диска, пока пользователь у экрана. Останавливает, только если начать нельзя ни один запуск.
+
+    Достаточно первого запуска, который можно начать: каждый запуск ещё раз проверит Диск перед своей работой.
+    """
+    errors = []
+    for cfg, store in zip(cfgs, stores):
+        try:
+            return check_disk(cfg, store)
+        except Exception as e:
+            errors.append(f"{cfg.run_name}: {e}")
+            print(f"ВНИМАНИЕ: этот запуск сейчас начать нельзя. {errors[-1]}")
+    raise RuntimeError("Ни один запуск из RUNS начать нельзя.\n" + "\n".join(errors))
+
+
+def show_loss(cfg: RunConfig) -> None:
+    """График потерь. Его сбой не должен остановить запуск перед генерацией."""
+    try:
+        import plots
+        from IPython.display import display
+        meta = json.loads((cfg.run_dir / "adapter" / "train_meta.json").read_text(encoding="utf-8"))
+        display(plots.plot_loss(meta["history"], meta["steps_per_epoch"], val_history=meta["val_history"]))
+    except Exception as e:
+        print(f"График не построен ({type(e).__name__}: {e}). Числа есть в train_meta.json, он попадёт в архив")
+
+
+def browser_download(path: str) -> None:
+    """Скачивает файл сразу, не дожидаясь конца ячейки.
+
+    files.download передаёт файл, только когда ядро свободно, то есть после всех запусков. Здесь содержимое уходит вместе
+    с командой браузеру. Если он не ответил (вкладка закрыта), остаётся files.download.
+    """
+    from google.colab import files, output
+    data = base64.b64encode(Path(path).read_bytes()).decode()
+    script = """(async () => {
+      const bytes = Uint8Array.from(atob("%s"), c => c.charCodeAt(0));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([bytes], {type: "application/zip"}));
+      a.download = %s;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return "ok";
+    })()""" % (data, json.dumps(Path(path).name))
+    try:
+        if output.eval_js(script, timeout_sec=60) == "ok":
+            return
+    except Exception:
+        pass
+    print("Браузер не ответил. Архив скачается, когда ячейка закончит работу, если вкладка будет открыта")
+    files.download(path)
+
+
+def run_one(python, src_dir, cfg: RunConfig, store, token, physical_batch: int, row: dict) -> None:
+    """Один запуск целиком. В row сразу записывается то, что уже получено: запуск может упасть и после метрик."""
+    cfg.run_dir.mkdir(parents=True, exist_ok=True)
+    (cfg.run_dir / "gpu.txt").write_text(subprocess.run(["nvidia-smi"], capture_output=True, text=True).stdout)
+    (cfg.run_dir / "environment.txt").write_text(freeze(python))
+    if store is not None:
+        check_disk(cfg, store)
+    print(f"Базовая модель: {cfg.base_model_dir}, скачивается, если её ещё нет")
+    download_base_model(python, cfg)
+    print("\n=== Обучение")
+    train(python, src_dir, cfg, token, store, physical_batch)
+    show_loss(cfg)
+    print("\n=== Генерация ответов")
+    run_stage(python, src_dir, "llm_sft.generate", cfg, token=token, store=store)
+    print("\n=== Голосование и официальная оценка")
+    run_stage(python, src_dir, "llm_sft.finalize", cfg)
+    row["cf1"] = {split: d["official"]["cF1"] for split, d in show_metrics(cfg)["splits"].items()}
+    print("\n=== Сохранение результатов")
+    archive = save_results(cfg, store, browser_download)
+    row["archive"] = archive.name
+    full = store is None or all(ok is True for ok in disk_contents(cfg, store, archive).values())
+    row["status"] = "готов" if full else "готов, на Диске не всё"
+
+
+def print_summary(cfgs: list[RunConfig], rows: list[dict]) -> None:
+    print(f"\n{RULE}\nИтог. cF1 при {cfgs[0].vote_sizes[0]} ответах\n")
+    width = max(len(c.run_name) for c in cfgs)
+    print(f"{'запуск':<{width}}  {'статус':<22}  {'dev':>6}  {'test':>6}  {'время':>10}  архив")
+    for cfg, row in zip(cfgs, rows):
+        dev, test = (f"{row['cf1'][s]:.4f}" if s in row["cf1"] else "—" for s in ("dev", "test"))
+        minutes = round(row["seconds"] / 60)
+        print(f"{cfg.run_name:<{width}}  {row['status']:<22}  {dev:>6}  {test:>6}  {f'{minutes // 60} ч {minutes % 60:02d} мин':>10}  "
+              f"{row['archive'] or '—'}")
+    print(f"\nАрхивы на этой машине: {cfgs[0].run_dir.parent}\n{RULE}")
+
+
+def run_all(python, src_dir, cfgs: list[RunConfig], stores: list, token=None, physical_batch: int = 0) -> None:
+    """Запуски по очереди, каждый целиком. Сбой одного не мешает остальным, но в конце даёт ошибку.
+
+    Остановка пользователем (KeyboardInterrupt) прерывает всё. Готовое при повторе не пересчитывается.
+    """
+    rows = [{"status": "не начат", "cf1": {}, "seconds": 0, "archive": None} for _ in cfgs]
+    errors = []
+    try:
+        for i, (cfg, store, row) in enumerate(zip(cfgs, stores, rows), 1):
+            print(f"\n{RULE}\nЗапуск {i} из {len(cfgs)}: {cfg.run_name}\n{RULE}")
+            row["status"], started = "прерван", time.time()
+            try:
+                run_one(python, src_dir, cfg, store, token, physical_batch, row)
+            except Exception as e:
+                row["status"] = "СБОЙ"
+                errors.append(f"{cfg.run_name}: {type(e).__name__}: {e}")
+                print(f"\n{LINE}\nСБОЙ в запуске {i} из {len(cfgs)}. {errors[-1]}\n{LINE}")
+                if not isinstance(e, RuntimeError):  # не наше сообщение: без места в коде причину не найти
+                    print("".join(traceback.format_tb(e.__traceback__)))
+            finally:
+                row["seconds"] = time.time() - started
+    finally:
+        print_summary(cfgs, rows)
+    if errors:
+        raise RuntimeError(f"Сбоев: {len(errors)} из {len(cfgs)}. Устраните причину и выполните эту ячейку ещё раз: готовое не "
+                           "пересчитывается.\n" + "\n".join(errors))
+    if cfgs[0].smoke_test:
+        print("Быстрая проверка пройдена. Для основных запусков поставьте SMOKE_TEST = False и выполните все ячейки")

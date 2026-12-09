@@ -49,8 +49,9 @@ def test_config_cell_matches_run_config(cells, exp):
     from llm_sft.config import RunConfig
     ns = {}
     exec(cells["config"], ns)
-    full = RunConfig(yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"])
-    smoke = RunConfig(smoke_test=True, yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"])
+    model = ns["MODELS"]["gemma"] if exp == EXP03 else {}
+    full = RunConfig(yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"], **model)
+    smoke = RunConfig(smoke_test=True, yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"], **model)
     assert ns["YADISK_DIR"] == "nlp-project-DimABSA" and full.remote_root.startswith(f"nlp-project-DimABSA/{Path(exp).name}/")
     assert ns["REPO_DIR"] == "/content/drive/MyDrive/Colab-Notebooks/nlp-project-DimABSA"
     assert full.run_name != smoke.run_name
@@ -63,37 +64,20 @@ def test_config_cell_matches_run_config(cells, exp):
         assert 4.3e9 < full.disk_need_bytes() < 5e9 and full.disk_need_bytes(has_adapter=True) < 1e9
 
 
-def test_four_runs_of_experiment_03():
-    """Исходный вид ноутбука и то, что получается, если менять только MODEL и SEED."""
-    from llm_sft.config import RunConfig
+def test_notebook_03_is_saved_clean():
     nb = json.loads((ROOT / EXP03 / "notebook.ipynb").read_text(encoding="utf-8"))
     assert all(not c["outputs"] and c["execution_count"] is None for c in nb["cells"] if c["cell_type"] == "code")
-    text = next("".join(c["source"]) for c in nb["cells"] if c["id"] == "config")
-    assert 'MODEL = "gemma" ' in text and "SEED = 0 " in text and "SMOKE_TEST = True " in text
-    runs = []
-    for model in ("mistral", "gemma"):
-        for seed in (0, 1):
-            ns = {}
-            exec(text.replace('MODEL = "gemma" ', f"MODEL = {model!r} ", 1).replace("SEED = 0 ", f"SEED = {seed} ", 1), ns)
-            runs.append((model, seed, RunConfig(yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"])))
-    recipe = RunConfig().train_identity()  # эксперимент 02
-    for model, seed, cfg in runs:
-        changed = {k for k, v in cfg.train_identity().items() if v != recipe[k]}
-        assert changed == {"data_mode"} | ({"seed"} if seed else set()) | ({"model_key", "revision"} if model == "gemma" else set())
-        assert (cfg.model["family"], cfg.seed, cfg.n_samples) == (model, seed, 30 if model == "mistral" else 15)
-        assert cfg.data_mode == "train_only" and cfg.eval_splits == ["dev", "test"] and cfg.checkpoint_minutes == 30
-        assert cfg.temperature == 0.8 and cfg.max_new_tokens == 512
-    assert len({c.gen_seed for *_, c in runs} | {0}) == 5  # все разные и не как в эксперименте 02
-    assert len({c.remote_root for *_, c in runs}) == len({c.run_dir for *_, c in runs}) == 4
+    assert nb["cells"][-1]["id"] == "runs"  # сообщения runner называют её последней ячейкой
 
 
-def test_runner_calls_match_signatures(cells):
+def test_runner_calls_match_signatures(cells, exp):
     from llm_sft import runner
     calls = [n for text in cells.values() for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) and n.func.value.id == "runner"]
-    assert {"train", "run_stage", "save_results"} <= {c.func.attr for c in calls}
+    expected = {"train", "run_stage", "save_results"} if exp == EXP02 else {"plan_runs", "check_disk_early", "run_all"}
+    assert expected <= {c.func.attr for c in calls}
     for c in calls:
-        inspect.signature(getattr(runner, c.func.attr)).bind(*c.args, **{k.arg: k.value for k in c.keywords})
+        inspect.signature(getattr(runner, c.func.attr)).bind(*c.args, **{k.arg or "extra": k.value for k in c.keywords})
 
 
 # ---------- Первые ячейки ----------
@@ -196,8 +180,8 @@ def test_checks_and_code_copy_in_archive(colab, disk, tmp_path, monkeypatch, cap
     monkeypatch.setattr(shutil, "disk_usage", lambda p: SimpleNamespace(free=2e11))
     colab.run("code")
     colab.ns["YaDiskStore"] = partial(colab.ns["YaDiskStore"], api_url=disk.url, backoff=0.01)
-    if colab.exp == EXP03:  # исходная конфигурация — Gemma
-        with pytest.raises(RuntimeError, match="не помещается.*allow_small_gpu"):
+    if colab.exp == EXP03:  # в исходном списке есть Gemma
+        with pytest.raises(RuntimeError, match=r"оставьте .* только mistral: RUNS = \[\('mistral', 0\), \('mistral', 1\)\]\n.*не помещается"):
             colab.run("gpu")
         monkeypatch.setenv("GPU", A100)
     colab.run("gpu")
@@ -206,7 +190,7 @@ def test_checks_and_code_copy_in_archive(colab, disk, tmp_path, monkeypatch, cap
     assert ("профиль 24gb, физический батч 2" if colab.exp == EXP02 else "профиль 40gb, физический батч 4") in out
     assert "Пробный файл загружен, скачан и проверен" in out
 
-    cfg, runner, sha = colab.ns["cfg"], colab.ns["runner"], colab.ns["version"]["code_sha256"]
+    cfg, runner, sha = colab.ns["cfg"] if colab.exp == EXP02 else colab.ns["cfgs"][0], colab.ns["runner"], colab.ns["version"]["code_sha256"]
     (colab.ns["CODE_DIR"] / "src" / "stage_mod.py").write_text("print('ok')\n")
     runner.run_stage(sys.executable, colab.ns["CODE_DIR"] / "src", "stage_mod", cfg)
     assert f"Код: {sha[:12]}" in next((cfg.run_dir / "logs").iterdir()).read_text(encoding="utf-8")
@@ -219,22 +203,6 @@ def test_checks_and_code_copy_in_archive(colab, disk, tmp_path, monkeypatch, cap
     assert json.loads((copy / "code_version.json").read_text(encoding="utf-8"))["code_sha256"] == sha
     assert (copy / "requirements.txt").exists() and (copy / "src" / "llm_sft" / "train.py").exists()
     assert not list(copy.rglob("__pycache__"))
-
-
-@pytest.mark.parametrize("exp", [EXP03], indirect=True)
-def test_plot_cell(colab, monkeypatch, capsys):
-    """График строится по train_meta.json, а его сбой только печатает сообщение."""
-    calls = []
-    monkeypatch.setitem(sys.modules, "plots", SimpleNamespace(
-        plot_loss=lambda history, steps, val_history=None: calls.append((history, steps, val_history)) or "фигура"))
-    colab.ns["cfg"] = SimpleNamespace(run_dir=colab.root)
-    colab.run("plot")
-    assert colab.ns["fig"] is None and "График не построен" in capsys.readouterr().out
-    meta = {"history": [{"step": 1, "loss": 1.0, "grad_norm": 1.0, "lr": 0.0}], "steps_per_epoch": 78, "val_history": [{"step": 1, "loss": 2.0}]}
-    (colab.root / "adapter").mkdir()
-    (colab.root / "adapter" / "train_meta.json").write_text(json.dumps(meta))
-    colab.run("plot")
-    assert colab.ns["fig"] == "фигура" and calls == [(meta["history"], 78, meta["val_history"])]
 
 
 def test_plot_loss_signature():
