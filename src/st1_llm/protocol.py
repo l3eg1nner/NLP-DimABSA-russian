@@ -18,6 +18,7 @@ from .data import (CORPORA, DATA_REVISION, TRANSLATIONS, audit, digest,
                    exclude_heldout_train, fold_manifest, load, source, split_train)
 from .evaluation import official, scores, write_json, write_predictions
 from .storage import Storage, load_json, sha256
+from .recipe import training_recipe
 
 STAGES = {
     1: "01_teleai_baseline", 2: "02_arousal_calibration", 3: "03_backbone_comparison",
@@ -41,27 +42,18 @@ def check_dataset(root):
         raise ValueError("Check official dataset remote and working tree")
 
 
-def preflight(root, profile, gpu):
+def preflight(root, profile, gpu, stage=1):
     check_dataset(root)
     versions = {name: importlib.metadata.version(name) for name in
                 ("numpy", "scipy", "scikit-learn", "transformers", "peft", "torch")}
     result = {"python": sys.version.split()[0], "versions": versions, "profile": profile,
               "disk_free_bytes": shutil.disk_usage(Path.cwd()).free}
     if gpu:
-        import torch
-        if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
-            raise RuntimeError("Training requires a CUDA GPU with BF16 support. Use A100 or L4 in Colab.")
-        device = torch.cuda.get_device_properties(0)
-        minimum = 36 if profile == "a100" else 20
-        if device.total_memory < minimum * 1024**3:
-            raise RuntimeError(f"{profile} requires at least {minimum} GiB GPU memory")
-        if result["disk_free_bytes"] < 24 * 1024**3:
-            raise RuntimeError("At least 24 GiB free disk space is required for model cache and artifacts")
-        result.update(gpu=device.name, vram_bytes=device.total_memory, cuda=torch.version.cuda,
-                      precision="NF4 + BF16" if profile == "l4" else "BF16")
-        if profile == "l4":
-            import bitsandbytes
-            result["versions"]["bitsandbytes"] = bitsandbytes.__version__
+        from .hardware import gpu_status
+
+        result.update(gpu_status(profile, stage))
+        if profile in {"l4", "t4"}:
+            result["versions"]["bitsandbytes"] = importlib.metadata.version("bitsandbytes")
     return result
 
 
@@ -111,6 +103,39 @@ def paired_difference(raw, alternative, gold):
     return {"delta_rmse": float(contrast(errors)), "ci95": np.quantile(draws, [.025, .975]).tolist()}
 
 
+def load_dependency(output, storage, stage, run_id):
+    if not run_id or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", run_id):
+        raise ValueError(f"Supply a completed run ID for stage {stage}")
+    relative = f"{STAGES[stage]}/{run_id}"
+    path = output / relative
+    for name in ("config.json", "manifest.json", "COMPLETED.json"):
+        if not (path / name).exists():
+            try:
+                storage.get_file(path / name, f"{relative}/{name}")
+            except (FileNotFoundError, subprocess.CalledProcessError) as error:
+                raise RuntimeError(f"Этап {stage:02d}: завершённый запуск {run_id} не найден "
+                                   f"в {storage.target(relative)}. Запустите обязательный предыдущий этап "
+                                   "в том же хранилище.") from error
+    marker = load_json(path / "COMPLETED.json")
+    if not marker["completed"] or marker["manifest_sha256"] != sha256(path / "manifest.json"):
+        raise ValueError(f"Dependency {relative} failed completion/manifest verification")
+    dependency_artifact(storage, (path, relative), "config.json")
+    if load_json(path / "config.json")["dataset_revision"] != DATA_REVISION:
+        raise ValueError(f"Dependency {relative} uses another dataset revision")
+    return path, relative
+
+
+def dependency_artifact(storage, dependency, name):
+    path, relative = dependency
+    file = path / name
+    info = load_json(path / "manifest.json")["artifacts"][name]
+    if not file.exists():
+        storage.get_file(file, f"{relative}/{name}")
+    if sha256(file) != info["sha256"]:
+        raise ValueError(f"Artifact checksum mismatch: {file}")
+    return file
+
+
 class Experiment:
     def __init__(self, stage, run_id, options, dependencies, storage, output, data_root):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", run_id):
@@ -132,30 +157,10 @@ class Experiment:
         write_json(existing, self.identity)
 
     def dependency(self, stage):
-        run_id = self.dependencies.get(str(stage))
-        if not run_id or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", run_id):
-            raise ValueError(f"Supply a completed run ID for stage {stage}")
-        relative = f"{STAGES[stage]}/{run_id}"
-        path = self.output / relative
-        if not (path / "COMPLETED.json").exists():
-            for name in ("config.json", "manifest.json", "COMPLETED.json", "selection.json"):
-                self.storage.get_file(path / name, f"{relative}/{name}")
-        marker = load_json(path / "COMPLETED.json")
-        if not marker["completed"] or marker["manifest_sha256"] != sha256(path / "manifest.json"):
-            raise ValueError(f"Dependency {relative} failed completion/manifest verification")
-        if load_json(path / "config.json")["dataset_revision"] != DATA_REVISION:
-            raise ValueError(f"Dependency {relative} uses another dataset revision")
-        return path, relative
+        return load_dependency(self.output, self.storage, stage, self.dependencies.get(str(stage)))
 
     def artifact(self, dependency, name):
-        path, relative = dependency
-        file = path / name
-        info = load_json(path / "manifest.json")["artifacts"][name]
-        if not file.exists():
-            self.storage.get_file(file, f"{relative}/{name}")
-        if sha256(file) != info["sha256"]:
-            raise ValueError(f"Artifact checksum mismatch: {file}")
-        return file
+        return dependency_artifact(self.storage, dependency, name)
 
     def completed(self):
         marker = self.path / "COMPLETED.json"
@@ -178,6 +183,7 @@ class Experiment:
                 if sha256(self.path / "config.json") != contents["config.json"]["sha256"]:
                     raise ValueError("Remote run ID already used for a different configuration")
                 self.artifact((self.path, self.relative), "results.csv")
+                self.artifact((self.path, self.relative), "results.zip")
             except Exception:
                 marker.unlink()
                 raise
@@ -216,7 +222,7 @@ class Experiment:
             "model": model, "model_revision": revisions[model], "method": method,
             "seed": seed, "epochs": 1 if self.smoke else epochs,
             "examples_per_epoch": 64 if self.smoke else budget,
-            "code_revision": self.identity["code_revision"],
+            "code_revision": self.identity["code_revision"], "recipe": training_recipe(method),
         }
 
     def train(self, name, config, train, val=None, phase2=None):
@@ -336,8 +342,18 @@ class Experiment:
             return
         check_dataset(self.root)
         self.storage.preflight()
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as temp:
+            existing = Path(temp) / "config.json"
+            if self.storage.get_optional(existing, f"{self.relative}/config.json"):
+                if load_json(existing) != self.identity:
+                    raise ValueError(f"{self.relative} уже существует с другим SHA или профилем. "
+                                     "Возобновите с прежними настройками или используйте новый RUN_ID.")
+            else:
+                self.storage.put_file(self.path / "config.json", f"{self.relative}/config.json")
         write_json(self.path / "environment.json", preflight(
-            self.root, self.options["profile"], self.stage != 2 and self.options["device"] == "cuda"))
+            self.root, self.options["profile"], self.stage != 2 and self.options["device"] == "cuda", self.stage))
         write_json(self.path / "data_audit.json", audit(self.root))
         folds = fold_manifest(self.root)
         write_json(self.path / "splits" / "folds.json", {"folds": folds, "sha256": digest(folds)})
@@ -549,27 +565,34 @@ class Experiment:
         train, val, _ = split_train(data, seed, folds, None)
         groups, choices = {}, {}
         trials = []
+        dev_inputs = load(self.root, RUS, "dev", labels=False)
         for method, candidates in (("regression", (5, 10)), ("generation", (1, 3))):
             for epochs in candidates:
                 trial = self.train(f"{method}-{epochs}", self.config(model, method, seed, epochs) | {"select_last": True},
                                    train, val)
-                trials.append({"method": method, "budget": epochs, **trial["metrics"]})
-            best = min((x for x in trials if x["method"] == method), key=lambda x: x["RMSE_VA"])
+                file = self.path / "predictions" / "tuning" / f"{method}-{epochs}.jsonl"
+                prediction = self.infer(trial, file, dev_inputs)
+                dev = self.evaluate(f"tuning-{method}-{epochs}", "dev", RUS[0], "raw", prediction)
+                trials.append({"method": method, "budget": epochs, **trial["metrics"],
+                               "dev_rmse": dev["RMSE_VA"], "dev_artifact": dev["artifact"]})
+                write_json(self.path / "dev_trials.json", trials)
+            best = min((x for x in trials if x["method"] == method),
+                       key=lambda x: (x["dev_rmse"], x["budget"]))
             choices[method] = best
             chosen = best["epoch"]
             groups[method] = [self.train(f"{method}-selected", self.config(model, method, seed, chosen), data)]
-        winner = min(choices, key=lambda x: choices[x]["RMSE_VA"])
+        winner = min(choices, key=lambda x: choices[x]["dev_rmse"])
         return {"selected_model": model, "selected_method": winner, "selected_corpora": corpora,
-                "epochs": choices[winner]["epoch"], "reason": "Lower RMSE on shared internal TRAIN validation",
+                "epochs": choices[winner]["epoch"], "reason": "Lowest official rus ST1 DEV RMSE among fixed budgets on a shared TRAIN split",
                 "trials": trials}, groups, TRANSLATIONS
 
     def test(self):
         if self.completed():
             return
+        if (self.path / "partial.json").exists():
+            print("Частичный запуск: TEST доступен после завершения всех фолдов и сидов.")
+            return
         if not (self.path / "selection.json").exists():
-            if (self.path / "partial.json").exists():
-                print("Partial CV run. TEST requires every predeclared fold and seed.")
-                return
             raise FileNotFoundError("Run TRAIN/VAL/DEV preparation before TEST")
         selected = load_json(self.path / "selection.json")
         if selected["identity"] != digest(self.identity):

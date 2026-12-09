@@ -7,14 +7,15 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from st1_llm.protocol import Experiment, STAGES, preflight
+from st1_llm.protocol import Experiment, STAGES, dependency_artifact, load_dependency, preflight
+from st1_llm.hardware import resolve_profile
 from st1_llm.storage import Storage, load_json
 from st1_llm.evaluation import write_json
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("preflight", "prepare", "test", "all"))
+    parser.add_argument("phase", choices=("preflight", "storage-check", "prepare", "test", "all"))
     parser.add_argument("--stage", type=int, choices=STAGES, required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--options", type=Path)
@@ -27,8 +28,16 @@ def main():
     stage = load_json(base / "stages.json")[str(args.stage)]
     extra = load_json(args.options) if args.options else {}
     defaults = load_json(base / "defaults.json") | stage
-    profile = extra.get("profile", defaults["profile"])
-    options = defaults | load_json(base / "profiles.json")[profile] | extra
+    storage = Storage(args.storage)
+    if args.phase == "storage-check":
+        storage.preflight()
+        return
+    profile = resolve_profile(extra.get("profile", defaults["profile"]), args.stage)
+    options = defaults | load_json(base / "profiles.json")[profile] | extra | {"profile": profile}
+    dependencies = load_json(args.dependencies) if args.dependencies else {}
+    if args.stage in {3, 4}:
+        options["seeds"] = options["seeds"] if options["seeds"] is not None else defaults["seeds"]
+        options["folds"] = options["folds"] if options["folds"] is not None else defaults["folds"]
     if options["reference"]:
         if args.stage != 1:
             parser.error("The row-wise reference mode is available for stage 01 only")
@@ -38,31 +47,35 @@ def main():
     if min(options["microbatch"], options["effective_batch"], options["eval_batch"], options["epochs"]) < 1:
         parser.error("Batch sizes and epochs must be positive")
     if args.phase == "preflight":
-        print(preflight(args.data, profile, args.stage != 2 and options["device"] == "cuda"))
-        Storage(args.storage).preflight()
+        print(preflight(args.data, profile, args.stage != 2 and options["device"] == "cuda", args.stage),
+              flush=True)
+        storage.preflight()
         return
     if args.stage != 2:
         # Persist resolved revisions before training. Resuming cannot silently follow a moving ref.
         local = args.output / STAGES[args.stage] / args.run_id / "model_revisions.json"
-        storage = Storage(args.storage)
         relative = f"{STAGES[args.stage]}/{args.run_id}/model_revisions.json"
-        if not local.exists() and not storage.local:
-            import subprocess
-            try:
-                storage.get_file(local, relative)
-            except FileNotFoundError:
-                pass
-            except subprocess.CalledProcessError as error:
-                if error.returncode not in {3, 4}:
-                    raise
+        if not local.exists():
+            storage.get_optional(local, relative)
         revisions = load_json(local) if local.exists() else {}
-        for model, revision in options["model_revisions"].items():
+        requested = options["model_revisions"].copy()
+        models = options["models"][:1] if args.stage == 1 else options["models"]
+        if args.stage in {4, 5, 6}:
+            source = 3 if args.stage == 4 else 4
+            dependency = load_dependency(args.output, storage, source, dependencies.get(str(source)))
+            selection = load_json(dependency_artifact(storage, dependency, "selection.json"))
+            model, revision = selection["selected_model"], selection["selected_revision"]
+            if requested.get(model, revision) != revision:
+                parser.error(f"{model}: dependency requires revision {revision}")
+            requested[model] = revision
+            models = [model]
+        for model, revision in requested.items():
             if model in revisions and revisions[model] != revision:
                 parser.error(f"Model revision changed for existing run: {model}")
             revisions[model] = revision
         from huggingface_hub import HfApi
 
-        for model in options["models"]:
+        for model in models:
             if model not in revisions:
                 revisions[model] = HfApi().model_info(model).sha
             if not re.fullmatch(r"[0-9a-f]{40}", revisions[model]):
@@ -71,8 +84,7 @@ def main():
         write_json(local, revisions)
         storage.put_file(local, relative)
     instance = Experiment(args.stage, args.run_id, options,
-                          load_json(args.dependencies) if args.dependencies else {},
-                          args.storage, args.output, args.data)
+                          dependencies, args.storage, args.output, args.data)
     if args.phase in {"prepare", "all"}:
         instance.prepare()
     if args.phase in {"test", "all"}:

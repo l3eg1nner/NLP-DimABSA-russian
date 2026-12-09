@@ -189,7 +189,8 @@ def test_notebook_schema_and_python(file):
         if cell.cell_type == "code":
             compile(cell.source, str(file), "exec")
             assert cell.outputs == []
-    assert 'phase("test")' in notebook.cells[-1].source
+    assert 'phase("test", destination)' in notebook.cells[-1].source
+    assert "files.download(" in notebook.cells[-1].source
 
 
 @pytest.fixture
@@ -234,15 +235,23 @@ def synthetic_workflow(tiny, tmp_path, monkeypatch):
 
 def test_full_baseline_and_calibration_on_synthetic_data(synthetic_workflow):
     protocol, options, output, fake_root = synthetic_workflow
-    baseline = protocol.Experiment(1, "tiny-baseline", options, {}, "local", output, fake_root)
+    storage = str(output.parent / "persistent")
+    baseline = protocol.Experiment(1, "tiny-baseline", options, {}, storage, output, fake_root)
     baseline.prepare()
     assert (baseline.path / "selection.json").exists()
     assert not (baseline.path / "metrics" / "test.json").exists()
     baseline.test()
     assert baseline.completed()
     assert (baseline.path / "results.zip").is_file()
+    fresh = output.parent / "fresh-session"
+    reopened = protocol.Experiment(1, "tiny-baseline", options, {}, storage, fresh, fake_root)
+    reopened.prepare()
+    reopened.test()
+    assert reopened.completed()
+    assert (reopened.path / "results.zip").read_bytes() == (baseline.path / "results.zip").read_bytes()
+    assert not (reopened.path / "runs").exists()
     stage2 = protocol.Experiment(2, "tiny-calibration", options, {"1": "tiny-baseline"},
-                                 "local", output, fake_root)
+                                 storage, output.parent / "calibration-session", fake_root)
     stage2.prepare()
     assert not (stage2.path / "metrics" / "test.json").exists()
     stage2.test()
@@ -327,5 +336,8 @@ def test_cv_composition_ensemble_and_generation_on_synthetic_data(synthetic_work
     selection = load_json(methods.path / "selection.json")
     assert {(trial["method"], trial["budget"]) for trial in selection["trials"]} == {
         ("regression", 5), ("regression", 10), ("generation", 1), ("generation", 3)}
+    for method in ("regression", "generation"):
+        assert all("dev_rmse" in trial for trial in selection["trials"] if trial["method"] == method)
+    assert selection["selected_method"] == min(selection["trials"], key=lambda trial: trial["dev_rmse"])["method"]
     methods.test()
     assert methods.completed()

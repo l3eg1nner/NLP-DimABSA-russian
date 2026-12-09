@@ -5,12 +5,14 @@ import numpy as np
 import torch
 from torch import nn
 
+from .recipe import training_recipe
+
 
 class RegressionHead(nn.Module):
-    def __init__(self, backbone):
+    def __init__(self, backbone, dropout=.1):
         super().__init__()
         self.backbone = backbone
-        self.dropout = nn.Dropout(.1)
+        self.dropout = nn.Dropout(dropout)
         self.head = nn.Linear(backbone.config.hidden_size, 2)
 
     def forward(self, attention_mask, input_ids=None, inputs_embeds=None):
@@ -72,10 +74,13 @@ def load_model(config, checkpoint=None):
     from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
     from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
+    recipe = config.get("recipe") or training_recipe(config["method"])
     device = config["device"]
     generation = config["method"] == "generation"
-    quantized = config["profile"] == "l4"
-    dtype = torch.bfloat16 if device == "cuda" else torch.float32
+    quantized = config["profile"] in {"l4", "t4"}
+    dtype = torch.float32
+    if device == "cuda":
+        dtype = torch.float16 if config["profile"] == "t4" else torch.bfloat16
     revision = config["model_revision"]
     tokenizer = AutoTokenizer.from_pretrained(
         str(checkpoint / "tokenizer") if checkpoint else config["model"],
@@ -100,14 +105,14 @@ def load_model(config, checkpoint=None):
     if checkpoint:
         adapter = PeftModel.from_pretrained(base, checkpoint / "adapter", is_trainable=True)
     else:
-        rank = 8 if generation else 16
         adapter = get_peft_model(base, LoraConfig(
             task_type="CAUSAL_LM" if generation else "FEATURE_EXTRACTION",
-            r=rank, lora_alpha=rank * 2, lora_dropout=.05, bias="none",
+            r=recipe["lora_rank"], lora_alpha=recipe["lora_alpha"], lora_dropout=recipe["lora_dropout"],
+            bias="none",
             target_modules=["q_proj", "k_proj", "v_proj", "o_proj"]))
     if generation:
         return adapter, tokenizer
-    model = RegressionHead(adapter)
+    model = RegressionHead(adapter, recipe["head_dropout"])
     model.head.to(device)
     if checkpoint:
         model.head.load_state_dict(torch.load(checkpoint / "head.pt", weights_only=True, map_location=device))
@@ -124,8 +129,10 @@ def save_model(model, tokenizer, config, path):
 
 
 def regression_loss(model, batch, labels, config):
+    recipe = config.get("recipe") or training_recipe("regression")
+
     def huber(pred):
-        return nn.functional.smooth_l1_loss(pred, labels, beta=.5)
+        return nn.functional.smooth_l1_loss(pred, labels, beta=recipe["huber_beta"])
 
     first = model(**batch)
     loss = huber(first)

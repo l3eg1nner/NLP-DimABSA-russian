@@ -84,10 +84,26 @@ class Storage:
             raise FileNotFoundError(file)
         file.parent.mkdir(parents=True, exist_ok=True)
         target = self.target(relative)
-        if self.remote:
-            self.rclone("copyto", target, str(file))
-        else:
-            shutil.copy2(target, file)
+        pending = file.with_suffix(file.suffix + ".download.tmp")
+        try:
+            if self.remote:
+                self.rclone("copyto", target, str(pending))
+            else:
+                shutil.copy2(target, pending)
+            pending.replace(file)
+        finally:
+            pending.unlink(missing_ok=True)
+
+    def get_optional(self, file, relative):
+        try:
+            self.get_file(file, relative)
+        except FileNotFoundError:
+            return False
+        except subprocess.CalledProcessError as error:
+            if error.returncode in {3, 4}:
+                return False
+            raise
+        return True
 
     def restore(self, path, relative):
         if self.local:
@@ -106,9 +122,13 @@ class Storage:
             for name in sorted(artifacts.keys() | {"manifest.json"}):
                 # Full predictions and checkpoint contents stay in private storage.
                 if (name.startswith(("checkpoints/", "predictions/", "validation_predictions/")) or
-                        "/checkpoints/" in name or "/predictions/" in name):
+                        "/checkpoints/" in name or "/predictions/" in name or
+                        Path(name).suffix in {".pt", ".pth", ".safetensors", ".bin", ".ckpt"}):
                     continue
                 archive.write(path / name, name)
+        archive_path = path / "results.zip"
+        artifacts[archive_path.name] = {"size": archive_path.stat().st_size, "sha256": sha256(archive_path)}
+        write_json(path / "manifest.json", {"artifacts": artifacts, "destination": self.target(relative)})
         self.upload(path, relative)
         status = {"completed": True, "storage": "local" if self.local else "verified",
                   "manifest_sha256": sha256(path / "manifest.json")}

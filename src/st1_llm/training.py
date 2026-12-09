@@ -13,6 +13,7 @@ from .data import digest
 from .evaluation import scores, write_json
 from .modeling import Batches, load_model, predict, regression_loss, save_model
 from .storage import inventory, load_json
+from .recipe import training_recipe
 
 
 def batch_windows(indices, effective_batch, microbatch):
@@ -84,6 +85,8 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
         storage.restore(snapshot, f"{storage_key}/slot{old['slot']}")
         if old["inventory"] != inventory(snapshot):
             raise OSError("Resume snapshot differs from its manifest")
+    if snapshot and (snapshot / "train.log").is_file() and not (path / "train.log").exists():
+        shutil.copy2(snapshot / "train.log", path / "train.log")
     if old and old["epoch"] == config["epochs"]:
         return snapshot / "best", load_json(snapshot / "best_metrics.json")
 
@@ -96,11 +99,13 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
     seed_all(config["seed"])
     model, tokenizer = load_model(config, snapshot / "last" if snapshot else None)
     parameters = [p for p in model.parameters() if p.requires_grad]
-    groups = [{"params": parameters, "lr": 1e-4}]
+    recipe = config.get("recipe") or training_recipe(config["method"])
+    groups = [{"params": parameters, "lr": recipe["lora_lr"]}]
     if config["method"] == "regression":
-        groups = [{"params": [p for p in model.backbone.parameters() if p.requires_grad], "lr": 1e-4},
-                  {"params": list(model.head.parameters()), "lr": 1e-3}]
-    optimizer = torch.optim.AdamW(groups, weight_decay=.01)
+        groups = [{"params": [p for p in model.backbone.parameters() if p.requires_grad], "lr": recipe["lora_lr"]},
+                  {"params": list(model.head.parameters()), "lr": recipe["head_lr"]}]
+    optimizer = torch.optim.AdamW(groups, weight_decay=recipe["weight_decay"])
+    scaler = torch.amp.GradScaler("cuda", enabled=config["profile"] == "t4")
     effective = config["effective_batch"]
     max_examples = config.get("examples_per_epoch")
     validation = val
@@ -110,7 +115,7 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
         schedule[math.ceil(epochs / 2):] = [phase2] * (epochs // 2)
     steps = sum(math.ceil(min(len(data.inputs), max_examples or len(data.inputs)) / effective)
                 for data in schedule)
-    scheduler = get_linear_schedule_with_warmup(optimizer, int(steps * .1), steps)
+    scheduler = get_linear_schedule_with_warmup(optimizer, int(steps * recipe["warmup_fraction"]), steps)
     fallback = train.labels.mean(axis=0).tolist()
     best_score, history, global_step = math.inf, [], 0
     start = 0
@@ -118,6 +123,8 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
         state = torch.load(snapshot / "state.pt", weights_only=True, map_location="cpu")
         optimizer.load_state_dict(state["optimizer"])
         scheduler.load_state_dict(state["scheduler"])
+        if scaler.is_enabled():
+            scaler.load_state_dict(state["scaler"])
         restore_rng(state["rng"])
         start, global_step = state["epoch"], state["global_step"]
         history, best_score = state["history"], state["best_score"]
@@ -129,7 +136,8 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
         order = order[:max_examples]
         loss_total, tokens = 0., 0
         start_time = time.monotonic()
-        for window in batch_windows(order, effective, config["microbatch"]):
+        windows = math.ceil(len(order) / effective)
+        for step, window in enumerate(batch_windows(order, effective, config["microbatch"]), 1):
             optimizer.zero_grad(set_to_none=True)
             window_size = sum(map(len, window))
             for indices in window:
@@ -148,12 +156,19 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
                 else:
                     loss = regression_loss(model, batch, torch.as_tensor(va, dtype=torch.float32,
                                                device=config["device"]), config)
-                (loss * (len(indices) / window_size)).backward()
+                scaler.scale(loss * (len(indices) / window_size)).backward()
                 loss_total += float(loss.detach()) * len(indices)
-            torch.nn.utils.clip_grad_norm_(parameters, 1., error_if_nonfinite=True)
-            optimizer.step()
-            scheduler.step()
-            global_step += 1
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(parameters, recipe["max_gradient_norm"], error_if_nonfinite=not scaler.is_enabled())
+            loss_scale = scaler.get_scale()
+            scaler.step(optimizer)
+            scaler.update()
+            if scaler.get_scale() >= loss_scale:
+                scheduler.step()
+                global_step += 1
+            if step == 1 or step % 25 == 0:
+                log(path / "train.log", f"Epoch {epoch + 1}/{epochs} | batches {step}/{windows} "
+                                           f"| optimizer steps {global_step}")
         entry = {"epoch": epoch + 1, "loss": loss_total / len(order), "global_step": global_step,
                  "examples": len(order), "tokens": tokens, "seconds": time.monotonic() - start_time}
         if validation is not None:
@@ -177,9 +192,10 @@ def train_run(path, relative, storage, config, train, val=None, phase2=None, res
             metrics = load_json(snapshot / "best_metrics.json")
         write_json(pending / "best_metrics.json", metrics)
         write_json(pending / "history.json", history)
+        shutil.copy2(path / "train.log", pending / "train.log")
         torch.save({"epoch": epoch + 1, "global_step": global_step, "history": history,
                     "best_score": best_score, "optimizer": optimizer.state_dict(),
-                    "scheduler": scheduler.state_dict(), "rng": capture_rng()}, pending / "state.pt")
+                    "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(), "rng": capture_rng()}, pending / "state.pt")
         if current.exists():
             shutil.rmtree(current)
         pending.rename(current)
