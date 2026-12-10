@@ -1,0 +1,105 @@
+Код: 1b2c19cdeea4, коммит: 2c4a5e32a7f7, есть незакоммиченные изменения
+{
+  "run": "mistral-small-3.2-24b_rus-restaurant_st2_train_only_seed0",
+  "gen_seed": 100,
+  "n_samples": 30,
+  "published_test_cf1": 0.5745,
+  "splits": {
+    "dev": {
+      "official": {
+        "TP": 61.37625095372149,
+        "FP": 39,
+        "FN": 33,
+        "cPrecision": 0.5682986199418656,
+        "cRecall": 0.6017279505266813,
+        "cF1": 0.5845357233687761
+      },
+      "by_votes": {
+        "15": {
+          "threshold": 8,
+          "official": {
+            "TP": 61.37625095372149,
+            "FP": 39,
+            "FN": 33,
+            "cPrecision": 0.5682986199418656,
+            "cRecall": 0.6017279505266813,
+            "cF1": 0.5845357233687761
+          },
+          "predicted_tuples": 108
+        },
+        "30": {
+          "threshold": 16,
+          "official": {
+            "TP": 58.13375321446743,
+            "FP": 39,
+            "FN": 37,
+            "cPrecision": 0.5589783962929561,
+            "cRecall": 0.5699387570045826,
+            "cF1": 0.564405371014247
+          },
+          "predicted_tuples": 104
+        }
+      },
+      "sentences": 48,
+      "answers": 1440,
+      "finish_reasons": {
+        "stop": 1440
+      },
+      "dropped_tuples": {
+        "not_in_text": 75
+      },
+      "answers_without_tuples": 3,
+      "mean_distinct_texts_per_sentence": 26.65,
+      "predicted_tuples": 108
+    },
+    "test": {
+      "official": {
+        "TP": 756.7193218770751,
+        "FP": 477,
+        "FN": 453,
+        "cPrecision": 0.5672558634760683,
+        "cRecall": 0.5776483373107444,
+        "cF1": 0.5724049333412066
+      },
+      "by_votes": {
+        "15": {
+          "threshold": 8,
+          "official": {
+            "TP": 756.7193218770751,
+            "FP": 477,
+            "FN": 453,
+            "cPrecision": 0.5672558634760683,
+            "cRecall": 0.5776483373107444,
+            "cF1": 0.5724049333412066
+          },
+          "predicted_tuples": 1334
+        },
+        "30": {
+          "threshold": 16,
+          "official": {
+            "TP": 737.0170698760727,
+            "FP": 465,
+            "FN": 475,
+            "cPrecision": 0.566936207596979,
+            "cRecall": 0.5626084502870784,
+            "cF1": 0.5647640382192128
+          },
+          "predicted_tuples": 1300
+        }
+      },
+      "sentences": 630,
+      "answers": 18900,
+      "finish_reasons": {
+        "stop": 18900
+      },
+      "dropped_tuples": {
+        "not_in_text": 1355,
+        "unparsed": 13,
+        "duplicate": 1
+      },
+      "answers_without_tuples": 290,
+      "mean_distinct_texts_per_sentence": 26.1,
+      "predicted_tuples": 1334
+    }
+  }
+}
