@@ -76,14 +76,14 @@
 
 ## 6. Что вернуть
 
-По одному архиву с каждого из четырёх запусков, положить в `experiments/03_train_only_st2/`:
+По одному архиву с каждого из четырёх запусков, положить в `experiments/03_mistral_gemma_train_only_st2/`:
 
 - `gemma-3-27b_rus-restaurant_st2_train_only_seed0_results.zip`
 - `gemma-3-27b_rus-restaurant_st2_train_only_seed1_results.zip`
 - `mistral-small-3.2-24b_rus-restaurant_st2_train_only_seed0_results.zip`
 - `mistral-small-3.2-24b_rus-restaurant_st2_train_only_seed1_results.zip`
 
-Если браузер архив не скачал, он лежит на Диске в папке запуска. Ноутбук с выводами нужен, только если что-то пошло не так. В архиве `metrics.json`, предсказания, сырые и разобранные ответы dev и test, `train_meta.json` с потерями, логи, версии библиотек и копия кода. Весов в нём нет, они остаются на Диске: `nlp-project-DimABSA/03_train_only_st2/<запуск>/adapter/`.
+Если браузер архив не скачал, он лежит на Диске в папке запуска. Ноутбук с выводами нужен, только если что-то пошло не так. В архиве `metrics.json`, предсказания, сырые и разобранные ответы dev и test, `train_meta.json` с потерями, логи, версии библиотек и копия кода. Весов в нём нет, они остаются на Диске: `nlp-project-DimABSA/03_train_only_st2/<запуск>/adapter/`. Папка на Диске называется по-старому, как параметр `experiment="03_train_only_st2"` в ноутбуках: так новые запуски находят готовые веса и ответы.
 
 ## Если что-то сломалось
 

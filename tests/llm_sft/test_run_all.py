@@ -16,7 +16,7 @@ from llm_sft import runner
 from llm_sft.config import RunConfig
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = ROOT / "experiments/03_train_only_st2/notebook_gemma_mistral_seed0.ipynb"
+NOTEBOOK = ROOT / "experiments/03_mistral_gemma_train_only_st2/notebook_gemma_mistral_seed0.ipynb"
 CELLS = {c["id"]: "".join(c["source"]) for c in json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"] if c["cell_type"] == "code"}
 L4, A100 = ("NVIDIA L4", 22.5), ("NVIDIA A100-SXM4-40GB", 40.0)
 GEMMA, MISTRAL = "gemma-3-27b_rus-restaurant_st2_train_only_seed", "mistral-small-3.2-24b_rus-restaurant_st2_train_only_seed"

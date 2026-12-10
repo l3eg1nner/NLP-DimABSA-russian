@@ -1,6 +1,6 @@
 # 04. Голосование Mistral и Gemma со сдвигом arousal, rus ST2
 
-Пункт 4 из [направления 02](../../research/directions/02_st23_llm_agreement_ensemble.md). GPU не нужен: берём ответы [эксперимента 03](../03_train_only_st2/plan.md). Правила записаны до того, как появились ответы на test.
+Пункт 4 из [направления 02](../../research/directions/02_st23_llm_agreement_ensemble.md). GPU не нужен: берём ответы [эксперимента 03](../03_mistral_gemma_train_only_st2/plan.md). Правила записаны до того, как появились ответы на test.
 
 M0, M1 — Mistral-24B с сидами обучения 0 и 1, по 30 ответов. G0, G1 — Gemma-27B, по 15 ответов. Все обучены только на train.
 
@@ -41,7 +41,7 @@ M0, M1 — Mistral-24B с сидами обучения 0 и 1, по 30 отве
 
 ## Запуск
 
-Архивы четырёх запусков положить в `experiments/03_train_only_st2/`, можно распакованными. Если какого-то нет, скрипт назовёт его и остановится. Из корня репозитория:
+Архивы четырёх запусков положить в `experiments/03_mistral_gemma_train_only_st2/`, можно распакованными. Если какого-то нет, скрипт назовёт его и остановится. Из корня репозитория:
 
 ```
 .venv/bin/python experiments/04_agreement_ensemble/run.py dev    # решения по dev -> decisions.json

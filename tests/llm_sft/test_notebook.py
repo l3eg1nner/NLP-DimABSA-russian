@@ -16,9 +16,11 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-EXP02, EXP03 = "experiments/02_reproduce_mistral_st2", "experiments/03_train_only_st2"
+EXP02, EXP03 = "experiments/02_reproduce_mistral_st2", "experiments/03_mistral_gemma_train_only_st2"
 EXP03_SEED0, EXP03_SEED1 = f"{EXP03}/notebook_gemma_mistral_seed0.ipynb", f"{EXP03}/notebook_gemma_mistral_seed1.ipynb"
 NOTEBOOKS = {EXP02: f"{EXP02}/notebook.ipynb", EXP03_SEED0: EXP03_SEED0, EXP03_SEED1: EXP03_SEED1}
+# Папка эксперимента на Яндекс Диске. У 03 она называется по-старому: там лежат веса, новые запуски должны их находить.
+DISK_DIR = {EXP02: "02_reproduce_mistral_st2", EXP03: "03_train_only_st2"}
 REQUIREMENTS = f"{EXP02}/requirements.txt"  # общий файл: версии те же
 OURS = ("llm_sft", "dimabsa", "plots", "yadisk_store")
 L4, A100 = "NVIDIA L4, 23034", "NVIDIA A100-SXM4-40GB, 40960"
@@ -68,7 +70,7 @@ def test_config_cell_matches_run_config(cells, exp):
     model = ns["MODELS"]["gemma"] if exp == EXP03 else {}
     full = RunConfig(yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"], **model)
     smoke = RunConfig(smoke_test=True, yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"], **model)
-    assert ns["YADISK_DIR"] == "nlp-project-DimABSA" and full.remote_root.startswith(f"nlp-project-DimABSA/{Path(exp).name}/")
+    assert ns["YADISK_DIR"] == "nlp-project-DimABSA" and full.remote_root.startswith(f"nlp-project-DimABSA/{DISK_DIR[exp]}/")
     assert ns["REPO_DIR"] == "/content/drive/MyDrive/Colab-Notebooks/nlp-project-DimABSA"
     assert full.run_name != smoke.run_name
     # Быстрая проверка удаляет прошлый адаптер и обучает заново, место под чекпойнты ей нужно всегда.
