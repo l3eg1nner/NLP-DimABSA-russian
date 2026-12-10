@@ -135,8 +135,12 @@ def test_gemma_profiles():
                                    ("NVIDIA A100-SXM4-80GB", 80.0, "80gb", 8), ("NVIDIA A100-SXM4-40GB", 40.0, "40gb", 4)):
         p = select_profile(name, gib, cfg)
         assert (p.name, p.physical_batch) == (want, batch) and p == select_profile(name, gib)
-    with pytest.raises(RuntimeError, match="не помещается.*Модель не скачивалась.*allow_small_gpu=True"):
-        select_profile("NVIDIA L4", 22.5, cfg)
-    cfg.allow_small_gpu = True
-    assert select_profile("NVIDIA L4", 22.5, cfg).physical_batch == 1
+    for gib in (22.0, 22.5):  # L4 в Colab показывает около 22 ГиБ; проверенный профиль без флагов
+        p = select_profile("NVIDIA L4", gib, cfg)
+        assert (p.name, p.physical_batch, p.vllm_memory_utilization, p.vllm_max_num_seqs, p.vllm_enforce_eager,
+                p.vllm_max_num_batched_tokens) == ("24gb-gemma", 1, 0.98, 32, True, 8192)
+    with pytest.raises(RuntimeError, match="T4 не поддерживается.*bf16"):
+        select_profile("Tesla T4", 15.0, cfg)
+    with pytest.raises(RuntimeError, match="мало, нужно не меньше 21.5"):
+        select_profile("NVIDIA A10G", 20.0, cfg)
     assert select_profile("NVIDIA L4", 22.5, RunConfig()).name == "24gb"  # Mistral на L4 как в эксперименте 02

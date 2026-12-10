@@ -59,6 +59,7 @@ def make_vllm_generate(cfg: RunConfig, adapter_dir):
     llm = LLM(model=str(cfg.base_model_dir), tokenizer=str(cfg.base_model_dir), dtype="bfloat16",
               enable_lora=True, max_lora_rank=cfg.lora_r, max_loras=1, max_model_len=cfg.max_model_len,
               gpu_memory_utilization=profile.vllm_memory_utilization, max_num_seqs=profile.vllm_max_num_seqs,
+              max_num_batched_tokens=profile.vllm_max_num_batched_tokens,  # None — значение vLLM по умолчанию
               enforce_eager=profile.vllm_enforce_eager, enable_prefix_caching=True, seed=cfg.gen_seed,
               limit_mm_per_prompt={"image": 0})  # картинок нет; зрительную часть Mistral vLLM тогда не загружает, Gemma — загружает
     lora = LoRARequest("adapter", 1, str(adapter_dir))

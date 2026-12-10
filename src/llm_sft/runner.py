@@ -22,8 +22,8 @@ from pathlib import Path
 from . import answers as ans
 from . import supervise
 from .adapter_store import LINE, OtherAdapter, publish_adapter, weights_sha256
-from .config import (ADAPTER_CHECK, BASE_VOTES, CODE_VERSION, DIMABSA_COMMIT, NCHELLWIG_COMMIT, RunConfig, detect_gpu,
-                     select_profile)
+from .config import (ADAPTER_CHECK, BASE_VOTES, CODE_VERSION, DIMABSA_COMMIT, GEMMA_24GB, GEMMA_24GB_NOTE,
+                     NCHELLWIG_COMMIT, RunConfig, detect_gpu, select_profile)
 
 GPU_STAGES = ("llm_sft.train", "llm_sft.generate")
 OUT_OF_MEMORY = re.compile(r"out of memory|No available memory for the cache blocks|OutOfMemoryError", re.I)
@@ -476,20 +476,15 @@ def plan_runs(runs, models: dict, smoke_test: bool, **common) -> list[RunConfig]
         raise ValueError("RUNS: список пуст")
 
     gpu_name, gib = detect_gpu()
-    select_profile(gpu_name, gib)  # карта, которая не подходит ни одной модели
-    profiles = []
-    for cfg in cfgs:
-        try:
-            profiles.append(select_profile(gpu_name, gib, cfg))
-        except RuntimeError as e:
-            fit = [n for n, c in zip(names, cfgs) if c.model["family"] == "mistral"] or [("mistral", 0), ("mistral", 1)]
-            raise RuntimeError(f"На этой карте оставьте в списке только mistral: RUNS = {fit}\n{e}") from None
+    profiles = [select_profile(gpu_name, gib, cfg) for cfg in cfgs]  # T4 и карты меньше 21.5 ГиБ — ошибка
     if smoke_test:
         cfgs = cfgs[:1]
     print(f"Карта: {gpu_name}, {gib:.1f} ГиБ")
     for i, (cfg, profile) in enumerate(zip(cfgs, profiles), 1):
         print(f"Запуск {i} из {len(cfgs)}: {cfg.run_name}, сид генерации {cfg.gen_seed}, ответов {cfg.n_samples}, "
               f"профиль {profile.name}, физический батч {profile.physical_batch}")
+    if GEMMA_24GB in profiles[:len(cfgs)]:
+        print(GEMMA_24GB_NOTE)
     free = shutil.disk_usage(Path(cfgs[0].work_dir).parent).free / 1e9
     to_download = len({c.base_model_dir for c in cfgs if not c.base_model_dir.exists()})
     need = 25 + 20 * to_download

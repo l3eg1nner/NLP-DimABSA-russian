@@ -1,4 +1,8 @@
-"""Ноутбук 03: четыре запуска подряд. Ячейки выполняются целиком, этапы, карта и google.colab подставные."""
+"""Ноутбук 03: четыре запуска подряд. Ячейки выполняются целиком, этапы, карта и google.colab подставные.
+
+Ячейки берутся из записанного ноутбука сида 0 (код ячеек у двух записанных ноутбуков одинаковый, см. test_notebook),
+RUNS по умолчанию подставляется полный список из четырёх запусков.
+"""
 import json
 import shutil
 import subprocess
@@ -12,13 +16,14 @@ from llm_sft import runner
 from llm_sft.config import RunConfig
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = ROOT / "experiments/03_train_only_st2/notebook.ipynb"
+NOTEBOOK = ROOT / "experiments/03_train_only_st2/notebook_gemma_mistral_seed0.ipynb"
 CELLS = {c["id"]: "".join(c["source"]) for c in json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"] if c["cell_type"] == "code"}
 L4, A100 = ("NVIDIA L4", 22.5), ("NVIDIA A100-SXM4-40GB", 40.0)
 GEMMA, MISTRAL = "gemma-3-27b_rus-restaurant_st2_train_only_seed", "mistral-small-3.2-24b_rus-restaurant_st2_train_only_seed"
 # Имя запуска, gen_seed, число ответов. Менять нельзя: по ним находятся уже сделанные запуски.
 EXPECTED = [(GEMMA + "0", 200, 15), (MISTRAL + "0", 100, 30), (GEMMA + "1", 201, 15), (MISTRAL + "1", 101, 30)]
 NAMES = [e[0] for e in EXPECTED]
+ALL_RUNS = [("gemma", 0), ("mistral", 0), ("gemma", 1), ("mistral", 1)]
 
 
 @pytest.fixture
@@ -84,7 +89,7 @@ def nb(tmp_path, monkeypatch):
         ns = {"runner": runner, "CODE_DIR": tmp_path, "YaDiskStore": lambda token, root: SimpleNamespace(root=root, delete=lambda n: None)}
         exec(CELLS["config"], ns)
         ns["CONFIG"].update(work_dir=str(tmp_path / "runs"), models_dir=str(tmp_path / "models"))
-        ns.update({"SMOKE_TEST": False, **config})
+        ns.update({"SMOKE_TEST": False, "RUNS": ALL_RUNS, **config})
         for name in ("gpu", "yadisk", "env", "runs"):
             exec(CELLS[name].replace("/content", str(tmp_path)), ns)
             nb.cfgs = ns["cfgs"]
@@ -117,10 +122,7 @@ def test_four_runs_in_order(nb, capsys, tmp_path):
         assert (tmp_path / "runs" / "03_train_only_st2" / f"{name}_results.zip").exists()
 
 
-def test_default_is_smoke_of_first_run(nb, capsys):
-    ns = {}
-    exec(CELLS["config"], ns)
-    assert ns["SMOKE_TEST"] is True
+def test_smoke_of_first_run(nb, capsys):
     nb.run(SMOKE_TEST=True)
     name = NAMES[0] + "_smoke"
     assert [w for n, w in nb.events if n] == ["check_disk", "check_disk", "model", "train", "train", "generate", "finalize", "download", "publish"]
@@ -166,10 +168,21 @@ def test_checks_before_start(nb):
     nb.gpu = ("Tesla T4", 15.0)
     stopped("T4 не поддерживается")
     nb.gpu = L4
-    stopped(r"только mistral: RUNS = \[\('mistral', 1\)\]", RUNS=[("mistral", 1), ("gemma", 0)])
-    stopped("только mistral", SMOKE_TEST=True, RUNS=[("mistral", 0), ("gemma", 0)])  # весь список, а не только первый
     nb.run(RUNS=[("mistral", 0), ("mistral", 1)])  # одна модель, 60 ГБ хватает
     assert [c.run_name for c in nb.cfgs] == [NAMES[1], NAMES[3]]
+
+
+def test_gemma_on_l4(nb, capsys):
+    """Gemma на L4 идёт с проверенным профилем без флагов, ноутбук только предупреждает о долгом запуске."""
+    nb.gpu = L4
+    nb.run(RUNS=[("mistral", 0)])
+    out = capsys.readouterr().out
+    assert "профиль 24gb, физический батч 2" in out and "помещается, но долго" not in out
+    nb.run(RUNS=[("gemma", 0), ("mistral", 0)])
+    out = capsys.readouterr().out
+    assert f"{NAMES[0]}, сид генерации 200, ответов 15, профиль 24gb-gemma, физический батч 1" in out
+    assert "профиль 24gb, физический батч 2" in out and "помещается, но долго" in out
+    assert [n for n, w in nb.events if w == "publish"] == [NAMES[1], NAMES[0], NAMES[1]]
 
 
 def test_early_disk_check(nb, capsys):

@@ -1,7 +1,7 @@
 """Ноутбуки 02 и 03: формат, параметры, вызовы runner и первые ячейки на временной копии репозитория.
 
 Ноутбук 02 уже выполнен и сохранён с выводами, в конец добавлены разделы с графиками: у него проверяются только ячейки
-запуска. Ноутбук 03 проверяется в исходном виде.
+запуска. У 03 два записанных ноутбука с выводами (сиды 0 и 1), проверяются оба; выводы не мешают.
 """
 import ast
 import inspect
@@ -17,19 +17,30 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 EXP02, EXP03 = "experiments/02_reproduce_mistral_st2", "experiments/03_train_only_st2"
+EXP03_SEED0, EXP03_SEED1 = f"{EXP03}/notebook_gemma_mistral_seed0.ipynb", f"{EXP03}/notebook_gemma_mistral_seed1.ipynb"
+NOTEBOOKS = {EXP02: f"{EXP02}/notebook.ipynb", EXP03_SEED0: EXP03_SEED0, EXP03_SEED1: EXP03_SEED1}
 REQUIREMENTS = f"{EXP02}/requirements.txt"  # общий файл: версии те же
 OURS = ("llm_sft", "dimabsa", "plots", "yadisk_store")
 L4, A100 = "NVIDIA L4, 23034", "NVIDIA A100-SXM4-40GB, 40960"
 
 
-@pytest.fixture(scope="module", params=[EXP02, EXP03])
-def exp(request):
+def load(path):
+    return json.loads((ROOT / path).read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module", params=[EXP02, EXP03_SEED0, EXP03_SEED1])
+def nb_key(request):
     return request.param
 
 
 @pytest.fixture(scope="module")
-def notebook(exp):
-    return json.loads((ROOT / exp / "notebook.ipynb").read_text(encoding="utf-8"))
+def exp(nb_key):
+    return EXP02 if nb_key == EXP02 else EXP03
+
+
+@pytest.fixture(scope="module")
+def notebook(nb_key):
+    return load(NOTEBOOKS[nb_key])
 
 
 @pytest.fixture(scope="module")
@@ -39,7 +50,12 @@ def cells(notebook):
 
 def test_format(notebook, cells):
     nbformat = pytest.importorskip("nbformat")
-    nbformat.validate(nbformat.from_dict(notebook))
+    nb = json.loads(json.dumps(notebook))
+    for c in nb["cells"]:  # Colab иногда пишет metadata в потоковый вывод, схема nbformat этого не допускает
+        for o in c.get("outputs", []):
+            if o["output_type"] == "stream":
+                o.pop("metadata", None)
+    nbformat.validate(nbformat.from_dict(nb))
     for text in cells.values():
         assert "%%writefile" not in text
         ast.parse(text)
@@ -64,10 +80,18 @@ def test_config_cell_matches_run_config(cells, exp):
         assert 4.3e9 < full.disk_need_bytes() < 5e9 and full.disk_need_bytes(has_adapter=True) < 1e9
 
 
-def test_notebook_03_is_saved_clean():
-    nb = json.loads((ROOT / EXP03 / "notebook.ipynb").read_text(encoding="utf-8"))
-    assert all(not c["outputs"] and c["execution_count"] is None for c in nb["cells"] if c["cell_type"] == "code")
-    assert nb["cells"][-1]["id"] == "runs"  # сообщения runner называют её последней ячейкой
+def test_notebooks_03_differ_only_in_runs():
+    """Записанные ноутбуки 03 различаются только списком RUNS, в CONFIG нет полей, которых не знает RunConfig."""
+    def code(path):
+        nb = load(path)
+        assert not (ROOT / EXP03 / "notebook.ipynb").exists() and "runs" in [c.get("id") for c in nb["cells"]]
+        return [[line for line in c["source"] if not line.startswith("RUNS = ")]
+                for c in nb["cells"] if c["cell_type"] == "code"]
+    assert code(EXP03_SEED0) == code(EXP03_SEED1)
+    for path, seed in ((EXP03_SEED0, 0), (EXP03_SEED1, 1)):
+        ns = {}
+        exec(next("".join(c["source"]) for c in load(path)["cells"] if c.get("id") == "config"), ns)
+        assert ns["RUNS"] == [("gemma", seed), ("mistral", seed)] and "allow_small_gpu" not in ns["CONFIG"]
 
 
 def test_runner_calls_match_signatures(cells, exp):
@@ -142,7 +166,7 @@ def test_code_cell_explains_wrong_path(colab):
     assert not list(colab.root.glob("dimabsa0*"))
 
 
-@pytest.mark.parametrize("exp", [EXP03], indirect=True)
+@pytest.mark.parametrize("nb_key", [EXP03_SEED0], indirect=True)
 def test_code_cell_explains_half_updated_repo(colab):
     for name in ("src/llm_sft/adapter_store.py", "src/plots.py"):
         (colab.repo / name).unlink()
@@ -180,9 +204,10 @@ def test_checks_and_code_copy_in_archive(colab, disk, tmp_path, monkeypatch, cap
     monkeypatch.setattr(shutil, "disk_usage", lambda p: SimpleNamespace(free=2e11))
     colab.run("code")
     colab.ns["YaDiskStore"] = partial(colab.ns["YaDiskStore"], api_url=disk.url, backoff=0.01)
-    if colab.exp == EXP03:  # в исходном списке есть Gemma
-        with pytest.raises(RuntimeError, match=r"оставьте .* только mistral: RUNS = \[\('mistral', 0\), \('mistral', 1\)\]\n.*не помещается"):
-            colab.run("gpu")
+    if colab.exp == EXP03:  # в списке есть Gemma: на L4 проверенный профиль, затем A100
+        colab.run("gpu")
+        out = capsys.readouterr().out
+        assert "профиль 24gb-gemma, физический батч 1" in out and "помещается, но долго" in out
         monkeypatch.setenv("GPU", A100)
     colab.run("gpu")
     colab.run("yadisk")

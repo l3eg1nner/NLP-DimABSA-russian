@@ -80,8 +80,6 @@ class RunConfig:
     use_yadisk: bool = True
     yadisk_dir: str = "nlp-project-DimABSA"  # папка на Яндекс Диске от корня; не меняйте после начала запуска
     train_without_upload: bool = False  # True — обучать, даже если Диск не принимает файлы: обрыв сеанса сотрёт обучение
-    # Карта
-    allow_small_gpu: bool = False  # True — попробовать Gemma на 24 ГБ, см. select_profile
     # Быстрый режим
     smoke_train_examples: int = 48
     smoke_epochs: int = 2
@@ -231,6 +229,7 @@ class GpuProfile:
     vllm_memory_utilization: float
     vllm_max_num_seqs: int
     vllm_enforce_eager: bool
+    vllm_max_num_batched_tokens: int | None = None
 
 
 # Порядок важен: берётся первый профиль, которому хватает памяти карты. На 40 ГБ и больше Mistral и Gemma
@@ -241,12 +240,12 @@ PROFILES = (
     GpuProfile("40gb", 38, 4, 0.90, 256, False),   # A100 40 ГБ
     GpuProfile("24gb", 21.5, 2, 0.90, 96, True),   # L4; при нехватке памяти батч сам уменьшится до 1
 )
-GEMMA_24GB = GpuProfile("24gb-gemma", 21.5, 1, 0.95, 4, True)  # не проверен, только с allow_small_gpu=True
-GEMMA_24GB_HELP = (
-    "Gemma-3-27B на карту 24 ГБ с запасом не помещается. Расчёт: обучению нужно 20.5–21.5 ГиБ из 22.0 (веса 15.2, LoRA и "
-    "градиенты по 1.7, оптимизатор 0.8, активации от 1.1), а при генерации под KV-кэш остаётся 1–2 ГиБ, это 2–4 ответа "
-    "одновременно, весь запуск занял бы 9–10 часов. Модель не скачивалась. Выберите G4 или A100 (Среда выполнения → Сменить среду "
-    "выполнения). Чтобы всё же попробовать, поставьте allow_small_gpu=True")
+# Gemma на L4 проверена в эксперименте 03: пик обучения 20.6 ГиБ из 22, 41 с на шаг, обучение около 4.5 ч;
+# генерация с этими настройками vLLM около 1.1 ответа/с, с прежними (0.95, 4 ответа) было около 0.13.
+GEMMA_24GB = GpuProfile("24gb-gemma", 21.5, 1, 0.98, 32, True, vllm_max_num_batched_tokens=8192)
+GEMMA_24GB_NOTE = (
+    "Gemma-3-27B на L4 помещается, но долго: батч 1, 41 с на шаг, обучение около 4.5 ч, весь запуск около 7.5 ч "
+    "(Mistral около 5.3 ч). Два запуска могут не уложиться в один 12-часовой сеанс; на G4 или A100 быстрее.")
 NO_BF16 = ("T4", "P100", "V100", "P4", "K80")
 
 
@@ -260,8 +259,6 @@ def select_profile(gpu_name: str, total_gib: float, cfg: RunConfig | None = None
     if profile is None:
         raise RuntimeError(f"{gpu_name}: {total_gib:.1f} ГиБ мало, нужно не меньше 21.5 ГиБ (L4, A100 или G4)")
     if profile.name == "24gb" and cfg is not None and cfg.model["family"] == "gemma":
-        if not cfg.allow_small_gpu:
-            raise RuntimeError(f"{gpu_name}, {total_gib:.1f} ГиБ. {GEMMA_24GB_HELP}")
         return GEMMA_24GB
     return profile
 
