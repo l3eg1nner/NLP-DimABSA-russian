@@ -1,0 +1,3 @@
+-r experiments/01_teleai_baseline/requirements.txt
+pytest==8.4.2
+nbformat==5.10.4

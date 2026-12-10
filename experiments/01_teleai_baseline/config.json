@@ -1,0 +1,11 @@
+{
+  "title": "Воспроизведение TeleAI",
+  "intro": "Qwen2.5-7B, 10 корпусов. Около 4–5 GPU-часов для упрощённого рецепта.",
+  "run_id": "qwen2-5-7b_all_st1_train_only_seed42",
+  "dependencies": {},
+  "options": {
+    "seeds": [
+      42
+    ]
+  }
+}

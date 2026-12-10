@@ -29,3 +29,8 @@ wandb/
 /research/leaderboard_raw.md
 /research/scripts/
 /CLAUDE.md
+
+# Python checks and ST1 runtime artifacts
+.pytest_cache/
+.rclone.conf
+rclone.conf

@@ -1,0 +1,23 @@
+{
+  "title": "Голова и генерация",
+  "intro": "Два бюджета эпох на метод и общая внутренняя валидация. Около 8–12 GPU-часов.",
+  "run_id": "qwen_rus-restaurant_st1_methods_seed42",
+  "dependencies": {
+    "4": "qwen_rus-restaurant_st1_composition_cv"
+  },
+  "options": {
+    "seeds": [
+      42
+    ],
+    "method_budgets": {
+      "regression": [
+        5,
+        10
+      ],
+      "generation": [
+        1,
+        3
+      ]
+    }
+  }
+}
