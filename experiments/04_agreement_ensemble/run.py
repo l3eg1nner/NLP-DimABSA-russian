@@ -200,6 +200,11 @@ def build_system(members: dict[str, int], answers: dict[str, list[dict]], ignore
     pool = [a for model, k in members.items() for a in answers[model][:k]]
     if len(pool) != sum(members.values()):
         raise ValueError(f"Ответов меньше, чем нужно системе {members}")
+    return vote_pool(pool, ignore_case)
+
+
+def vote_pool(pool: list[dict], ignore_case: bool = True) -> dict[str, list[tuple]]:
+    """Голосование заданного набора ответов, порог — строгое большинство, VA обрезаны до [1, 9]."""
     return clip_va({sid: vote([a[sid] for a in pool], len(pool) // 2 + 1, ignore_case=ignore_case) for sid in pool[0]})
 
 
@@ -293,6 +298,69 @@ def polarity_diagnostic(before: dict, after: dict, gold: dict) -> dict:
     return out
 
 
+# ---------- Диагностика после test, не для выбора ----------
+NOISE_DRAWS = 200  # случайных выборок по 15 из 30 ответов Mistral для каждой главной пары
+NOISE_SEED = 2028
+ALT_SAMPLES = tuple(range(15, 30))  # вторые 15 ответов Mistral
+
+
+def polarity_worse(before: dict, after: dict, gold: dict) -> dict:
+    """Сколько совпавших пар после сдвига потеряли в качестве VA, отдельно при valence gold ≥ 5 и < 5."""
+    out = {name: {"n_pairs": 0, "n_worse": 0} for name in ("positive", "negative")}
+    for s, g in gold.items():
+        for (p, q), (p2, q2) in zip(matched_pairs(before[s], g), matched_pairs(after[s], g), strict=True):
+            if q != q2 or p[:-2] != p2[:-2]:
+                raise ValueError(f"{s}: сдвиг изменил состав совпавших пар")
+            x = out["positive" if q[-2] >= 5 else "negative"]
+            x["n_pairs"] += 1
+            x["n_worse"] += va_quality(p2, q) < va_quality(p, q) - 1e-12
+    for x in out.values():
+        x["share_worse"] = x["n_worse"] / x["n_pairs"] if x["n_pairs"] else None
+    return out
+
+
+def subset_system(mistral: list[dict], gemma: list[dict], samples, dev_gold: dict, test_gold: dict, cfg: dict) -> dict:
+    """Пара из ответов Mistral с номерами samples и первых 15 ответов Gemma; b и решение о сдвиге по dev, как в главном правиле.
+
+    mistral и gemma — {"dev": ответы, "test": ответы} одной модели.
+    """
+    k = cfg["systems"][cfg["main_pairs"][0]]
+    n_gemma = next(v for m, v in k.items() if cfg["runs"][m]["model_key"].startswith("gemma"))
+    preds = {s: vote_pool([mistral[s][i] for i in samples] + gemma[s][:n_gemma]) for s in SPLITS}
+    e = estimate_arousal_shift(preds["dev"], dev_gold, cfg["subtask"], n_boot=cfg["n_boot"], seed=cfg["bootstrap_seed_dev"])
+    apply = shift_passes(e["b"], e["se"], cfg["shift_min_se_ratio"])
+    fixed = apply_arousal_shift(preds["test"], e["b"]) if apply else preds["test"]
+    return {"b": e["b"], "se": e["se"], "apply": apply, "preds": {**preds, "test_shifted": fixed},
+            "without_shift": fast_cf1(preds["test"], test_gold), "final": fast_cf1(fixed, test_gold)}
+
+
+def summary(x) -> dict:
+    x = np.asarray(x, dtype=float)
+    lo, hi = np.quantile(x, [0.025, 0.975])
+    return {"mean": float(x.mean()), "sd": float(x.std(ddof=1)), "p2_5": float(lo), "p97_5": float(hi)}
+
+
+def generation_noise(answers: dict[str, dict], pairs: list[str], dev_gold: dict, test_gold: dict, cfg: dict,
+                     draws: int = NOISE_DRAWS, seed: int = NOISE_SEED) -> dict:
+    """Для каждой пары draws случайных выборок по 15 из всех ответов Mistral, Gemma — первые 15.
+
+    answers[model] = {"dev": ответы, "test": ответы}. Выборки пар независимы: у каждой пары свой генератор.
+    """
+    out = {"draws": draws, "seed": seed, "pairs": {}}
+    for i, pair in enumerate(pairs):
+        m, g = (next(x for x in cfg["systems"][pair] if cfg["runs"][x]["model_key"].startswith(f)) for f in ("mistral", "gemma"))
+        k, n = cfg["systems"][pair][m], len(answers[m]["test"])
+        rng = np.random.default_rng([seed, i])
+        rows = [subset_system(answers[m], answers[g], sorted(rng.choice(n, k, replace=False).tolist()), dev_gold, test_gold, cfg)
+                for _ in range(draws)]
+        out["pairs"][pair] = {state: [r[state] for r in rows] for state in ("without_shift", "final", "b")}
+        out["pairs"][pair]["n_shift_applied"] = sum(r["apply"] for r in rows)
+    for pair, x in out["pairs"].items():
+        x["summary"] = {s: summary(x[s]) for s in ("without_shift", "final")}
+    out["mean_of_pairs"] = {s: summary(np.mean([out["pairs"][p][s] for p in pairs], axis=0)) for s in ("without_shift", "final")}
+    return out
+
+
 # ---------- Решения по dev ----------
 def gemma_rejected(diffs: list[dict]) -> bool:
     """Отказ, только если у каждой главной пары 95% интервал разности (в) − (б) целиком ниже нуля."""
@@ -356,6 +424,7 @@ class Experiment:
         if commit != cfg["official_commit"]:
             raise SystemExit(f"{self.official}: коммит {commit or 'неизвестен'}, нужен {cfg['official_commit']}")
         self.files, runs = find_runs(runs_dir, cfg)
+        self.alt_preds: dict[str, dict] = {}
         self.inputs = {"config_sha256": config_sha(cfg), "official_commit": commit, "runs": runs}
 
     def load(self, split: str) -> tuple[list[dict], dict, dict]:
@@ -436,11 +505,38 @@ class Experiment:
                                 "n_pred": sum(map(len, raw[n].values())),
                                 "case_sensitive_without_shift_cF1": point["case_sensitive"][n]} for n in raw},
                 "comparisons": comparisons(c, {"without_shift": (without, without), "final": (final, final),
-                                               "final_vs_base_without_shift": (final, without)})}})
+                                               "final_vs_base_without_shift": (final, without)})},
+            "post_test_diagnostics": self.diagnostics(main, raw, fixed, gold, records, dev_gold, dev_answers, answers, point)})
         out = {f"dev_{n}": p for n, p in dev_preds.items()}
         out |= {f"test_{n}": p for n, p in raw.items()}
         out |= {f"test_{n}_shifted": p for n, p in fixed.items() if shifts[n]["apply"]}
+        out |= self.alt_preds
         return metrics, out
+
+    def diagnostics(self, main, raw, fixed, gold, records, dev_gold, dev_answers, answers, point) -> dict:
+        """После test, ничего не выбирает: доля пар, где сдвиг ухудшил VA, вторые 15 ответов Mistral, шум генерации."""
+        c, pairs = self.cfg, self.cfg["main_pairs"]
+        both = {m: {"dev": dev_answers[m], "test": answers[m]} for m in answers}
+        alt, self.alt_preds = {}, {}
+        for pair in pairs:
+            m, g = (next(x for x in c["systems"][pair] if c["runs"][x]["model_key"].startswith(f)) for f in ("mistral", "gemma"))
+            r = subset_system(both[m], both[g], ALT_SAMPLES, dev_gold, gold, c)
+            name = f"{m}s{ALT_SAMPLES[0]}-{ALT_SAMPLES[-1]}+{g}"
+            official = {s: self.official_score(r["preds"][k], records, gold)["cF1"]
+                        for s, k in (("without_shift", "test"), ("final", "test_shifted"))}
+            alt[pair] = {"name": name, "b": r["b"], "se": r["se"], "apply": r["apply"], **official,
+                         "minus_main": {s: official[s] - point[s][pair] for s in official}}
+            self.alt_preds |= {f"diag_dev_{name}": r["preds"]["dev"], f"diag_test_{name}": r["preds"]["test"]}
+            if r["apply"]:
+                self.alt_preds[f"diag_test_{name}_shifted"] = r["preds"]["test_shifted"]
+        alt_mean = {s: float(np.mean([alt[p][s] for p in pairs])) for s in ("without_shift", "final")}
+        all_pairs = pairs + c["extra_pairs"]
+        return {
+            "polarity_va_worse": {n: polarity_worse(raw[n], fixed[n], gold) for n in main},
+            "mistral_samples_15_29": {"samples": list(ALT_SAMPLES), "pairs": alt, "mean_of_pairs": {
+                **alt_mean, "minus_main": {s: alt_mean[s] - float(np.mean([point[s][p] for p in pairs])) for s in alt_mean}}},
+            "generation_noise": generation_noise(both, pairs, dev_gold, gold, c),
+            "four_pairs_sd": {s: float(np.std([point[s][p] for p in all_pairs], ddof=1)) for s in ("without_shift", "final")}}
 
 
 def changed(old, new, path: str = "") -> list[str]:
@@ -534,9 +630,7 @@ def build_report(m: dict) -> str:
          "Файл создаёт `run.py test`, руками не править. Правила: `plan.md`, решения по dev: `decisions.json`, все числа: `metrics.json`.",
          "cF1 в процентах, официальный оценщик без `--do_norm`. Интервалы 95%, парный бутстрэп по отзывам, "
          f"{c['n_boot']} выборок. M0, M1 — Mistral-24B с сидами обучения 0 и 1, G0, G1 — Gemma-27B. Все модели обучены только на train. "
-         "`M0` — 15 ответов, `M0x30` — 30 ответов, `M0+G0` — по 15 ответов каждой.", "",
-         "По test ничего не выбиралось: правила зафиксированы до появления ответов эксперимента 03, "
-         "константы посчитаны по этим правилам только на dev.", "", "## Главный результат, test", ""]
+         "`M0` — 15 ответов, `M0x30` — 30 ответов, `M0+G0` — по 15 ответов каждой.", "", "## Главный результат, test", ""]
     skipped = [n for n in main if not shifts[n]["apply"]]
     note = shift_note(main, shifts)
     name = f"Главная система, {note}" if note else "Главная система со сдвигом arousal"
@@ -548,9 +642,12 @@ def build_report(m: dict) -> str:
         L += [f"По правилу {c['shift_min_se_ratio']} SE сдвиг не применяется у {', '.join(skipped)}: там в среднее входит результат без сдвига.", ""]
     if dec["gemma"]["rejected"]:
         L += ["От Gemma отказались по dev, поэтому главная система — две Mistral, и она одна, без второй пары.", ""]
-    L += [f"Результат {'лучше' if 100 * best['cF1'] > target else 'не лучше'} опубликованного значения PAI "
-          f"({100 * best['cF1'] - target:+.2f} пункта). Предсказаний PAI у нас нет, поэтому значимость этой разницы не проверить.", "",
-          "## Все системы, test", ""]
+    L += ["Интервал учитывает выборку test и погрешность `b`, но не разброс между обучениями (два сида на модель).", "",
+          "Параметры эксперимента 04 по test не выбирались. Но схема (Mistral, смесь с Gemma, сдвиг arousal) появилась со знанием test: "
+          "Mistral выбрана по test-таблице авторов, эксперименты 01 и 02 показали на test прирост смеси и завышение arousal. "
+          "cF1 отдельных моделей на test ноутбуки 03 вывели до шага dev.", ""]
+    L += pai_lines(c, t, main, best, target)
+    L += ["## Все системы, test", ""]
     L += table(["Система", "Голосов", "Без сдвига [95%]", "Со сдвигом [95%]", "b (dev)", "cPrec", "cRec", "Кортежей",
                 "Справка: с учётом регистра, без сдвига"],
                [[n, sum(c["systems"][n].values()), val(r["without_shift"]),
@@ -571,6 +668,7 @@ def build_report(m: dict) -> str:
     L += table(["Система", "С чем сравниваем", "Обе без сдвига", "Обе со сдвигом", "Первая со сдвигом, вторая без"],
                [[("(б) " if r["new"] == [c["two_mistral"]] else "(в) ") + title(r["new"]), f"{kinds[r['kind']]}: {title(r['base'])}", dif(r["without_shift"]), dif(r["final"]),
                  dif(r["final_vs_base_without_shift"])] for r in t["comparisons"]])
+    L += mix_vs_two_mistral_lines(c, t, dec)
     L += ["Если интервал включает ноль, улучшение не доказано. «Со сдвигом» значит «по решению из `decisions.json`»: у системы, где "
           "правило не выполнено, сдвига нет.", "", "## Сдвиг arousal против его отсутствия, test", ""]
 
@@ -585,11 +683,19 @@ def build_report(m: dict) -> str:
           "Главная система на test, только пары, совпавшие с gold. Ошибка arousal — среднее «предсказание − gold», качество VA — "
           "среднее `1 − расстояние / √128` в процентах. Одна `b` на все аспекты может помогать позитивным и вредить негативным.", ""]
     L += polarity_table({n: t["main_by_gold_polarity"][n] for n in main}, shifts)
+    L += polarity_lines(main, t["main_by_gold_polarity"], m["post_test_diagnostics"]["polarity_va_worse"], shifts)
+    L += diagnostics_lines(c, m["post_test_diagnostics"])
     L += ["## Замеры и решения на dev", ""]
     L += [dev_main_line(main, shifts, m["dev"]["main"]), ""]
     L += dev_tables(c, m)
+    used = [shifts[n] for n in main]
     L += ["## Ограничения", "",
-          f"- `b` оценена по {c['n_sentences']['dev']} предложениям dev. Правило проверяет, что сдвиг есть на dev, а не что на test он такой же.",
+          f"- `b` оценена по {c['n_sentences']['dev']} предложениям dev: у {'пар ' + ' и '.join(main) if len(main) > 1 else main[0]} это "
+          f"{' и '.join(str(x['n_pairs']) for x in used)} совпавших с gold пар из {' и '.join(str(x['n_reviews']) for x in used)} отзывов. "
+          "Правило проверяет, что сдвиг есть на dev, а не что на test он такой же.",
+          "- Gemma генерировала dev и test с разными параметрами vLLM (gpu_memory_utilization 0.95 → 0.98, max_num_seqs 4 → 32, "
+          "max_num_batched_tokens 8192). Это влияет только на скорость, сид задан для каждого запроса, следов систематического сдвига нет: "
+          "статистика ответов меняется от dev к test так же, как у Mistral.",
           (f"- Главная система одна, {title(main)}: оба обучения Mistral уже входят в неё, поэтому её разброс между обучениями не оценить."
            if dec["gemma"]["rejected"] else
            "- Две главные пары — это два обучения каждой модели, разброс между обучениями по ним виден грубо."),
@@ -597,6 +703,88 @@ def build_report(m: dict) -> str:
           "Идея сдвига появилась, когда средние VA по test уже встречались нам в конспектах.",
           "- Опубликованная Mistral и эксперимент 02 обучены на train+dev и голосовали с учётом регистра, наши модели dev не видели.", ""]
     return "\n".join(L)
+
+
+def pai_lines(c: dict, t: dict, main: list[str], best: dict, target: float) -> list[str]:
+    """Разница с PAI: результат после соревнования, размер системы, запас без сдвига и по отдельным парам."""
+    pairs = c["main_pairs"] + c["extra_pairs"]
+    raw = {p: 100 * t["systems"][p]["without_shift"]["cF1"] for p in pairs}
+    fin = {p: 100 * t["systems"][p]["final"]["cF1"] for p in pairs}
+    worst = min(raw, key=raw.get)
+    votes = sum(c["systems"][main[0]].values())
+    above = sum(x > target for x in fin.values())
+    return [f"Результат {'лучше' if 100 * best['cF1'] > target else 'не лучше'} опубликованного значения PAI "
+            f"({100 * best['cF1'] - target:+.2f} пункта); это не «значимо лучше»: предсказаний PAI у нас нет, значимость не проверить. "
+            f"Результат получен после соревнования. Размер системы: Mistral-24B + Gemma-27B в 4 битах, {votes} ответов на предложение. "
+            f"Без сдвига {100 * t['main']['without_shift']['cF1'] - target:+.2f} к PAI, в худшей паре без сдвига "
+            f"({worst}) {raw[worst] - target:+.2f}; со сдвигом выше PAI {above} из {len(pairs)} пар "
+            f"({min(fin.values()):.2f}–{max(fin.values()):.2f}).", ""]
+
+
+def mix_vs_two_mistral_lines(c: dict, t: dict, dec: dict) -> list[str]:
+    """(в) − (б) со сдвигом: где интервал выше нуля."""
+    if dec["gemma"]["rejected"]:
+        return []
+    rows = {tuple(r["new"]): r for r in t["comparisons"] if r["kind"] == "two_mistral"}
+    mean = rows[tuple(c["main_pairs"])]["final"]
+    pos = [p for p in c["main_pairs"] if rows[(p,)]["final"]["ci_low"] > 0]
+    where = (f"выше нуля только у {', '.join(pos)}" if 0 < len(pos) < len(c["main_pairs"])
+             else "выше нуля у обеих пар" if pos else "ни у одной пары не выше нуля")
+    inside = "включает ноль" if mean["ci_low"] <= 0 <= mean["ci_high"] else "не включает ноль"
+    return [f"(в) − (б) на грани: со сдвигом интервал среднего {dif(mean)} {inside}, по отдельным главным парам интервал {where}. "
+            "Вывод «помогает именно другая модель» предварительный.", ""]
+
+
+def polarity_lines(main: list[str], by_system: dict, worse: dict, shifts: dict) -> list[str]:
+    """Короткий вывод под таблицей полярности по фактическим числам."""
+    if not any(shifts[n]["apply"] for n in main) or any(n not in worse for n in main):
+        return []
+
+    def change(group):
+        return float(np.mean([by_system[n][group]["final"]["va_quality"] - by_system[n][group]["without_shift"]["va_quality"]
+                              for n in main if by_system[n][group]["n_pairs"]]))
+    share = {g: [worse[n][g]["share_worse"] for n in main if worse[n][g]["share_worse"] is not None] for g in ("positive", "negative")}
+    cells = {g: " и ".join(f"{100 * x:.0f}%" for x in share[g]) for g in share}
+    return [f"Качество VA после сдвига меняется в среднем на {100 * change('positive'):+.2f} пункта у позитивных пар и на "
+            f"{100 * change('negative'):+.2f} у негативных: прирост почти целиком от позитивных аспектов. "
+            f"Доля совпавших пар, у которых качество VA упало ({title(main)}): позитивные {cells['positive']}, негативные {cells['negative']}. "
+            "Негативным в сумме сдвиг не вредит, но заметной их доле становится хуже.", ""]
+
+
+def diagnostics_lines(c: dict, d: dict) -> list[str]:
+    alt, noise, sd4 = d["mistral_samples_15_29"], d["generation_noise"], d["four_pairs_sd"]
+    pairs = c["main_pairs"]
+    L = ["## Диагностика после test, не для выбора", "",
+         "Ничего в главном результате не меняет. Gemma везде — те же первые 15 ответов (больше у неё нет), порог 16.", "",
+         f"### Ответы Mistral с номерами {alt['samples'][0]}–{alt['samples'][-1]} вместо 0–14", "",
+         "Сдвиг по тому же правилу: `b` и правило 3 SE по dev для этой системы.", ""]
+    rows = [[f"{x['name']} (вместо {p})", f"{x['b']:+.3f}", "да" if x["apply"] else "нет", pct(x["without_shift"]), pct(x["final"]),
+             f"{100 * x['minus_main']['without_shift']:+.2f}", f"{100 * x['minus_main']['final']:+.2f}"] for p, x in alt["pairs"].items()]
+    mm = alt["mean_of_pairs"]
+    rows.append(["среднее", "", "", pct(mm["without_shift"]), pct(mm["final"]),
+                 f"{100 * mm['minus_main']['without_shift']:+.2f}", f"{100 * mm['minus_main']['final']:+.2f}"])
+    L += table(["Система", "b (dev)", "Сдвиг", "Без сдвига", "Со сдвигом", "− главная, без сдвига", "− главная, со сдвигом"], rows)
+
+    def cell(x):
+        return f"{pct(x['mean'])} ± {100 * x['sd']:.2f} [{pct(x['p2_5'])}; {pct(x['p97_5'])}]"
+    L += ["### Шум генерации", "",
+          f"Для каждой главной пары {noise['draws']} случайных выборок по 15 из 30 ответов Mistral (сид {noise['seed']}, выборки пар "
+          "независимы), Gemma — первые 15. Со сдвигом `b` и правило пересчитаны по dev для каждой выборки. "
+          "Ячейка: среднее ± SD [2.5; 97.5 процентили].", ""]
+    rows = [[p, cell(x["summary"]["without_shift"]), cell(x["summary"]["final"]), f"{x['n_shift_applied']} из {noise['draws']}"]
+            for p, x in noise["pairs"].items()]
+    rows.append(["среднее двух пар", cell(noise["mean_of_pairs"]["without_shift"]), cell(noise["mean_of_pairs"]["final"]), ""])
+    L += table(["Система", "cF1 без сдвига", "cF1 со сдвигом", "Сдвиг применён"], rows)
+    gen = {s: float(np.mean([noise["pairs"][p]["summary"][s]["sd"] for p in pairs])) for s in sd4}
+    share = {s: min(1.0, gen[s] ** 2 / sd4[s] ** 2) if sd4[s] else None for s in sd4}
+    L += [f"SD четырёх пар Mistral + Gemma (разные сиды обучения): без сдвига {100 * sd4['without_shift']:.2f}, со сдвигом "
+          f"{100 * sd4['final']:.2f}. SD от генерации внутри пары, в среднем по главным парам: {100 * gen['without_shift']:.2f} и "
+          f"{100 * gen['final']:.2f}. Выборки пересекаются по ответам (из 30 берутся 15), поэтому SD занижена; шум генерации Gemma "
+          "не учтён вовсе.", "",
+          f"Случайность генерации половины ответов (Mistral) объясняет около {100 * share['without_shift']:.0f}% дисперсии между парами "
+          f"без сдвига и {100 * share['final']:.0f}% со сдвигом; это нижняя оценка по указанным причинам, а четыре пары — оценка разброса "
+          "грубая.", ""]
+    return L
 
 
 # ---------- Запуск ----------

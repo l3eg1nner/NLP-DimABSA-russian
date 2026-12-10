@@ -159,6 +159,64 @@ def test_polarity_diagnostic_by_hand():
     assert "| M0+G0 | < 5 | 0 | — | — | — | — |" in run.polarity_table({"M0+G0": only_positive}, {"M0+G0": {"apply": True}})
 
 
+# ---------- Диагностика после test ----------
+def test_polarity_worse_counts_pairs_that_lost_va_quality():
+    gold = {"a:1": [t(v=6.0, ar=5.0), t("сервис", v=6.0, ar=7.0), t("цена", v=3.0, ar=5.0), t("зал", v=3.0, ar=4.0)]}
+    pred = {"a:1": [t(v=6.0, ar=6.0), t("сервис", v=6.0, ar=7.0), t("цена", v=3.0, ar=5.0), t("зал", v=3.0, ar=5.5)]}
+    d = run.polarity_worse(pred, apply_arousal_shift(pred, 1.0), gold)
+    assert d["positive"] == {"n_pairs": 2, "n_worse": 1, "share_worse": 0.5}  # «сервис» ушёл от 7 к 6
+    assert d["negative"] == {"n_pairs": 2, "n_worse": 1, "share_worse": 0.5}  # «цена» хуже, «зал» лучше
+    assert run.polarity_worse(pred, pred, {"a:1": gold["a:1"][:1]})["negative"]["share_worse"] is None
+
+
+def noise_toy():
+    """Mistral: 30 ответов, у ответов с чётным номером arousal завышен на 2, с нечётным на 1. Gemma: 15 ответов без ошибки."""
+    gold = {f"{r}:{i}": [t(ar=5.0), t("сервис", "быстрый", 6.0, 4.0)] for r in range(8) for i in (1, 2)}
+    def answer(extra):
+        return {s: [x[:3] + (x[3] + extra,) for x in g] for s, g in gold.items()}
+    mistral = [answer(2.0 if k % 2 == 0 else 1.0) for k in range(30)]
+    gemma = [answer(0.0) for _ in range(15)]
+    both = {"M0": {"dev": mistral, "test": mistral}, "G0": {"dev": gemma, "test": gemma},
+            "M1": {"dev": mistral, "test": mistral}, "G1": {"dev": gemma, "test": gemma}}
+    return gold, both
+
+
+def test_subset_system_votes_chosen_mistral_answers_with_first_gemma():
+    gold, both = noise_toy()
+    cfg = {**CFG, "n_boot": 300}
+    r = run.subset_system(both["M0"], both["G0"], run.ALT_SAMPLES, gold, gold, cfg)
+    want = run.vote_pool([both["M0"]["test"][k] for k in range(15, 30)] + both["G0"]["test"][:15])
+    assert r["preds"]["test"] == want
+    # среди 15–29 восемь нечётных (+1) и семь чётных (+2): среднее завышение (8 + 14) / 30
+    assert r["b"] == pytest.approx(22 / 30) and r["apply"] is True
+    assert r["final"] == pytest.approx(1.0) and r["without_shift"] == pytest.approx(fast_cf1(want, gold))
+
+
+def test_generation_noise_draws_are_reproducible_and_independent_by_pair():
+    gold, both = noise_toy()
+    cfg = {**CFG, "n_boot": 200}
+    a = run.generation_noise(both, ["M0+G0", "M1+G1"], gold, gold, cfg, draws=6, seed=5)
+    assert a == run.generation_noise(both, ["M0+G0", "M1+G1"], gold, gold, cfg, draws=6, seed=5)
+    x, y = a["pairs"]["M0+G0"], a["pairs"]["M1+G1"]
+    assert x["without_shift"] != y["without_shift"]  # одинаковые данные, но разные выборки
+    # без сдвига cF1 определяется числом чётных ответов в выборке, проверяем по первой выборке
+    first = sorted(np.random.default_rng([5, 0]).choice(30, 15, replace=False).tolist())
+    assert x["without_shift"][0] == pytest.approx(run.subset_system(both["M0"], both["G0"], first, gold, gold, cfg)["without_shift"])
+    mean = np.mean([x["final"], y["final"]], axis=0)
+    assert a["mean_of_pairs"]["final"]["mean"] == pytest.approx(mean.mean())
+    assert a["mean_of_pairs"]["final"]["sd"] == pytest.approx(mean.std(ddof=1))
+    assert x["summary"]["final"]["mean"] == pytest.approx(1.0) and x["summary"]["final"]["sd"] == pytest.approx(0, abs=1e-12)
+    assert x["n_shift_applied"] == 6
+
+
+def test_generation_noise_is_zero_for_identical_answers():
+    gold, both = noise_toy()
+    same = [both["M0"]["test"][0]] * 30
+    both = {**both, "M0": {"dev": same, "test": same}}
+    a = run.generation_noise(both, ["M0+G0"], gold, gold, {**CFG, "n_boot": 200}, draws=4, seed=1)
+    assert a["pairs"]["M0+G0"]["summary"]["without_shift"]["sd"] == 0
+
+
 # ---------- Чтение запусков ----------
 MINI = {**CFG, "n_sentences": {"dev": 2, "test": 3}}
 
@@ -391,6 +449,14 @@ def test_end_to_end_on_published_answers(published_runs, quick_config, official,
     for state, name in (("without_shift", "test_M0+G0"), ("final", "test_M0+G0_shifted" if b["M0+G0"]["apply"] else "test_M0+G0")):
         saved = records_to_dict(read_jsonl(out / "predictions" / f"{name}.jsonl"), 2)
         assert fast_cf1(saved, gold) == pytest.approx(mix[state]["cF1"], abs=1e-8)  # в файле 8 знаков
+
+    diag = m["post_test_diagnostics"]
+    assert set(diag["mistral_samples_15_29"]["pairs"]) == set(CFG["main_pairs"])
+    assert len(diag["generation_noise"]["pairs"]["M0+G0"]["final"]) == run.NOISE_DRAWS
+    assert "## Диагностика после test, не для выбора" in first["report.md"].decode()
+    alt = diag["mistral_samples_15_29"]["pairs"]["M0+G0"]
+    saved = records_to_dict(read_jsonl(out / "predictions" / f"diag_test_{alt['name']}.jsonl"), 2)
+    assert fast_cf1(saved, gold) == pytest.approx(alt["without_shift"], abs=1e-8)
 
     run.main(["dev", *args])
     run.main(["test", *args])
