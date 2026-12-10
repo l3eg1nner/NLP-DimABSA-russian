@@ -32,7 +32,7 @@ SPLITS = ("dev", "test")
 OFFICIAL, NCH = ROOT / "external/DimABSA2026", ROOT / "external/nchellwig-dimabsa"
 SCRIPT = OFFICIAL / "evaluation_script/metrics_subtask_1_2_3.py"
 EXP02_PRED = ROOT / "experiments/02_reproduce_mistral_st2/run_seed0/predictions_test.jsonl"
-EXP04_METRICS = ROOT / "experiments/04_agreement_ensemble/metrics.json"
+EXP04_METRICS = ROOT / "experiments/04_mistral_gemma_ensemble_st2/metrics.json"
 NOTEBOOKS = [HERE / "notebook_gemma_mistral_seed0.ipynb", HERE / "notebook_gemma_mistral_seed1.ipynb"]
 RUNS = {
     "M0": "mistral-small-3.2-24b_rus-restaurant_st2_train_only_seed0",

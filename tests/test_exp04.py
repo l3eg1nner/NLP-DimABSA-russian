@@ -15,7 +15,7 @@ from dimabsa.shift import apply_arousal_shift, estimate_arousal_shift
 from llm_sft.config import DIMABSA_COMMIT, RunConfig
 
 ROOT = Path(__file__).resolve().parents[1]
-EXP = ROOT / "experiments" / "04_agreement_ensemble"
+EXP = ROOT / "experiments" / "04_mistral_gemma_ensemble_st2"
 spec = importlib.util.spec_from_file_location("exp04_run", EXP / "run.py")
 run = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(run)

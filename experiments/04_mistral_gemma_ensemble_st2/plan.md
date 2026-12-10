@@ -44,9 +44,9 @@ M0, M1 — Mistral-24B с сидами обучения 0 и 1, по 30 отве
 Архивы четырёх запусков положить в `experiments/03_mistral_gemma_train_only_st2/`, можно распакованными. Если какого-то нет, скрипт назовёт его и остановится. Из корня репозитория:
 
 ```
-.venv/bin/python experiments/04_agreement_ensemble/run.py dev    # решения по dev -> decisions.json
-git add experiments/04_agreement_ensemble/decisions.json         # и закоммитить до следующего шага
-.venv/bin/python experiments/04_agreement_ensemble/run.py test   # metrics.json, predictions/, report.md
+.venv/bin/python experiments/04_mistral_gemma_ensemble_st2/run.py dev    # решения по dev -> decisions.json
+git add experiments/04_mistral_gemma_ensemble_st2/decisions.json         # и закоммитить до следующего шага
+.venv/bin/python experiments/04_mistral_gemma_ensemble_st2/run.py test   # metrics.json, predictions/, report.md
 ```
 
 Шаг `dev` не разбирает ответы на test: только считает строки и хэш файла. Готовый `decisions.json` он не перезаписывает другими значениями. Шаг `test` останавливается, если решений нет, если изменились входные файлы или `config.json` и если решения не повторяются по тем же ответам dev.
