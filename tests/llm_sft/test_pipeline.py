@@ -21,11 +21,15 @@ from test_gemma import tiny_gemma_base
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture(params=["experiment 02", "experiment 03, gemma"])
+@pytest.fixture(params=["experiment 02", "experiment 03, gemma", "experiment 05, gemma st3"])
 def cfg(request, tmp_path, official):
     from huggingface_hub import snapshot_download
-    kw = {} if request.param == "experiment 02" else dict(
-        experiment="03_train_only_st2", model_key="gemma-3-27b", data_mode="train_only", eval_splits=["dev", "test"], gen_seed=200)
+    kw = {"experiment 02": {},
+          "experiment 03, gemma": dict(experiment="03_train_only_st2", model_key="gemma-3-27b", data_mode="train_only",
+                                       eval_splits=["dev", "test"], gen_seed=200),
+          "experiment 05, gemma st3": dict(experiment="05_st3_train_only", model_key="gemma-3-27b", subtask=3, data_mode="train_only",
+                                           eval_splits=["dev", "test"], gen_seed=400, max_model_len=1280, smoke_longest=True),
+          }[request.param]
     cfg = RunConfig(**kw, smoke_test=True, optim="adamw_torch", backend="hf", lora_r=4, external_dir=str(ROOT / "external"),
                     work_dir=str(tmp_path / "runs"), models_dir=str(tmp_path / "models"), smoke_train_examples=20)
     try:
@@ -67,9 +71,10 @@ def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
     monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda **k: True)
     monkeypatch.setattr(torch.cuda, "get_device_name", lambda i: "NVIDIA A100")
     monkeypatch.setattr(torch.cuda, "max_memory_allocated", lambda: 0)
+    monkeypatch.setattr(torch.cuda, "max_memory_reserved", lambda: 0)
     monkeypatch.setattr(ckpt, "store_from_env", lambda c, log: store)
     monkeypatch.setattr(generate, "store_from_env", lambda c, log: store)
-    texts = {r["ID"]: label_text(r, 2) for split in cfg.eval_splits for r in eval_records(cfg, split)}
+    texts = {r["ID"]: label_text(r, cfg.subtask) for split in cfg.eval_splits for r in eval_records(cfg, split)}
     engines = []
 
     def fake_vllm(c, adapter):
@@ -95,6 +100,9 @@ def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
     assert [f for f in disk.files if "/adapter/" in f]
     meta = json.loads((cfg.run_dir / "adapter" / "train_meta.json").read_text(encoding="utf-8"))
     assert meta["steps_per_epoch"] == 2 and len(meta["history"]) == 4
+    # Быстрая проверка на самых длинных примерах — только там, где её включили (ноутбук 05).
+    assert ("самых длинных примерах train" in out) is cfg.smoke_longest
+    assert meta["identity"].get("smoke_longest", False) is cfg.smoke_longest and "пик видеопамяти 0.0 ГиБ (reserved 0.0 ГиБ)" in out
     # Потери на dev есть, только если dev не участвует в обучении; число после первой эпохи пришло из чекпойнта.
     assert [v["step"] for v in meta["val_history"]] == ([2, 4] if gemma else []) and ("потери на dev" in out) == gemma
     T.main([str(cfg.run_dir / "config.json")])

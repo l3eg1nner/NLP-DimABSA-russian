@@ -33,3 +33,4 @@ wandb/
 
 # Архивы результатов из Colab: нужное распаковано в run_*/
 /experiments/*/*_results.zip
+/experiments/*/runs/*_results.zip

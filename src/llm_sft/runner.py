@@ -22,7 +22,7 @@ from pathlib import Path
 from . import answers as ans
 from . import supervise
 from .adapter_store import LINE, OtherAdapter, publish_adapter, weights_sha256
-from .config import (ADAPTER_CHECK, BASE_VOTES, CODE_VERSION, DIMABSA_COMMIT, GEMMA_24GB, GEMMA_24GB_NOTE,
+from .config import (ADAPTER_CHECK, BASE_VOTES, CODE_VERSION, DIMABSA_COMMIT, GEMMA_24GB, gemma_24gb_note,
                      NCHELLWIG_COMMIT, RunConfig, detect_gpu, select_profile)
 
 GPU_STAGES = ("llm_sft.train", "llm_sft.generate")
@@ -483,8 +483,8 @@ def plan_runs(runs, models: dict, smoke_test: bool, **common) -> list[RunConfig]
     for i, (cfg, profile) in enumerate(zip(cfgs, profiles), 1):
         print(f"Запуск {i} из {len(cfgs)}: {cfg.run_name}, сид генерации {cfg.gen_seed}, ответов {cfg.n_samples}, "
               f"профиль {profile.name}, физический батч {profile.physical_batch}")
-    if GEMMA_24GB in profiles[:len(cfgs)]:
-        print(GEMMA_24GB_NOTE)
+    for note in dict.fromkeys(gemma_24gb_note(c.subtask) for c, p in zip(cfgs, profiles) if p == GEMMA_24GB):
+        print(note)
     free = shutil.disk_usage(Path(cfgs[0].work_dir).parent).free / 1e9
     to_download = len({c.base_model_dir for c in cfgs if not c.base_model_dir.exists()})
     need = 25 + 20 * to_download

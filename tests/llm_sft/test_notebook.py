@@ -1,7 +1,8 @@
-"""Ноутбуки 02 и 03: формат, параметры, вызовы runner и первые ячейки на временной копии репозитория.
+"""Ноутбуки 02, 03 и 05: формат, параметры, вызовы runner и первые ячейки на временной копии репозитория.
 
 Ноутбук 02 уже выполнен и сохранён с выводами, в конец добавлены разделы с графиками: у него проверяются только ячейки
-запуска. У 03 два записанных ноутбука с выводами (сиды 0 и 1), проверяются оба; выводы не мешают.
+запуска. У 03 два записанных ноутбука с выводами (сиды 0 и 1), проверяются оба; выводы не мешают. Ноутбук 05 (rus ST3)
+устроен как 03, выводов в нём нет.
 """
 import ast
 import inspect
@@ -18,9 +19,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 EXP02, EXP03 = "experiments/02_reproduce_mistral_st2", "experiments/03_mistral_gemma_train_only_st2"
 EXP03_SEED0, EXP03_SEED1 = f"{EXP03}/notebook_gemma_mistral_seed0.ipynb", f"{EXP03}/notebook_gemma_mistral_seed1.ipynb"
-NOTEBOOKS = {EXP02: f"{EXP02}/notebook.ipynb", EXP03_SEED0: EXP03_SEED0, EXP03_SEED1: EXP03_SEED1}
+EXP05 = "experiments/05_mistral_gemma_ensemble_st3"
+EXP05_NB = f"{EXP05}/notebook_st3.ipynb"
+NOTEBOOKS = {EXP02: f"{EXP02}/notebook.ipynb", EXP03_SEED0: EXP03_SEED0, EXP03_SEED1: EXP03_SEED1, EXP05_NB: EXP05_NB}
 # Папка эксперимента на Яндекс Диске. У 03 она называется по-старому: там лежат веса, новые запуски должны их находить.
-DISK_DIR = {EXP02: "02_reproduce_mistral_st2", EXP03: "03_train_only_st2"}
+DISK_DIR = {EXP02: "02_reproduce_mistral_st2", EXP03: "03_train_only_st2", EXP05: "05_st3_train_only"}
 REQUIREMENTS = f"{EXP02}/requirements.txt"  # общий файл: версии те же
 OURS = ("llm_sft", "dimabsa", "plots", "yadisk_store")
 L4, A100 = "NVIDIA L4, 23034", "NVIDIA A100-SXM4-40GB, 40960"
@@ -30,14 +33,14 @@ def load(path):
     return json.loads((ROOT / path).read_text(encoding="utf-8"))
 
 
-@pytest.fixture(scope="module", params=[EXP02, EXP03_SEED0, EXP03_SEED1])
+@pytest.fixture(scope="module", params=[EXP02, EXP03_SEED0, EXP03_SEED1, EXP05_NB])
 def nb_key(request):
     return request.param
 
 
 @pytest.fixture(scope="module")
 def exp(nb_key):
-    return EXP02 if nb_key == EXP02 else EXP03
+    return {EXP02: EXP02, EXP05_NB: EXP05}.get(nb_key, EXP03)
 
 
 @pytest.fixture(scope="module")
@@ -67,7 +70,7 @@ def test_config_cell_matches_run_config(cells, exp):
     from llm_sft.config import RunConfig
     ns = {}
     exec(cells["config"], ns)
-    model = ns["MODELS"]["gemma"] if exp == EXP03 else {}
+    model = ns["MODELS"]["gemma"] if exp != EXP02 else {}
     full = RunConfig(yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"], **model)
     smoke = RunConfig(smoke_test=True, yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"], **model)
     assert ns["YADISK_DIR"] == "nlp-project-DimABSA" and full.remote_root.startswith(f"nlp-project-DimABSA/{DISK_DIR[exp]}/")
@@ -94,6 +97,45 @@ def test_notebooks_03_differ_only_in_runs():
         ns = {}
         exec(next("".join(c["source"]) for c in load(path)["cells"] if c.get("id") == "config"), ns)
         assert ns["RUNS"] == [("gemma", seed), ("mistral", seed)] and "allow_small_gpu" not in ns["CONFIG"]
+
+
+def test_notebook_05_gen_seeds_and_config_match_run_py():
+    """Сиды генерации и параметры ноутбука 05 те же, что проверяет run.py: иначе run.py не примет архивы."""
+    from llm_sft.config import RunConfig
+    ns = {}
+    exec(next("".join(c["source"]) for c in load(EXP05_NB)["cells"] if c.get("id") == "config"), ns)
+    cfg05 = load(f"{EXP05}/config.json")
+    role = {("mistral", 0): "M0", ("mistral", 1): "M1", ("gemma", 0): "G0", ("gemma", 1): "G1"}
+    assert sorted(ns["RUNS"]) == sorted(role) and ns["SMOKE_TEST"] is False and ns["AUTO_DISCONNECT"] is False
+    for (name, seed), r in role.items():
+        params = {**ns["CONFIG"], **ns["MODELS"][name]}
+        cfg = RunConfig(**{**params, "gen_seed": params["gen_seed"] + seed}, seed=seed)  # так считает runner.plan_runs
+        want = cfg05["runs"][r]
+        assert (cfg.model_key, cfg.seed, cfg.n_samples, cfg.gen_seed) == (want["model_key"], want["seed"], want["n_samples"], want["gen_seed"])
+        assert ns["GEN_SEEDS"][name, seed] == cfg.gen_seed
+        assert all(getattr(cfg, k) == v for k, v in cfg05["run_requirements"].items())
+        assert f"_st3_train_only_seed{seed}" in cfg.run_name and cfg.remote_root.startswith("nlp-project-DimABSA/05_st3_train_only/")
+    assert len(set(ns["GEN_SEEDS"].values())) == 4 and not set(ns["GEN_SEEDS"].values()) & {0, 100, 101, 200, 201}
+    # Окно генерации 1280 и быстрая проверка на длинных примерах заданы только в ноутбуке 05: ST2 работает как раньше.
+    assert ns["CONFIG"]["max_model_len"] == 1280 and ns["CONFIG"]["smoke_longest"] is True
+    assert RunConfig().max_model_len == 1024 and RunConfig().smoke_longest is False
+    for path in (EXP03_SEED0, EXP03_SEED1, NOTEBOOKS[EXP02]):
+        old = {}
+        exec(next("".join(c["source"]) for c in load(path)["cells"] if c.get("id") == "config"), old)
+        assert old["CONFIG"]["max_model_len"] == 1024 and "smoke_longest" not in old["CONFIG"]
+
+
+def test_notebook_05_rejects_unknown_run(colab, monkeypatch):
+    """Запуск не из GEN_SEEDS (сид обучения 2) ячейка gpu останавливает до скачивания моделей."""
+    if colab.exp != EXP05:
+        pytest.skip("только ноутбук 05")
+    from llm_sft import runner
+    colab.run("code")
+    monkeypatch.setattr(colab.ns["runner"], "plan_runs", lambda runs, models, smoke, **kw: [
+        runner.RunConfig(**{**kw, **models[n], "gen_seed": models[n]["gen_seed"] + s}, seed=s) for n, s in runs])
+    colab.ns["RUNS"] = [("mistral", 2)]
+    with pytest.raises(RuntimeError, match="сид генерации 302, в GEN_SEEDS None"):
+        colab.run("gpu")
 
 
 def test_runner_calls_match_signatures(cells, exp):
@@ -206,10 +248,12 @@ def test_checks_and_code_copy_in_archive(colab, disk, tmp_path, monkeypatch, cap
     monkeypatch.setattr(shutil, "disk_usage", lambda p: SimpleNamespace(free=2e11))
     colab.run("code")
     colab.ns["YaDiskStore"] = partial(colab.ns["YaDiskStore"], api_url=disk.url, backoff=0.01)
-    if colab.exp == EXP03:  # в списке есть Gemma: на L4 проверенный профиль, затем A100
+    if colab.exp != EXP02:  # в списке есть Gemma: на L4 проверенный профиль, затем A100
         colab.run("gpu")
         out = capsys.readouterr().out
-        assert "профиль 24gb-gemma, физический батч 1" in out and "помещается, но долго" in out
+        assert "профиль 24gb-gemma, физический батч 1" in out
+        assert ("для ST3 память не проверена" in out) if colab.exp == EXP05 else ("помещается, но долго" in out)
+        assert ("весь запуск около 7.5 ч" in out) is (colab.exp != EXP05)  # цифры ST2 для ST3 не печатаются
         monkeypatch.setenv("GPU", A100)
     colab.run("gpu")
     colab.run("yadisk")

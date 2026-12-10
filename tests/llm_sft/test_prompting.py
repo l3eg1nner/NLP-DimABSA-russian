@@ -81,3 +81,55 @@ def test_too_long_example_is_an_error(cfg, tok):
     short = RunConfig(external_dir=cfg.external_dir, max_seq_length=100)
     with pytest.raises(RuntimeError, match="обрезан"):
         P.encode_example(train_records(cfg)[0], short, tok, P.load_get_prompt(cfg.helper_path))
+
+
+@pytest.mark.parametrize("model_key, longest", [("mistral-small-3.2-24b", 929), ("gemma-3-27b", 803)])
+def test_st3_prompt_mask_and_lengths(official, model_key, longest):
+    """rus ST3 (эксперимент 05): промпт и ответ как у авторов, ничего не обрезается, на ответ при генерации остаётся место."""
+    cfg = RunConfig(model_key=model_key, subtask=3, external_dir=str(ROOT / "external"), data_mode="train_only",
+                    eval_splits=["dev", "test"], experiment="05_st3_train_only")
+    if not cfg.helper_path.is_file():
+        pytest.skip("Нет external/nchellwig-dimabsa")
+    tok, get_prompt = load_tok(cfg), P.load_get_prompt(cfg.helper_path)
+    helper = get_prompt.__globals__
+    start, middle, end = P.CHAT_PARTS[cfg.model["family"]]
+    records = train_records(cfg)
+    assert len(records) == 1239 and "_st3_train_only_seed0" in cfg.run_name
+    lengths = []
+    for r in records:
+        # Текст обучения так же, как в llm.py авторов: get_dataset -> convert_label_objects_to_tuples -> str().
+        labels = [{"aspect_term": q["Aspect"], "category": q["Category"], "opinion_term": q["Opinion"],
+                   "valence": q["VA"].split("#")[0], "arousal": q["VA"].split("#")[1]} for q in r["Quadruplet"]]
+        authors = (start + helper["get_prompt"](text=r["Text"], subtask=3, language="rus", domain="restaurant") + middle
+                   + str(helper["convert_label_objects_to_tuples"](labels, subtask=3)) + end)
+        assert P.prompt_text(r, cfg, get_prompt) + P.label_text(r, 3) + end == authors
+        e = P.encode_example(r, cfg, tok, get_prompt)  # длиннее max_seq_length — ошибка
+        assert tok.decode(e.input_ids[e.prompt_len:]) == P.label_text(r, 3) + end
+        lengths.append(len(e.input_ids))
+    assert max(lengths) == longest < cfg.max_seq_length
+    prompt = P.prompt_text(records[0], cfg, get_prompt)
+    assert "ENTITY#ATTRIBUTE" in prompt and "STYLE_OPTIONS" in prompt and "'aspect category'" in prompt
+    for split in cfg.eval_splits:  # проверка generate.py: на ответ не меньше 256 токенов
+        assert max(len(P.encode_prompt(r, cfg, tok, get_prompt)) for r in eval_records(cfg, split)) + 256 < cfg.max_model_len
+
+
+def test_smoke_on_longest_examples(cfg, tok):
+    """smoke_longest: в быстрой проверке 48 самых длинных по токенам примеров train; без флага — первые 48, как раньше."""
+    from llm_sft.data import longest_examples
+    kw = dict(external_dir=cfg.external_dir, subtask=3, data_mode="train_only", eval_splits=["dev", "test"], smoke_test=True)
+    first, every = train_records(RunConfig(**kw)), train_records(RunConfig(**kw, smoke_longest=True))
+    assert len(first) == 48 and len(every) == 1239 and every[:48] == first
+    long_cfg = RunConfig(**kw, smoke_longest=True)
+    get_prompt = P.load_get_prompt(cfg.helper_path)
+    examples = [P.encode_example(r, long_cfg, tok, get_prompt) for r in every]
+    chosen = longest_examples(examples, long_cfg.smoke_train_examples)
+    lengths = sorted((len(e.input_ids) for e in examples), reverse=True)
+    assert len(chosen) == 48 and sorted((len(e.input_ids) for e in chosen), reverse=True) == lengths[:48]
+    assert max(len(e.input_ids) for e in chosen) == 929  # самый длинный пример train ST3 у Mistral попадает в проверку
+    order = [e.id for e in examples]
+    assert [e.id for e in chosen] == sorted((e.id for e in chosen), key=order.index)  # исходный порядок сохранён
+    # Основной запуск флаг не меняет: те же примеры и те же сведения об обучении, что без него.
+    full = dict(kw, smoke_test=False)
+    assert train_records(RunConfig(**full, smoke_longest=True)) == train_records(RunConfig(**full))
+    assert RunConfig(**full, smoke_longest=True).train_identity() == RunConfig(**full).train_identity()
+    assert long_cfg.train_identity()["smoke_longest"] is True and "smoke_longest" not in RunConfig(**kw).train_identity()

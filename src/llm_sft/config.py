@@ -85,6 +85,7 @@ class RunConfig:
     smoke_epochs: int = 2
     smoke_eval_examples: int = 8
     smoke_samples: int = 3
+    smoke_longest: bool = False  # быстрая проверка на самых длинных примерах train: так проверяется пик видеопамяти
     # Пути
     work_dir: str = "/content/dimabsa_runs"
     models_dir: str = "/content/models"
@@ -187,8 +188,11 @@ class RunConfig:
         keys = ("smoke_test", "model_key", "subtask", "lang", "domain", "data_mode", "seed", "epochs",
                 "effective_batch", "learning_rate", "weight_decay", "warmup_steps", "max_grad_norm",
                 "max_seq_length", "lora_r", "lora_alpha", "optim", "backend")
-        return {**{k: getattr(self, k) for k in keys}, "revision": self.model["revision"],
-                "helper_sha256": HELPER_SHA256, "data_commit": DIMABSA_COMMIT}
+        identity = {**{k: getattr(self, k) for k in keys}, "revision": self.model["revision"],
+                    "helper_sha256": HELPER_SHA256, "data_commit": DIMABSA_COMMIT}
+        if self.smoke_test and self.smoke_longest:  # только здесь: у основных запусков сведения те же, что раньше
+            identity["smoke_longest"] = True
+        return identity
 
     def gen_identity(self, adapter_sha256: str) -> dict:
         """n_samples здесь нет: к 15 ответам можно добавить новые, не пересчитывая старые."""
@@ -246,6 +250,15 @@ GEMMA_24GB = GpuProfile("24gb-gemma", 21.5, 1, 0.98, 32, True, vllm_max_num_batc
 GEMMA_24GB_NOTE = (
     "Gemma-3-27B на L4 помещается, но долго: батч 1, 41 с на шаг, обучение около 4.5 ч, весь запуск около 7.5 ч "
     "(Mistral около 5.3 ч). Два запуска могут не уложиться в один 12-часовой сеанс; на G4 или A100 быстрее.")
+# ST3 (эксперимент 05): примеры длиннее в 1.24 раза, самый длинный 803 токена против 677. Цифры — оценка по замерам ST2.
+GEMMA_24GB_NOTE_ST3 = (
+    "Gemma-3-27B на L4 помещается в ST2, но долго; для ST3 память не проверена (самый длинный пример 803 токена против 677). "
+    "Оценка для ST3: батч 1, обучение около 5.5 ч, весь запуск около 9–9.5 ч (Mistral около 6 ч). "
+    "На G4 или A100 быстрее.")
+
+
+def gemma_24gb_note(subtask: int) -> str:
+    return GEMMA_24GB_NOTE_ST3 if subtask == 3 else GEMMA_24GB_NOTE
 NO_BF16 = ("T4", "P100", "V100", "P4", "K80")
 
 

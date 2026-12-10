@@ -194,7 +194,8 @@ def train_loop(model, examples, cfg: RunConfig, *, pad_id: int, physical_batch: 
             step += 1
             history.append({"step": step, "loss": round(loss, 5), "grad_norm": round(norm, 4), "lr": lr})
             if step % 10 == 0 or step in (1, total_steps) or cfg.smoke_test:
-                peak = f", пик памяти {torch.cuda.max_memory_allocated() / 2**30:.1f} ГиБ" if torch.cuda.is_available() else ""
+                peak = (f", пик памяти {torch.cuda.max_memory_allocated() / 2**30:.1f} ГиБ "
+                        f"(reserved {torch.cuda.max_memory_reserved() / 2**30:.1f})") if torch.cuda.is_available() else ""
                 log(f"шаг {step}/{total_steps} loss {loss:.4f} lr {lr:.2e} норма {norm:.2f}, "
                     f"{(time.time() - window) / (step - logged):.1f} с/шаг{peak}")
                 window, logged = time.time(), step
@@ -362,13 +363,16 @@ def main(argv=None) -> None:
     log(f"Карта {torch.cuda.get_device_name(0)}, профиль {profile.name}, физический батч {physical}, "
         f"эффективный {cfg.effective_batch}")
 
-    from .data import train_records, val_records
+    from .data import longest_examples, train_records, val_records
     from .prompting import encode_example, load_get_prompt, load_tokenizer
     if cfg.backend == "unsloth":
         import unsloth  # noqa: F401  # Unsloth просит импортировать его раньше transformers
     set_seed(cfg.seed)
     tokenizer, get_prompt = load_tokenizer(cfg.base_model_dir), load_get_prompt(cfg.helper_path)
     examples = [encode_example(r, cfg, tokenizer, get_prompt) for r in train_records(cfg)]
+    if cfg.smoke_test and cfg.smoke_longest:
+        examples = longest_examples(examples, cfg.smoke_train_examples)
+        log(f"Быстрая проверка на {len(examples)} самых длинных примерах train: так проверяется пик видеопамяти")
     val_examples = [encode_example(r, cfg, tokenizer, get_prompt) for r in val_records(cfg)]
     lengths = [len(e.input_ids) for e in examples]
     identity = {**cfg.train_identity(), "data_digest": digest([[e.id, e.input_ids, e.prompt_len] for e in examples])}
@@ -410,9 +414,12 @@ def main(argv=None) -> None:
             "steps": result["step"], "physical_batch_last": result["physical_batch"],
             "gpu_last": torch.cuda.get_device_name(0), "seconds_this_session": round(time.time() - started),
             "peak_memory_gib": round(torch.cuda.max_memory_allocated() / 2**30, 2),
+            "peak_memory_reserved_gib": round(torch.cuda.max_memory_reserved() / 2**30, 2),
             "steps_per_epoch": result["steps_per_epoch"], "history": result["history"], "val_history": result["val_history"]}
     path = save_adapter(model, cfg.run_dir / "adapter", cfg, meta)
-    log(f"Обучение закончено за {(time.time() - started) / 60:.0f} мин в этом сеансе, адаптер {path}")
+    log(f"Обучение закончено за {(time.time() - started) / 60:.0f} мин в этом сеансе, пик видеопамяти "
+        f"{meta['peak_memory_gib']} ГиБ (reserved {meta['peak_memory_reserved_gib']} ГиБ), "
+        f"самый длинный пример {max(lengths)} токенов, адаптер {path}")
     if store is not None:
         result["uploader"].wait(30)  # загрузка отменена и прерывается на ближайшем блоке
         result["uploader"].drop_incomplete()

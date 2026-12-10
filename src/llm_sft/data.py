@@ -19,9 +19,15 @@ def train_records(cfg: RunConfig) -> list[dict]:
         held_out = load_gold(cfg.track_a_dir, cfg.subtask, cfg.lang, cfg.domain, split)
         if ids & {r["ID"] for r in held_out} or {r["Text"] for r in records} & {r["Text"] for r in held_out}:
             raise RuntimeError(f"Предложения из {split} попали в обучение")
-    if cfg.smoke_test:
+    if cfg.smoke_test and not cfg.smoke_longest:  # при smoke_longest примеры отбирает longest_examples по токенам
         records = records[: cfg.smoke_train_examples]
     return records
+
+
+def longest_examples(examples: list, n: int) -> list:
+    """n самых длинных по токенам примеров в исходном порядке: быстрая проверка пика памяти на худшем случае."""
+    chosen = set(sorted(range(len(examples)), key=lambda i: (-len(examples[i].input_ids), i))[:n])
+    return [e for i, e in enumerate(examples) if i in chosen]
 
 
 def eval_records(cfg: RunConfig, split: str) -> list[dict]:
