@@ -241,7 +241,7 @@ class GpuProfile:
 PROFILES = (
     GpuProfile("96gb", 90, 8, 0.90, 512, False),   # G4, RTX PRO 6000
     GpuProfile("80gb", 75, 8, 0.90, 512, False),   # A100 80 ГБ
-    GpuProfile("40gb", 38, 4, 0.90, 256, False),   # A100 40 ГБ
+    GpuProfile("40gb", 38, 4, 0.90, 64, False),   # A100 40 ГБ
     GpuProfile("24gb", 21.5, 2, 0.90, 96, True),   # L4; при нехватке памяти батч сам уменьшится до 1
 )
 # Gemma на L4 проверена в эксперименте 03: пик обучения 20.6 ГиБ из 22, 41 с на шаг, обучение около 4.5 ч;
