@@ -1,0 +1,50 @@
+{
+  "lang": "rus",
+  "domain": "restaurant",
+  "official_repo": "external/DimABSA2026",
+  "official_commit": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
+  "n_sentences": {"dev": 48, "test": 630},
+  "n_answers": 15,
+  "sources": {
+    "2": {
+      "config": "experiments/04_mistral_gemma_ensemble_st2/config.json",
+      "metrics": "experiments/04_mistral_gemma_ensemble_st2/metrics.json",
+      "runs_dir": "experiments/03_mistral_gemma_train_only_st2/runs",
+      "main_group": "st2_exp04",
+      "models": {"M0": "M0", "M1": "M1", "G0": "G0", "G1": "G1"}
+    },
+    "3": {
+      "config": "experiments/05_mistral_gemma_ensemble_st3/config.json",
+      "metrics": "experiments/05_mistral_gemma_ensemble_st3/metrics.json",
+      "runs_dir": "experiments/05_mistral_gemma_ensemble_st3/runs",
+      "main_group": "st3_exp05",
+      "models": {"M0": "M0t", "M1": "M1t", "G0": "G0t", "G1": "G1t"}
+    }
+  },
+  "groups": {
+    "st2_exp04": {"subtask": 2, "vote": "pair", "title": "ST2, главная система 04", "systems": [["M0", "G0"], ["M1", "G1"]]},
+    "st2_four": {"subtask": 2, "vote": "pair", "title": "ST2, четыре ST2-модели", "systems": [["M0", "M1", "G0", "G1"]]},
+    "st2_control": {"subtask": 2, "vote": "pair", "title": "ST2, контроль: те же сиды в двух подзадачах", "systems": [["M0", "G0", "M0t", "G0t"], ["M1", "G1", "M1t", "G1t"]]},
+    "st2_all": {"subtask": 2, "vote": "pair", "title": "ST2, главная: все восемь", "systems": [["M0", "M1", "G0", "G1", "M0t", "M1t", "G0t", "G1t"]]},
+    "st3_exp05": {"subtask": 3, "vote": "tuple", "title": "ST3, главная система 05", "systems": [["M0t", "G0t"], ["M1t", "G1t"]]},
+    "st3_four": {"subtask": 3, "vote": "tuple", "title": "ST3, четыре ST3-модели, голосование за тройку", "systems": [["M0t", "M1t", "G0t", "G1t"]]},
+    "st3_four_pairs": {"subtask": 3, "vote": "pair", "title": "ST3, четыре ST3-модели, голосование за пару", "systems": [["M0t", "M1t", "G0t", "G1t"]]},
+    "st3_all": {"subtask": 3, "vote": "pair", "title": "ST3, главная: все восемь", "systems": [["M0", "M1", "G0", "G1", "M0t", "M1t", "G0t", "G1t"]]}
+  },
+  "comparisons": [
+    {"question": "Главный, ST2", "new": "st2_all", "base": "st2_exp04"},
+    {"question": "Главный, ST3", "new": "st3_all", "base": "st3_exp05"},
+    {"question": "Ещё два обучения той же подзадачи, ST2", "new": "st2_four", "base": "st2_exp04"},
+    {"question": "Ещё два обучения той же подзадачи, ST3", "new": "st3_four", "base": "st3_exp05"},
+    {"question": "Голоса другой подзадачи, ST2", "new": "st2_all", "base": "st2_four"},
+    {"question": "Голоса другой подзадачи вместе со сменой правила, ST3", "new": "st3_all", "base": "st3_four"},
+    {"question": "Голоса моделей ST2 при том же правиле, ST3", "new": "st3_all", "base": "st3_four_pairs"},
+    {"question": "Правило голосования: за пару вместо тройки, ST3", "new": "st3_four_pairs", "base": "st3_four"},
+    {"question": "Голоса другой подзадачи при равном числе голосов и обучений, ST2", "new": "st2_control", "base": "st2_four"}
+  ],
+  "shift_min_se_ratio": 3,
+  "n_boot": 10000,
+  "bootstrap_seed_dev": 2026,
+  "bootstrap_seed_test": 2027,
+  "references_percent": {"PAI, rus ST2": 57.93, "PAI, rus ST3": 55.99, "PALI, rus ST3": 54.96}
+}
