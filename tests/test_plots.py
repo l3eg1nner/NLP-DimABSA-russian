@@ -1,5 +1,6 @@
 import io
 
+import numpy as np
 import pytest
 
 pytest.importorskip("matplotlib")
@@ -54,4 +55,24 @@ def test_intervals_and_gains():
         plots.plot_intervals(rows[::-1])
     fig = plots.plot_error_gains({"а": {"x": 0.01, "y": 0.02}, "б": {"x": 0.03, "y": 0.01}})
     assert [t.get_text() for t in fig.axes[0].get_yticklabels()] == ["y", "x"]
+    render(fig)
+
+
+def test_analysis_plots_render():
+    render(plots.plot_epoch_losses({m: {"train": [0.4, 0.2], "dev": [0.3, 0.5]} for m in ("а", "б")}))
+    render(plots.plot_systems([{"label": "а", "values": {"до": (0.5, (0.4, 0.6)), "после": (0.6, None)}, "bold": True, "own": 0.55}], {"x": 0.5, "y": 0.6}))
+    render(plots.plot_precision_recall({"а": {"x": (0.5, 0.6), "y": (0.6, 0.5)}}))
+    render(plots.plot_ranges({"п": [("x", np.arange(9.0), "gold"), ("y", np.arange(9.0), "pred")]}, "a", "t"))
+    render(plots.plot_breakdown({"п": {"ST2": {"x": 0.5}, "ST3": {"x": 0.6, "y": 0.4}}, "к": {"ST3": {"x": 0.9}}}))
+    render(plots.plot_bars({"а": {"x": 0.1, "y": 0.2}, "б": {"x": 0.3, "y": 0.1}}, ("граница", {"а": 0.2, "б": 0.25}), xlabel="x", title="t"))
+    render(plots.plot_confusion({("A", "A"): 5, ("A", "B"): 1}, ["A", "B"], "t"))
+
+
+def test_steps_and_waterfall_end_values():
+    texts = lambda fig: [t.get_text() for t in fig.axes[0].texts]
+    fig = plots.plot_steps(["1", "2"], {"а": [0.5, 0.52]}, {"x": 0.51})
+    assert {"50.00", "52.00", "+2.00"} <= set(texts(fig))
+    render(fig)
+    fig = plots.plot_waterfall(("а", 0.6), {"x": -0.05, "y": 0.01}, "б")
+    assert {"60.00", "-5.00", "+1.00", "56.00"} <= set(texts(fig))
     render(fig)

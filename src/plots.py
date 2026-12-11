@@ -10,11 +10,15 @@ from contextlib import contextmanager
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 COLORS, MARKERS = ("#257de0", "#f47230", "#00b894"), ("o", "s", "^")  # проверены на различимость, порядок не менять
+HEAT = LinearSegmentedColormap.from_list("heat", ["#f2f7fd", "#84b9f3", "#257de0", "#0f4a96"])  # величина: один тон
+DASH = (0, (4, 3))
 BACKING = {"facecolor": "white", "edgecolor": "none", "pad": 1.5}  # подложка, чтобы линии не шли сквозь текст
 STYLE = {
     "font.family": "DejaVu Sans", "font.size": 10, "text.color": INK, "figure.dpi": 120,
@@ -26,9 +30,10 @@ STYLE = {
 
 
 @contextmanager
-def _figure(width: float, height: float):
+def _figure(width: float, height: float, columns: int = 1, **kw):
+    """Фигура и её оси: одна или, если columns больше 1, массив осей в строку."""
     with plt.rc_context(STYLE):
-        fig, ax = plt.subplots(figsize=(width, height), layout="constrained")
+        fig, ax = plt.subplots(1, columns, figsize=(width, height), layout="constrained", **kw)
         try:
             yield fig, ax
         finally:
@@ -119,7 +124,7 @@ def plot_intervals(rows: list[dict], reference: tuple[str, float] | None = None,
                         textcoords="offset points", va="top", color=MUTED, fontsize=9, bbox=BACKING)
         if reference:
             name, value = reference
-            ax.axvline(100 * value, color=INK, lw=1.3, ls=(0, (4, 3)), zorder=1)
+            ax.axvline(100 * value, color=INK, lw=1.3, ls=DASH, zorder=1)
             ax.annotate(f"{name} {100 * value:.2f}", (100 * value, 1), xycoords=("data", "axes fraction"), xytext=(5, -2),
                         textcoords="offset points", va="top")
         ax.set(ylim=(ys[-1] + 0.5, -0.8), xlabel="cF1, %", title="cF1 и 95% интервал")
@@ -149,4 +154,266 @@ def plot_error_gains(series: dict[str, dict[str, float]]) -> Figure:
         ax.grid(axis="x")
         if len(names) > 1:
             ax.legend(loc="lower right", title="в каждой паре сверху вниз", alignment="left")
+    return fig
+
+
+# ---------- Разбор экспериментов 03–05 (analysis.ipynb) ----------
+def _rows_axis(ax, labels: list[str], bold: set[int] = frozenset()) -> None:
+    """Подписи строк слева, первая строка сверху."""
+    ax.set_yticks(range(len(labels)), labels, color=INK)
+    for i in bold:
+        ax.get_yticklabels()[i].set_fontweight("bold")
+    ax.tick_params(axis="y", length=0)
+    ax.set_ylim(len(labels) - 0.5, -0.5)
+    ax.grid(axis="x")
+
+
+def _series_legend(fig, names: list[str], extra: list | None = None) -> None:
+    handles = [Line2D([], [], color=COLORS[i], marker=MARKERS[i], ls="", ms=8, mec="white", label=n) for i, n in enumerate(names)]
+    if len(handles) > 1 or extra:
+        fig.legend(handles=handles + (extra or []), loc="outside lower center", ncols=4)
+
+
+def _vertical_references(ax, references: dict[str, float]) -> None:
+    """Пунктирные ориентиры; подписи над осями: крайний левый — влево от линии, остальные — вправо."""
+    names = sorted(references, key=references.get)
+    for i, name in enumerate(names):
+        x, left = 100 * references[name], i == 0 and len(names) > 1
+        ax.axvline(x, color=INK, lw=1.2, ls=DASH, zorder=1)
+        ax.annotate(f"{name} {x:.2f}", (x, 1), xycoords=("data", "axes fraction"), xytext=(-4 if left else 4, 3),
+                    textcoords="offset points", ha="right" if left else "left", va="bottom", fontsize=9)
+
+
+def plot_epoch_losses(runs: dict[str, dict[str, list[float]]]) -> Figure:
+    """Потери на train (среднее за эпоху) и на dev (после эпохи), по панели на модель. runs — {модель: {"train", "dev"}}."""
+    with _figure(2.4 * len(runs) + 0.6, 3.3, len(runs), sharey=True, squeeze=False) as (fig, axes):
+        for ax, (name, run) in zip(axes[0], runs.items()):
+            for i, key in enumerate(("train", "dev")):
+                y = np.array(run[key])
+                ax.plot(range(1, len(y) + 1), y, color=COLORS[i], marker=MARKERS[i], lw=2, ms=7, mec="white", mew=1.2)
+            best = int(np.argmin(run["dev"]))
+            for k in {best, len(run["dev"]) - 1}:
+                below = run["train"][k] > run["dev"][k]  # чтобы число не легло на линию обучения
+                ax.annotate(f"{run['dev'][k]:.2f}", (k + 1, run["dev"][k]), xytext=(0, -14 if below else 7), textcoords="offset points",
+                            ha="center", fontsize=9)
+            ax.set(title=name, xlabel="эпоха", xticks=range(1, len(run["dev"]) + 1), ylim=(0, None))
+            ax.grid(axis="y")
+        axes[0, 0].set_ylim(0, 1.12 * max(max(r["train"] + r["dev"]) for r in runs.values()))
+        axes[0, 0].set_ylabel("потери на токен")
+        _series_legend(fig, ["обучение, среднее за эпоху", "dev, после эпохи"])
+    return fig
+
+
+def plot_systems(rows: list[dict], references: dict[str, float] | None = None, title: str = "cF1 на test и 95% интервал") -> Figure:
+    """cF1 систем в одном или нескольких состояниях, сверху вниз в порядке rows.
+
+    rows — [{"label", "values": {состояние: (cF1, (низ, верх) или None)}, "bold": bool, "own": (подпись, значение)}];
+    own — свой ориентир строки (засечка), references — общие пунктирные линии {подпись: значение}.
+    """
+    states = list(dict.fromkeys(s for r in rows for s in r["values"]))
+    _check_series(dict.fromkeys(states))
+    step = 0.28 if len(states) > 1 else 0
+    with _figure(8.5, 1.5 + (0.5 if step else 0.42) * len(rows)) as (fig, ax):
+        for y0, r in enumerate(rows):
+            for i, state in enumerate(states):
+                if state not in r["values"]:
+                    continue
+                value, ci = r["values"][state]
+                y = y0 + step * (i - (len(states) - 1) / 2)
+                if ci:
+                    ax.plot([100 * ci[0], 100 * ci[1]], [y, y], color=COLORS[i], lw=2, solid_capstyle="butt", zorder=2)
+                ax.plot(100 * value, y, marker=MARKERS[i], ms=8, color=COLORS[i], mec="white", mew=1.2, zorder=3)
+                ax.annotate(f"{100 * value:.2f}", (1, y0), xycoords=("axes fraction", "data"), xytext=(8 + 42 * i, 0),
+                            textcoords="offset points", va="center")
+            if "own" in r:
+                ax.plot(100 * r["own"], y0, marker="|", ms=17, mew=2, color=INK, zorder=4)
+        for i, state in enumerate(states if len(states) > 1 else []):
+            ax.annotate(state.replace(" ", "\n"), (1, 1), xycoords="axes fraction", xytext=(8 + 42 * i, 3), textcoords="offset points",
+                        va="bottom", fontsize=8, color=MUTED)
+        _rows_axis(ax, [r["label"] for r in rows], {i for i, r in enumerate(rows) if r.get("bold")})
+        _vertical_references(ax, references or {})
+        ax.set(xlabel="cF1, %")
+        ax.set_title(title, pad=32 if len(states) > 1 else 20 if references else 10)
+        own = [Line2D([], [], color=INK, marker="|", ls="", ms=13, mew=2, label="опубликовано авторами (train+dev)")]
+        _series_legend(fig, states, own if any("own" in r for r in rows) else None)
+    return fig
+
+
+def plot_steps(steps: list[str], series: dict[str, list[float]], references: dict[str, float] | None = None) -> Figure:
+    """Как cF1 растёт от шага к шагу; у каждой точки значение, у отрезка — прибавка. references — горизонтальные ориентиры."""
+    _check_series(series)
+    with _figure(8.5, 4.4) as (fig, ax):
+        x = np.arange(len(steps))
+        for i, (name, values) in enumerate(series.items()):
+            y = 100 * np.array(values)
+            ax.plot(x, y, color=COLORS[i], lw=2, marker=MARKERS[i], ms=9, mec="white", mew=1.2, label=name, zorder=3)
+            for k in x:
+                ax.annotate(f"{y[k]:.2f}", (k, y[k]), xytext=(0, 11), textcoords="offset points", ha="center", fontweight="bold",
+                            bbox=BACKING | {"pad": 0.3})
+            for k in x[1:]:
+                ax.annotate(f"{y[k] - y[k - 1]:+.2f}", (k - 0.5, (y[k] + y[k - 1]) / 2), xytext=(0, -13), textcoords="offset points",
+                            ha="center", va="center", color=MUTED, fontsize=9, bbox=BACKING)
+        for name, value in (references or {}).items():
+            ax.axhline(100 * value, color=INK, lw=1.2, ls=DASH, zorder=1)
+            ax.annotate(f"{name}\n{100 * value:.2f}", (1, 100 * value), xycoords=("axes fraction", "data"), xytext=(5, 0),
+                        textcoords="offset points", va="center", fontsize=9)
+        ax.set_xticks(x, steps, color=INK)
+        ax.set(ylabel="cF1 на test, %", xlim=(-0.45, len(steps) - 0.55), title="cF1 по шагам сборки системы")
+        ax.margins(y=0.15)
+        ax.grid(axis="y")
+        if len(series) > 1:
+            fig.legend(loc="outside lower center", ncols=len(series))
+    return fig
+
+
+def plot_precision_recall(groups: dict[str, dict[str, tuple[float, float]]], offsets: dict[str, tuple] | None = None) -> Figure:
+    """cPrec и cRec систем, серые линии — одинаковая cF1. groups — {группа: {система: (cPrec, cRec)}}.
+
+    offsets — {система: (сдвиг подписи x, y, выравнивание)} для подписей, которые иначе накладываются.
+    """
+    _check_series(groups)
+    points = 100 * np.array([p for g in groups.values() for p in g.values()])
+    (x0, y0), (x1, y1) = points.min(axis=0) - 1.5, points.max(axis=0) + (2.5, 1.5)
+    with _figure(7, 5) as (fig, ax):
+        x = np.linspace(x0, x1, 200)
+        for f in range(int(min(x0, y0)), int(max(x1, y1)) + 1, 2):
+            y = f * x / (2 * x - f)
+            inside = (y >= y0) & (y <= y1) & (2 * x > f)
+            if inside.sum() > 12:
+                ax.plot(x[inside], y[inside], color=AXIS, lw=0.9, zorder=1)
+                k = np.flatnonzero(inside)[-1]
+                if x[k] > x0 + 0.15 * (x1 - x0):
+                    ax.annotate(f"cF1 {f}", (x[k], y[k]), xytext=(-5, 7), textcoords="offset points", ha="right", color=MUTED, fontsize=8,
+                                bbox=BACKING)
+        for i, (name, systems) in enumerate(groups.items()):
+            p = 100 * np.array(list(systems.values()))
+            ax.scatter(p[:, 0], p[:, 1], s=75, color=COLORS[i], marker=MARKERS[i], edgecolors="white", linewidths=1.2, label=name, zorder=3)
+            for label, xy in zip(systems, p):
+                dx, dy, ha = (offsets or {}).get(label, (8, 0, "left"))
+                ax.annotate(label, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va="center", fontsize=9, zorder=4)
+        ax.set(xlim=(x0, x1), ylim=(y0, y1), xlabel="cPrec — точность, %", ylabel="cRec — полнота, %", title="Точность и полнота систем на test")
+        fig.legend(loc="outside lower center", ncols=3)
+    return fig
+
+
+def plot_ranges(panels: dict[str, list[tuple[str, np.ndarray, str]]], xlabel: str, title: str) -> Figure:
+    """Распределения построчно: линия — 10–90%, полоса — 25–75%, метка и число — среднее.
+
+    panels — {подпись панели: [(строка, значения, ряд)]}; строки всех панелей одинаковы, цвет задаёт ряд.
+    """
+    first = next(iter(panels.values()))
+    series = list(dict.fromkeys(s for *_, s in first))
+    _check_series(dict.fromkeys(series))
+    with _figure(8.5, 1.7 + 0.36 * len(first), len(panels), sharex=True, sharey=True, squeeze=False) as (fig, axes):
+        for ax, (name, rows) in zip(axes[0], panels.items()):
+            for y, (_, values, s) in enumerate(rows):
+                color, marker = COLORS[series.index(s)], MARKERS[series.index(s)]
+                q10, q25, q75, q90 = np.quantile(values, [0.1, 0.25, 0.75, 0.9])
+                ax.plot([q10, q90], [y, y], color=color, lw=1.2, zorder=2)
+                ax.plot([q25, q75], [y, y], color=color, lw=7, alpha=0.4, solid_capstyle="butt", zorder=2)
+                ax.plot(values.mean(), y, marker=marker, ms=8, color=color, mec="white", mew=1.2, zorder=3)
+                ax.annotate(f"{values.mean():.2f}", (1, y), xycoords=("axes fraction", "data"), xytext=(5, 0),
+                            textcoords="offset points", va="center", fontsize=9)
+            _rows_axis(ax, [r[0] for r in rows])
+            ax.set(xlabel=xlabel)
+            ax.set_title(name, fontsize=10, color=MUTED)
+        fig.suptitle(title, x=0.01, ha="left", fontsize=11)
+        _series_legend(fig, series)
+    return fig
+
+
+def plot_breakdown(panels: dict[str, dict[str, dict[str, float]]]) -> Figure:
+    """Несколько показателей рядом, у каждого своя ось. panels — {показатель: {ряд: {модель: доля}}}."""
+    series = list(dict.fromkeys(s for p in panels.values() for s in p))
+    models = list(dict.fromkeys(m for p in panels.values() for d in p.values() for m in d))
+    _check_series(dict.fromkeys(series))
+    with _figure(9, 1.6 + 0.42 * len(models), len(panels), sharey=True, squeeze=False) as (fig, axes):
+        for ax, (name, data) in zip(axes[0], panels.items()):
+            for y, model in enumerate(models):
+                values = [100 * data[s][model] for s in data if model in data[s]]
+                if values:
+                    ax.plot([min(values), max(values)], [y, y], color=AXIS, lw=2, zorder=1)
+            for s, d in data.items():
+                i = series.index(s)
+                ax.scatter([100 * v for v in d.values()], [models.index(m) for m in d], s=75, color=COLORS[i], marker=MARKERS[i],
+                           edgecolors="white", linewidths=1.2, zorder=3)
+            _rows_axis(ax, models)
+            ax.margins(x=0.15)
+            ax.set(xlabel="%")
+            ax.set_title(name, fontsize=10)
+        _series_legend(fig, series)
+    return fig
+
+
+def plot_bars(series: dict[str, dict[str, float]], reference: tuple[str, dict[str, float]] | None = None, *, xlabel: str, title: str,
+              fmt: str = "%.0f") -> Figure:
+    """Доли по строкам: {ряд: {строка: доля}}. reference — (подпись, {ряд: доля}), засечка своего ориентира у каждой полосы."""
+    _check_series(series)
+    rows = list(next(iter(series.values())))
+    height = 0.7 / len(series)
+    with _figure(8.5, 1.6 + 0.7 * len(rows)) as (fig, ax):
+        for i, (name, values) in enumerate(series.items()):
+            y = np.arange(len(rows)) + height * (i - (len(series) - 1) / 2)
+            bars = ax.barh(y, [100 * values[r] for r in rows], height=height * 0.88, color=COLORS[i], label=name)
+            ax.bar_label(bars, fmt=fmt, padding=5, color=INK)
+            if reference:
+                ax.vlines(np.full(len(y), 100 * reference[1][name]), y - height * 0.5, y + height * 0.5, color=INK, lw=2, zorder=4,
+                          label=reference[0] if i == len(series) - 1 else None)
+        _rows_axis(ax, rows)
+        ax.margins(x=0.08)
+        ax.set(xlabel=xlabel, title=title)
+        fig.legend(loc="outside lower center", ncols=len(series) + 1)
+    return fig
+
+
+def plot_confusion(counts: dict[tuple[str, str], int], labels: list[str], title: str) -> Figure:
+    """Матрица путаницы: строка — gold, столбец — предсказание, число — кортежи, цвет — доля строки."""
+    m = np.array([[counts.get((g, p), 0) for p in labels] for g in labels], dtype=float)
+    share = m / np.maximum(m.sum(axis=1, keepdims=True), 1)
+    n = len(labels)
+    with _figure(8.5, 1.8 + 0.42 * n) as (fig, ax):
+        image = ax.imshow(np.ma.masked_equal(share, 0), cmap=HEAT, vmin=0, vmax=1, aspect="auto")
+        for i in range(n):
+            for j in range(n):
+                if m[i, j]:
+                    ax.text(j, i, f"{m[i, j]:.0f}", ha="center", va="center", color="white" if share[i, j] > 0.45 else INK, fontsize=9)
+        ax.set_xticks(range(n), labels, rotation=40, ha="left", rotation_mode="anchor", color=INK, fontsize=8)
+        ax.set_yticks(range(n), labels, color=INK, fontsize=8)
+        ax.xaxis.tick_top()
+        ax.tick_params(length=0)
+        ax.set_xticks(np.arange(n + 1) - 0.5, minor=True)
+        ax.set_yticks(np.arange(n + 1) - 0.5, minor=True)
+        ax.grid(which="minor", color=GRID, lw=0.8)
+        ax.tick_params(which="minor", length=0)
+        ax.spines[:].set_visible(False)
+        ax.set(xlabel="категория, предсказание", ylabel="категория, gold")
+        ax.xaxis.set_label_position("top")
+        ax.set_title(title)
+        bar = fig.colorbar(image, ax=ax, shrink=0.6, pad=0.02, label="доля строки")
+        bar.outline.set_visible(False)
+    return fig
+
+
+def plot_waterfall(start: tuple[str, float], changes: dict[str, float], end: str, title: str = "") -> Figure:
+    """От одной cF1 к другой по слагаемым: точки — начало и конец, полосы — прибавки и потери."""
+    value = 100 * start[1]
+    points = [(start[0], value)]
+    labels = [start[0], *changes, end]
+    with _figure(8.5, 4) as (fig, ax):
+        low = high = value
+        for x, change in enumerate(changes.values(), start=1):
+            new = value + 100 * change
+            ax.bar(x, new - value, bottom=value, width=0.4, color=COLORS[0] if change > 0 else COLORS[1], zorder=2)
+            ax.plot([x - 1, x + 0.2], [value, value], color=AXIS, lw=1, zorder=1)
+            ax.annotate(f"{100 * change:+.2f}", (x, min(value, new)), xytext=(0, -5), textcoords="offset points", ha="center", va="top")
+            value, low, high = new, min(low, new), max(high, value)
+        points.append((end, value))
+        ax.plot([len(labels) - 2, len(labels) - 1], [value, value], color=AXIS, lw=1, zorder=1)
+        for x, (_, v) in zip((0, len(labels) - 1), points):
+            ax.plot(x, v, marker="o", ms=10, color=INK, mec="white", zorder=3)
+            ax.annotate(f"{v:.2f}", (x, v), xytext=(0, 10), textcoords="offset points", ha="center", fontweight="bold")
+        pad = 0.18 * (high - low)
+        ax.set(ylim=(low - pad, high + pad), ylabel="cF1 на test, %", title=title, xlim=(-0.5, len(labels) - 0.5))
+        ax.set_xticks(range(len(labels)), labels, color=INK)
+        ax.grid(axis="y")
     return fig
