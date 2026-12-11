@@ -417,3 +417,82 @@ def plot_waterfall(start: tuple[str, float], changes: dict[str, float], end: str
         ax.set_xticks(range(len(labels)), labels, color=INK)
         ax.grid(axis="y")
     return fig
+
+
+# ---------- Разбор эксперимента 06 (analysis.ipynb) ----------
+def plot_differences(rows: list[dict], title: str) -> Figure:
+    """Разности cF1 с интервалами и линией нуля; закрашены строки, где интервал выше нуля. rows — [{"label", "diff", "ci", "bold"}]."""
+    with _figure(8.5, 1.3 + 0.4 * len(rows)) as (fig, ax):
+        ax.axvline(0, color=INK, lw=1.2, zorder=1)
+        for y, r in enumerate(rows):
+            diff, low, high = (100 * x for x in (r["diff"], *r["ci"]))
+            color = COLORS[0] if low > 0 else MUTED
+            ax.plot([low, high], [y, y], color=color, lw=2, solid_capstyle="butt", zorder=2)
+            ax.plot(diff, y, marker="o", ms=8, mfc=color if low > 0 else "white", mec=color, mew=1.6, zorder=3)
+            ax.annotate(f"{diff:+.2f} [{low:+.2f}; {high:+.2f}]", (1, y), xycoords=("axes fraction", "data"), xytext=(8, 0),
+                        textcoords="offset points", va="center", fontsize=9)
+        _rows_axis(ax, [r["label"] for r in rows], {i for i, r in enumerate(rows) if r.get("bold")})
+        ax.set(xlabel="разность cF1, пункты", title=title)
+    return fig
+
+
+def _calibration(ax, values, correct, edges, xlabel: str, title: str) -> None:
+    """Доля верных по корзинам (низ; верх], 95% интервал Уилсона; пунктир — доля голосов равна вероятности."""
+    values, correct, edges = (np.asarray(x, dtype=float) for x in (values, correct, edges))
+    if values.min() <= edges[0] or values.max() > edges[-1] + 1e-9:
+        raise ValueError(f"Значения {values.min():.3f}…{values.max():.3f} не помещаются в корзины {edges[0]}…{edges[-1]}")
+    bins, z = np.searchsorted(edges, values - 1e-9) - 1, 1.96
+    ax.plot([100 * edges[0], 100], [100 * edges[0], 100], color=INK, lw=1.2, ls=DASH, zorder=1)
+    for b in np.unique(bins):
+        x, n, p = values[bins == b].mean(), (bins == b).sum(), correct[bins == b].mean()
+        mid, half = (p + z * z / (2 * n)) / (1 + z * z / n), z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+        ax.plot([100 * x] * 2, [100 * (mid - half), 100 * (mid + half)], color=COLORS[0], lw=2, solid_capstyle="butt", zorder=2)
+        ax.plot(100 * x, 100 * p, marker="o", ms=8, color=COLORS[0], mec="white", mew=1.2, zorder=3)
+    ax.set(xlabel=xlabel, ylabel="из них верны, %", ylim=(-3, 103))
+    ax.set_title(title, fontsize=10)
+    ax.grid(axis="y")
+
+
+def plot_votes_calibration(values, correct, edges, threshold: float) -> Figure:
+    """Слева — сколько верных и лишних пар набрали такую долю голосов, справа — какая часть из них верна.
+
+    values — доля голосов каждой пары, correct — верна ли она, edges — границы корзин. Слишком высокий первый столбец обрезается с подписью.
+    """
+    values, correct, edges = np.asarray(values, dtype=float), np.asarray(correct, dtype=bool), np.asarray(edges, dtype=float)
+    with _figure(9.5, 4.2, 2, gridspec_kw={"width_ratios": (1.25, 1)}) as (fig, (left, right)):
+        _calibration(right, values, correct, edges, "доля голосов за пару, %", "Доля голосов и доля верных")
+        bins = np.searchsorted(edges, values - 1e-9) - 1
+        good, bad = (np.bincount(bins[m], minlength=len(edges) - 1) for m in (correct, ~correct))
+        x, width = 50 * (edges[:-1] + edges[1:]), 92 * np.diff(edges)
+        left.bar(x, good, width, color=COLORS[0], label="верные (есть в gold)")
+        left.bar(x, bad, width, bottom=good, color=AXIS, label="лишние")
+        top = 1.4 * np.sort(good + bad)[-2]
+        left.set_ylim(0, top)
+        for k in np.flatnonzero(good + bad > top):
+            left.annotate(f"↑ всего {good[k] + bad[k]}", (x[k], top), xytext=(10, -4), textcoords="offset points", va="top", fontsize=9)
+        left.axvline(100 * threshold, color=INK, lw=1.2, ls=DASH)
+        left.annotate("порог", (100 * threshold, 0.8), xycoords=("data", "axes fraction"), xytext=(5, 0), textcoords="offset points", fontsize=9)
+        left.set(xlabel="доля голосов за пару, %", ylabel="число пар")
+        left.set_title("Предложенные пары", fontsize=10)
+        left.grid(axis="y")
+        left.legend(loc="upper right", fontsize=9)
+    return fig
+
+
+def plot_category(shares: dict[str, dict[str, float]], values, correct, edges) -> Figure:
+    """Слева — верность категории по группам пар {ряд: {группа: доля}}, справа — верность от доли голосов за категорию."""
+    _check_series(shares)
+    rows = list(dict.fromkeys(g for s in shares.values() for g in s))
+    with _figure(9.5, 3.6, 2) as (fig, (left, right)):
+        height = 0.7 / len(shares)
+        for i, (name, s) in enumerate(shares.items()):
+            present = [g for g in rows if g in s]
+            y = [rows.index(g) + (height * (i - (len(shares) - 1) / 2) if sum(g in x for x in shares.values()) > 1 else 0) for g in present]
+            bars = left.barh(y, [100 * s[g] for g in present], height * 0.88, color=COLORS[i], label=name)
+            left.bar_label(bars, fmt="%.1f", padding=4, color=INK)
+        _rows_axis(left, rows)
+        left.set(xlabel="категория верна, %", xlim=(0, 112), xticks=range(0, 101, 25))
+        left.set_title("Верность категории угаданных пар", fontsize=10)
+        fig.legend(*left.get_legend_handles_labels(), loc="outside lower center", ncols=len(shares))
+        _calibration(right, values, correct, edges, "доля ST3-голосов за выбранную категорию, %", "Доля голосов и верность категории")
+    return fig

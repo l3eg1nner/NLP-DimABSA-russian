@@ -97,4 +97,4 @@ git add experiments/05_mistral_gemma_ensemble_st3/decisions.json         # и з
 
 ## Результат
 
-Ещё не запускали.
+Главная система на test: **56.21 [53.42; 58.96]** со сдвигом arousal, 54.38 без сдвига; PAI 55.99, PALI 54.96. Подробности — в [report.md](report.md), анализ — в [analysis.md](analysis.md).

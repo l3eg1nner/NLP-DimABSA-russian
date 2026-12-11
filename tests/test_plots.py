@@ -76,3 +76,30 @@ def test_steps_and_waterfall_end_values():
     fig = plots.plot_waterfall(("а", 0.6), {"x": -0.05, "y": 0.01}, "б")
     assert {"60.00", "-5.00", "+1.00", "56.00"} <= set(texts(fig))
     render(fig)
+
+
+def test_plot_differences_fills_only_intervals_above_zero():
+    fig = plots.plot_differences([{"label": "а", "diff": 0.01, "ci": (0.002, 0.02), "bold": True}, {"label": "б", "diff": 0.01, "ci": (-0.002, 0.02)}], "т")
+    dots = [x for x in fig.axes[0].lines if x.get_marker() == "o"]
+    assert [x.get_markerfacecolor() for x in dots] == [plots.COLORS[0], "white"]
+    render(fig)
+
+
+def test_plot_votes_calibration_bins_include_the_upper_edge():
+    values, correct = [0.1] * 50 + [0.5, 0.5, 0.6, 1.0], [False] * 50 + [True, False, True, True]
+    fig = plots.plot_votes_calibration(values, correct, [0, 0.5, 1], 61 / 120)
+    good, bad = fig.axes[0].containers
+    assert [b.get_height() for b in good] == [1, 2] and [b.get_height() for b in bad] == [51, 0]
+    points = [(x.get_xdata()[0], x.get_ydata()[0]) for x in fig.axes[1].lines if x.get_marker() == "o"]
+    assert points[0] == pytest.approx((100 * 6 / 52, 100 / 52)) and points[1] == pytest.approx((80, 100))
+    assert any("всего 52" in t.get_text() for t in fig.axes[0].texts)
+    render(fig)
+    with pytest.raises(ValueError):
+        plots.plot_votes_calibration([0.4], [True], [0.5, 1], 0.5)
+
+
+def test_plot_category():
+    shares = {"05": {"общие": 0.9, "отброшенные": 0.8}, "06": {"общие": 0.9, "новые": 0.7}}
+    fig = plots.plot_category(shares, [0.5, 1.0, 1.0], [False, True, True], [0.4, 0.6, 1.0])
+    assert [t.get_text() for t in fig.axes[0].get_yticklabels()] == ["общие", "отброшенные", "новые"]
+    render(fig)
