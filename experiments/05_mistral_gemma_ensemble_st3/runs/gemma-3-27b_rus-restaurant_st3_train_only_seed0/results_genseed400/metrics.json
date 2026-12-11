@@ -1,0 +1,83 @@
+{
+  "run": "gemma-3-27b_rus-restaurant_st3_train_only_seed0",
+  "gen_seed": 400,
+  "n_samples": 15,
+  "published_test_cf1": 0.5096,
+  "splits": {
+    "dev": {
+      "official": {
+        "TP": 55.06095752765488,
+        "FP": 47,
+        "FN": 40,
+        "cPrecision": 0.5051463993362832,
+        "cRecall": 0.5398133090946556,
+        "cF1": 0.5219048106886719
+      },
+      "by_votes": {
+        "15": {
+          "threshold": 8,
+          "official": {
+            "TP": 55.06095752765488,
+            "FP": 47,
+            "FN": 40,
+            "cPrecision": 0.5051463993362832,
+            "cRecall": 0.5398133090946556,
+            "cF1": 0.5219048106886719
+          },
+          "predicted_tuples": 109
+        }
+      },
+      "sentences": 48,
+      "answers": 720,
+      "finish_reasons": {
+        "stop": 720
+      },
+      "dropped_tuples": {
+        "unparsed": 2,
+        "null": 6,
+        "not_in_text": 56
+      },
+      "answers_without_tuples": 1,
+      "mean_distinct_texts_per_sentence": 13.52,
+      "predicted_tuples": 109
+    },
+    "test": {
+      "official": {
+        "TP": 639.9896180480814,
+        "FP": 543,
+        "FN": 591,
+        "cPrecision": 0.5071233106561659,
+        "cRecall": 0.48854169316647433,
+        "cF1": 0.49765911201250496
+      },
+      "by_votes": {
+        "15": {
+          "threshold": 8,
+          "official": {
+            "TP": 639.9896180480814,
+            "FP": 543,
+            "FN": 591,
+            "cPrecision": 0.5071233106561659,
+            "cRecall": 0.48854169316647433,
+            "cF1": 0.49765911201250496
+          },
+          "predicted_tuples": 1262
+        }
+      },
+      "sentences": 630,
+      "answers": 9450,
+      "finish_reasons": {
+        "stop": 9450
+      },
+      "dropped_tuples": {
+        "not_in_text": 620,
+        "null": 60,
+        "unparsed": 6,
+        "duplicate": 1
+      },
+      "answers_without_tuples": 85,
+      "mean_distinct_texts_per_sentence": 13.63,
+      "predicted_tuples": 1262
+    }
+  }
+}

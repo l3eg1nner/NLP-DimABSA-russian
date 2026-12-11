@@ -1,0 +1,83 @@
+Код: 6fadf4b3446f, коммит: 049017eddd16
+{
+  "run": "mistral-small-3.2-24b_rus-restaurant_st3_train_only_seed0",
+  "gen_seed": 300,
+  "n_samples": 15,
+  "published_test_cf1": 0.5287,
+  "splits": {
+    "dev": {
+      "official": {
+        "TP": 57.71084228302796,
+        "FP": 42,
+        "FN": 37,
+        "cPrecision": 0.5393536661965229,
+        "cRecall": 0.5657925714022349,
+        "cF1": 0.5522568639524206
+      },
+      "by_votes": {
+        "15": {
+          "threshold": 8,
+          "official": {
+            "TP": 57.71084228302796,
+            "FP": 42,
+            "FN": 37,
+            "cPrecision": 0.5393536661965229,
+            "cRecall": 0.5657925714022349,
+            "cF1": 0.5522568639524206
+          },
+          "predicted_tuples": 107
+        }
+      },
+      "sentences": 48,
+      "answers": 720,
+      "finish_reasons": {
+        "stop": 720
+      },
+      "dropped_tuples": {
+        "not_in_text": 21
+      },
+      "answers_without_tuples": 1,
+      "mean_distinct_texts_per_sentence": 14.4,
+      "predicted_tuples": 107
+    },
+    "test": {
+      "official": {
+        "TP": 700.6009360757267,
+        "FP": 491,
+        "FN": 516,
+        "cPrecision": 0.5452147362457017,
+        "cRecall": 0.534809874866967,
+        "cF1": 0.5399621858001746
+      },
+      "by_votes": {
+        "15": {
+          "threshold": 8,
+          "official": {
+            "TP": 700.6009360757267,
+            "FP": 491,
+            "FN": 516,
+            "cPrecision": 0.5452147362457017,
+            "cRecall": 0.534809874866967,
+            "cF1": 0.5399621858001746
+          },
+          "predicted_tuples": 1285
+        }
+      },
+      "sentences": 630,
+      "answers": 9450,
+      "finish_reasons": {
+        "stop": 9444,
+        "length": 6
+      },
+      "dropped_tuples": {
+        "not_in_text": 526,
+        "duplicate": 5,
+        "unparsed": 9,
+        "null": 1
+      },
+      "answers_without_tuples": 136,
+      "mean_distinct_texts_per_sentence": 14.04,
+      "predicted_tuples": 1285
+    }
+  }
+}
