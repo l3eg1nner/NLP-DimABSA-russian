@@ -420,6 +420,74 @@ def plot_waterfall(start: tuple[str, float], changes: dict[str, float], end: str
 
 
 # ---------- Разбор эксперимента 06 (analysis.ipynb) ----------
+def plot_counts(rows: list[tuple[str, int, str]], *, xlabel: str, title: str) -> Figure:
+    """Количества полосами. rows — [(подпись, число, пояснение справа от числа)]."""
+    with _figure(8.5, 1.1 + 0.5 * len(rows)) as (fig, ax):
+        ax.barh(range(len(rows)), [n for _, n, _ in rows], height=0.6, color=COLORS[0])
+        for y, (_, n, note) in enumerate(rows):
+            ax.annotate(str(n), (n, y), xytext=(6, 0), textcoords="offset points", va="center", fontweight="bold")
+            ax.annotate(note, (n, y), xytext=(28, 0), textcoords="offset points", va="center", fontsize=9, color=MUTED)
+        _rows_axis(ax, [label for label, *_ in rows])
+        ax.set(xlabel=xlabel, title=title)
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    return fig
+
+
+def plot_vote_pairs(groups: dict[str, list[tuple[str, int, str, int]]], threshold: int, names: tuple[str, str], title: str) -> Figure:
+    """Голоса за два варианта одного упоминания, текст варианта — подпись его полосы.
+
+    groups — {заголовок группы: [(первый вариант, голосов, второй вариант, голосов)]}, names — названия вариантов.
+    """
+    y, labels, ticks = 0.0, [], []
+    with _figure(10.5, 1.5 + 0.35 * len(groups) + 0.66 * sum(map(len, groups.values()))) as (fig, ax):
+        for header, rows in groups.items():
+            ax.annotate(header, (0, y), xytext=(4, 0), textcoords="offset points", va="center", fontweight="bold")
+            y += 0.95
+            for row in rows:
+                for i in (0, 1):
+                    text, n = row[2 * i], row[2 * i + 1]
+                    at = y + 0.5 * i
+                    ax.barh(at, n, height=0.46, color=COLORS[i], zorder=2)
+                    ax.annotate(str(n), (n, at), xytext=(5, 0), textcoords="offset points", va="center", fontsize=9, zorder=4, bbox=BACKING)
+                    ticks.append(at)
+                    labels.append(text)
+                y += 1.3
+            y += 0.2
+        ax.axvline(threshold, color=INK, lw=1.2, ls=DASH, zorder=3)
+        ax.annotate(f"порог {threshold}", (threshold, 1), xycoords=("data", "axes fraction"), xytext=(0, 3), textcoords="offset points",
+                    ha="center", va="bottom", fontsize=9)
+        ax.set_yticks(ticks, labels, color=INK, fontsize=9)
+        ax.tick_params(axis="y", length=0)
+        ax.set_ylim(y - 0.4, -0.6)
+        ax.set_xlim(0, 1.06 * max(max(r[1], r[3]) for rows in groups.values() for r in rows))
+        ax.grid(axis="x")
+        ax.set_xlabel("голосов")
+        ax.set_title(title, pad=22)
+        fig.legend(handles=[Line2D([], [], color=COLORS[i], marker="s", ls="", ms=9, label=n) for i, n in enumerate(names)],
+                   loc="outside lower center", ncols=2)
+    return fig
+
+
+def plot_points(panels: dict[str, dict[str, dict[str, list[float]]]], *, xlabel: str, title: str) -> Figure:
+    """Отдельные значения точками, без усреднения: {панель: {строка: {ряд: [доли]}}}. Линия — ноль."""
+    first = next(iter(panels.values()))
+    rows, names = list(first), list(next(iter(first.values())))
+    _check_series(dict.fromkeys(names))
+    with _figure(10, 1.5 + 0.55 * len(rows), len(panels), sharex=True, sharey=True, squeeze=False) as (fig, axes):
+        for ax, (panel, values) in zip(axes[0], panels.items()):
+            for y, row in enumerate(rows):
+                for i, name in enumerate(names):
+                    xs = [100 * x for x in values[row][name]]
+                    ax.plot(xs, [y + 0.24 * (i - (len(names) - 1) / 2)] * len(xs), ls="", marker=MARKERS[i], ms=7, color=COLORS[i],
+                            mec="white", mew=0.8, alpha=0.8, zorder=3)
+            ax.axvline(0, color=INK, lw=1.2, zorder=1)
+            _rows_axis(ax, rows)
+            ax.set(xlabel=xlabel, title=panel)
+        fig.suptitle(title, x=0.01, ha="left", fontsize=11)
+        _series_legend(fig, names)
+    return fig
+
+
 def plot_differences(rows: list[dict], title: str) -> Figure:
     """Разности cF1 с интервалами и линией нуля; закрашены строки, где интервал выше нуля. rows — [{"label", "diff", "ci", "bold"}]."""
     with _figure(8.5, 1.3 + 0.4 * len(rows)) as (fig, ax):

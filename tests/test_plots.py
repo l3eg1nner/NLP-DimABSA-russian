@@ -103,3 +103,18 @@ def test_plot_category():
     fig = plots.plot_category(shares, [0.5, 1.0, 1.0], [False, True, True], [0.4, 0.6, 1.0])
     assert [t.get_text() for t in fig.axes[0].get_yticklabels()] == ["общие", "отброшенные", "новые"]
     render(fig)
+
+
+def test_plot_counts_vote_pairs_points():
+    fig = plots.plot_counts([("а", 4, "пояснение"), ("б", 13, "")], xlabel="пар", title="т")
+    assert [b.get_width() for b in fig.axes[0].patches] == [4, 13]
+    render(fig)
+
+    fig = plots.plot_vote_pairs({"г1": [("длинный", 0, "короткий", 120)], "г2": [("д", 51, "к", 69)]}, 61, ("верный", "выбранный"), "т")
+    assert [b.get_width() for b in fig.axes[0].patches] == [0, 120, 51, 69]
+    assert [t.get_text() for t in fig.axes[0].get_yticklabels()] == ["длинный", "короткий", "д", "к"]
+    render(fig)
+
+    fig = plots.plot_points({"ST2": {"A": {"все": [0.01], "пары": [-0.02, 0.03]}}, "ST3": {"A": {"все": [0.0], "пары": [0.01]}}}, xlabel="x", title="т")
+    assert [list(x.get_xdata()) for x in fig.axes[0].lines[:2]] == [[1], [-2, 3]]
+    render(fig)

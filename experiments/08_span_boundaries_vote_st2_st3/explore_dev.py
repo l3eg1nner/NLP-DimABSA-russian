@@ -185,7 +185,7 @@ def section_annotation(train: list[dict], dev: list[dict]) -> None:
 
 
 # ---------- 2. Варианты ----------
-def section_variants(pool: list[dict], gold: dict) -> None:
+def section_variants(pool: list[dict], gold: dict) -> dict[str, list]:
     print("\n=== 2. Варианты границ среди 120 ответов, ST2 ===")
     threshold, base = len(pool) // 2 + 1, apply_rule(pool, False, None)
     boundary, split, rest, hits = [], [], [], []
@@ -236,6 +236,7 @@ def section_variants(pool: list[dict], gold: dict) -> None:
         good = sum(lo <= s < hi for s, *_ in shares)
         bad = sum(lo <= own / u < hi for _, own, _, _, u in boundary)
         print(f"   доля длинного варианта {lo}–{hi}: gold длинный в {bad} из {good + bad}")
+    return {"hits": hits, "boundary": boundary, "split": split, "rest": rest}
 
 
 # ---------- 3. Оценка ----------
@@ -266,7 +267,9 @@ def select_without_own_review(names: list[str], preds: dict, gold: dict) -> tupl
     return out, chosen
 
 
-def section_rules(answers: dict, gold: dict, records: dict) -> None:
+def section_rules(answers: dict, gold: dict, records: dict) -> dict:
+    """Печатает таблицы и возвращает {(подзадача, система): {правило: замеры}}; gain — прирост со сдвигом и его интервал."""
+    results = {}
     print("\n=== 3. Правила на dev ===")
     print("Прирост к «как есть», п.п.: cF1 без сдвига и со сдвигом arousal (b без своего отзыва), 95% бутстрэп по отзывам")
     for t, systems in SYSTEMS.items():
@@ -291,7 +294,7 @@ def section_rules(answers: dict, gold: dict, records: dict) -> None:
                 if name == "восемь":
                     print(f"   [ST{t} {name}] {label}: выбраны {chosen}")
             res = evaluate(preds, gold[t], records[t], t, official=name == "восемь")
-            base = res["как есть"]
+            base, results[t, name] = res["как есть"], res
             print(f"\nST{t}, {name} ({len(pool)} голосов)")
             for r, x in res.items():
                 line = (f"  {r:18s} пары {x['matched']}/{x['predicted']}/{x['gold']} F1 {100 * x['F1']:.1f}  cF1 {100 * x['cF1']:.2f}"
@@ -299,6 +302,7 @@ def section_rules(answers: dict, gold: dict, records: dict) -> None:
                 if r != "как есть":
                     d0, d1 = (bootstrap_diff_counts(review_counts(a, gold[t]), review_counts(b, gold[t]))
                               for a, b in ((preds["как есть"], preds[r]), (base["shifted"], x["shifted"])))
+                    x["gain"] = d1
                     line += "  | " + "; ".join(f"{100 * d['diff']:+.2f} [{100 * d['ci_low']:+.2f}; {100 * d['ci_high']:+.2f}]" for d in (d0, d1))
                 print(line)
             # Сколько верных среди стольких же самых голосуемых пар, сколько выдаёт A: сравнение A с простым снижением порога.
@@ -308,6 +312,7 @@ def section_rules(answers: dict, gold: dict, records: dict) -> None:
                   f"последняя набрала {ranked[-1][0]} голосов")
             if name == "восемь":
                 changes(preds, gold[t], collect_all(pool))
+    return results
 
 
 def collect_all(pool: list[dict]) -> dict:
@@ -333,12 +338,18 @@ def changes(preds: dict, gold: dict, votes: dict) -> None:
                     print(f"     {'−' if o in golds else '+'} {sid} убрана {o}")
 
 
-def main() -> None:
+def load_dev() -> tuple[list[dict], dict, dict, dict]:
+    """train, записи dev, gold dev и ответы моделей на dev."""
     train = load_gold(TRACK, 2, "rus", "restaurant", "train")
     records = {t: load_gold(TRACK, t, "rus", "restaurant", "dev") for t in (2, 3)}
     gold = {t: records_to_dict(r, t) for t, r in records.items()}
     answers: dict = {m: load_answers(f) for m, f in MODELS.items()}
     answers |= {(m, "pairs"): [e6.st3_as_pairs(a) if m.endswith("t") else a for a in answers[m]] for m in MODELS}
+    return train, records, gold, answers
+
+
+def main() -> None:
+    train, records, gold, answers = load_dev()
     section_annotation(train, records[2])
     section_variants(as_pairs(list(MODELS), answers), gold[2])
     section_rules(answers, gold, records)
