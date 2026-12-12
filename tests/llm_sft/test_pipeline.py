@@ -355,13 +355,15 @@ def test_resume_inside_epoch_preserves_training(tiny, tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "upload_bundle", interrupt_before_epoch_end)
     with pytest.raises(OSError, match="interrupted"):
         train_run(tmp_path / "first", "run", storage, config, train, val)
-    pointer = load_json(persistent / "run/latest.json")
+    # Checkpoints before the end of training stay local. Disk receives only the final one.
+    assert not (persistent / "run").exists()
+    pointer = load_json(tmp_path / "first/latest.json")
     assert (pointer["epoch"], pointer["window"]) == (0, 1)
-    assert not (persistent / "run/step-000001/best").exists()
-    # An aborted newer transfer can leave files absent from the valid checkpoint manifest.
-    (persistent / "run/step-000001/extra.txt").write_text("stale upload")
+    assert not (tmp_path / "first/checkpoints/step-000001/best").exists()
     monkeypatch.setattr(storage, "upload_bundle", upload)
-    resumed_path, metrics = train_run(tmp_path / "second", "run", storage, config, train, val)
+    resumed_path, metrics = train_run(tmp_path / "first", "run", storage, config, train, val)
+    assert load_json(persistent / "run/latest.json")["checkpoint"] == "step-000002"
+    assert [p.name for p in (persistent / "run").iterdir() if p.is_dir()] == ["step-000002"]
     clean_path, expected = train_run(tmp_path / "clean", "clean", None, config, train, val)
     assert metrics["RMSE_VA"] == pytest.approx(expected["RMSE_VA"], abs=1e-9)
     assert metrics["loss"] == pytest.approx(expected["loss"], abs=1e-9)

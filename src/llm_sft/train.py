@@ -132,6 +132,7 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
 
     def checkpoint(epoch, window=0, loss_total=0., tokens=0, seconds=0., new_best=False):
         nonlocal snapshot, previous
+        disk = store if epoch == epochs else None
         name = f"step-{epoch_starts[epoch] + window:06d}"
         current = path / "checkpoints" / name
         pending = current.with_suffix(".tmp")
@@ -154,13 +155,13 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
         if current.exists():
             shutil.rmtree(current)
         pending.rename(current)
-        upload_bundle(store, current, f"{storage_key}/{name}")
+        upload_bundle(disk, current, f"{storage_key}/{name}")
         pointer = {"epoch": epoch, "window": window, "checkpoint": name,
                    "previous": snapshot.name if snapshot else None, "identity": identity,
                    "inventory": inventory(current)}
         candidate = path / "candidate.json"
         write_json(candidate, pointer)
-        upload_file(store, candidate, f"{storage_key}/latest.json")
+        upload_file(disk, candidate, f"{storage_key}/latest.json")
         candidate.replace(last_pointer)
         obsolete, previous = previous, pointer["previous"]
         snapshot = current
@@ -168,11 +169,6 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
             old_local = current.parent / obsolete
             if old_local.is_dir():
                 shutil.rmtree(old_local)
-            if store is not None:
-                try:
-                    store.delete(f"{storage_key}/{obsolete}")
-                except Exception as error:
-                    log(path / "train.log", f"Старый чекпойнт остался на Диске: {error}")
         print(f"Checkpoint verified | epochs complete {epoch} | batches in next epoch {window} "
               f"| optimizer steps {global_step}", flush=True)
 
