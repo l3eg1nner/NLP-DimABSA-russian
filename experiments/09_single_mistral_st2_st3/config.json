@@ -1,0 +1,24 @@
+{
+  "exp06": "experiments/06_mistral_gemma_joint_ensemble_st2_st3",
+  "exp07": "experiments/07_valence_and_arousal_shift_st2_st3",
+  "groups": {
+    "st2_single": {"subtask": 2, "vote": "pair", "n_answers": 15, "title": "ST2, главная: одна Mistral", "systems": [["M0"], ["M1"]]},
+    "st2_five": {"subtask": 2, "vote": "pair", "n_answers": 5, "title": "ST2, одна Mistral, 5 ответов", "systems": [["M0"], ["M1"]]},
+    "st2_four": {"subtask": 2, "vote": "pair", "n_answers": 15, "title": "ST2, одна Mistral, четыре адаптера", "systems": [["M0", "M1", "M0t", "M1t"]]},
+    "st2_all": {"subtask": 2, "vote": "pair", "n_answers": 15, "title": "ST2, эксперимент 07", "systems": [["M0", "M1", "G0", "G1", "M0t", "M1t", "G0t", "G1t"]]},
+    "st3_single": {"subtask": 3, "vote": "tuple", "n_answers": 15, "title": "ST3, главная: одна Mistral", "systems": [["M0t"], ["M1t"]]},
+    "st3_five": {"subtask": 3, "vote": "tuple", "n_answers": 5, "title": "ST3, одна Mistral, 5 ответов", "systems": [["M0t"], ["M1t"]]},
+    "st3_four": {"subtask": 3, "vote": "pair", "n_answers": 15, "title": "ST3, одна Mistral, четыре адаптера", "systems": [["M0t", "M1t", "M0", "M1"]]},
+    "st3_all": {"subtask": 3, "vote": "pair", "n_answers": 15, "title": "ST3, эксперимент 07", "systems": [["M0", "M1", "G0", "G1", "M0t", "M1t", "G0t", "G1t"]]}
+  },
+  "main_groups": {"st2_single": "PAI, rus ST2", "st3_single": "PAI, rus ST3"},
+  "exp07_groups": ["st2_all", "st3_all"],
+  "comparisons": [
+    {"question": "Цена отказа от ансамбля, ST2", "new": "st2_single", "base": "st2_all"},
+    {"question": "Цена отказа от ансамбля, ST3", "new": "st3_single", "base": "st3_all"},
+    {"question": "Можно ли обойтись пятью ответами, ST2", "new": "st2_five", "base": "st2_single"},
+    {"question": "Можно ли обойтись пятью ответами, ST3", "new": "st3_five", "base": "st3_single"},
+    {"question": "Помогают ли ещё три адаптера, ST2", "new": "st2_four", "base": "st2_single"},
+    {"question": "Помогают ли ещё три адаптера, ST3", "new": "st3_four", "base": "st3_single"}
+  ]
+}
