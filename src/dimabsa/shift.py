@@ -1,4 +1,4 @@
-"""Поправка постоянного сдвига arousal."""
+"""Поправка постоянного сдвига valence и arousal."""
 from __future__ import annotations
 
 import math
@@ -9,9 +9,11 @@ from .bootstrap import review_weights
 from .data import records_to_dict, review_id
 from .evaluate import clip_va, matched_pairs
 
+VALENCE, AROUSAL = -2, -1  # места V и A в кортеже
 
-def _review_errors(pred: dict[str, list[tuple]], gold, subtask: int) -> np.ndarray:
-    """(отзывы, 2): сумма ошибок arousal и число совпавших пар каждого отзыва gold."""
+
+def _review_errors(pred: dict[str, list[tuple]], gold, subtask: int, field: int) -> np.ndarray:
+    """(отзывы, 2): сумма ошибок поля field (VALENCE или AROUSAL) и число совпавших пар каждого отзыва gold."""
     if not isinstance(gold, dict):
         gold = records_to_dict(gold, subtask)
     if pred.keys() - gold.keys():
@@ -20,7 +22,7 @@ def _review_errors(pred: dict[str, list[tuple]], gold, subtask: int) -> np.ndarr
     for sid, g in gold.items():
         s = sums.setdefault(review_id(sid), [0.0, 0])
         for p, q in matched_pairs(pred.get(sid, []), g):
-            s[0] += p[-1] - q[-1]
+            s[0] += p[field] - q[field]
             s[1] += 1
     arr = np.array(list(sums.values()), dtype=float).reshape(-1, 2)
     if arr[:, 1].sum() == 0:
@@ -34,17 +36,20 @@ def _bootstrap_b(arr: np.ndarray, n_boot: int, seed: int) -> np.ndarray:
     return boot[:, 0] / boot[:, 1]
 
 
-def bootstrap_arousal_shift(
-    pred: dict[str, list[tuple]], gold, subtask: int, *, n_boot: int = 10000, seed: int = 2026
+def bootstrap_shift(
+    pred: dict[str, list[tuple]], gold, subtask: int, field: int, *, n_boot: int = 10000, seed: int = 2026
 ) -> np.ndarray:
-    """Значения b на бутстрэп-выборках отзывов; выборки без совпавших пар пропущены."""
-    return _bootstrap_b(_review_errors(pred, gold, subtask), n_boot, seed)
+    """Значения b на бутстрэп-выборках отзывов; выборки без совпавших пар пропущены.
+
+    При одном seed выборки для VALENCE и AROUSAL одни и те же: i-е значения получены по одним отзывам.
+    """
+    return _bootstrap_b(_review_errors(pred, gold, subtask, field), n_boot, seed)
 
 
-def estimate_arousal_shift(
-    pred: dict[str, list[tuple]], gold, subtask: int, *, n_boot: int = 10000, seed: int = 2026
+def estimate_shift(
+    pred: dict[str, list[tuple]], gold, subtask: int, field: int, *, n_boot: int = 10000, seed: int = 2026
 ) -> dict:
-    """b = среднее(pred_a − gold_a) по кортежам, совпавшим с gold.
+    """b = среднее(pred − gold) поля field (VALENCE или AROUSAL) по кортежам, совпавшим с gold.
 
     gold: записи из load_gold или dict[ID, кортежи]. Оценивать только по данным, на которых
     модель не обучалась, и никогда по test.
@@ -52,11 +57,26 @@ def estimate_arousal_shift(
     Если совпавших пар нет, ValueError. Если они меньше чем из двух отзывов, погрешность
     оценить нельзя и se = inf: правило |b| > 3·se тогда не выполняется.
     """
-    arr = _review_errors(pred, gold, subtask)
+    arr = _review_errors(pred, gold, subtask, field)
     total, n = arr.sum(axis=0)
     n_reviews = int((arr[:, 1] > 0).sum())
     se = float(_bootstrap_b(arr, n_boot, seed).std(ddof=1)) if n_reviews >= 2 else math.inf
     return {"b": float(total / n), "n_pairs": int(n), "se": se, "n_reviews": n_reviews}
+
+
+def bootstrap_arousal_shift(pred: dict[str, list[tuple]], gold, subtask: int, **kwargs) -> np.ndarray:
+    return bootstrap_shift(pred, gold, subtask, AROUSAL, **kwargs)
+
+
+def estimate_arousal_shift(pred: dict[str, list[tuple]], gold, subtask: int, **kwargs) -> dict:
+    return estimate_shift(pred, gold, subtask, AROUSAL, **kwargs)
+
+
+def apply_va_shift(pred: dict[str, list[tuple]], b_v: float, b_a: float) -> dict[str, list[tuple]]:
+    """Вычесть b_v из valence и b_a из arousal, обрезать до [1, 9]. Исходные предсказания не меняются."""
+    if not (math.isfinite(b_v) and math.isfinite(b_a)):
+        raise ValueError(f"Сдвиги должны быть конечными числами, получено {b_v!r} и {b_a!r}")
+    return clip_va({sid: [t[:-2] + (t[-2] - b_v, t[-1] - b_a) for t in ts] for sid, ts in pred.items()})
 
 
 def apply_arousal_shift(pred: dict[str, list[tuple]], b: float) -> dict[str, list[tuple]]:

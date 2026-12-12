@@ -1,0 +1,5 @@
+{
+  "exp06": "experiments/06_mistral_gemma_joint_ensemble_st2_st3",
+  "groups": ["st2_all", "st3_all", "st2_exp04", "st3_exp05"],
+  "main_groups": ["st2_all", "st3_all"]
+}
