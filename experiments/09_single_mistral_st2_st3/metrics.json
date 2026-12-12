@@ -1,0 +1,1205 @@
+{
+ "config": {
+  "exp09": {
+   "exp06": "experiments/06_mistral_gemma_joint_ensemble_st2_st3",
+   "exp07": "experiments/07_valence_and_arousal_shift_st2_st3",
+   "groups": {
+    "st2_single": {
+     "subtask": 2,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST2, главная: одна Mistral",
+     "systems": [
+      [
+       "M0"
+      ],
+      [
+       "M1"
+      ]
+     ]
+    },
+    "st2_five": {
+     "subtask": 2,
+     "vote": "pair",
+     "n_answers": 5,
+     "title": "ST2, одна Mistral, 5 ответов",
+     "systems": [
+      [
+       "M0"
+      ],
+      [
+       "M1"
+      ]
+     ]
+    },
+    "st2_four": {
+     "subtask": 2,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST2, одна Mistral, четыре адаптера",
+     "systems": [
+      [
+       "M0",
+       "M1",
+       "M0t",
+       "M1t"
+      ]
+     ]
+    },
+    "st2_all": {
+     "subtask": 2,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST2, эксперимент 07",
+     "systems": [
+      [
+       "M0",
+       "M1",
+       "G0",
+       "G1",
+       "M0t",
+       "M1t",
+       "G0t",
+       "G1t"
+      ]
+     ]
+    },
+    "st3_single": {
+     "subtask": 3,
+     "vote": "tuple",
+     "n_answers": 15,
+     "title": "ST3, главная: одна Mistral",
+     "systems": [
+      [
+       "M0t"
+      ],
+      [
+       "M1t"
+      ]
+     ]
+    },
+    "st3_five": {
+     "subtask": 3,
+     "vote": "tuple",
+     "n_answers": 5,
+     "title": "ST3, одна Mistral, 5 ответов",
+     "systems": [
+      [
+       "M0t"
+      ],
+      [
+       "M1t"
+      ]
+     ]
+    },
+    "st3_four": {
+     "subtask": 3,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST3, одна Mistral, четыре адаптера",
+     "systems": [
+      [
+       "M0t",
+       "M1t",
+       "M0",
+       "M1"
+      ]
+     ]
+    },
+    "st3_all": {
+     "subtask": 3,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST3, эксперимент 07",
+     "systems": [
+      [
+       "M0",
+       "M1",
+       "G0",
+       "G1",
+       "M0t",
+       "M1t",
+       "G0t",
+       "G1t"
+      ]
+     ]
+    }
+   },
+   "main_groups": {
+    "st2_single": "PAI, rus ST2",
+    "st3_single": "PAI, rus ST3"
+   },
+   "exp07_groups": [
+    "st2_all",
+    "st3_all"
+   ],
+   "comparisons": [
+    {
+     "question": "Цена отказа от ансамбля, ST2",
+     "new": "st2_single",
+     "base": "st2_all"
+    },
+    {
+     "question": "Цена отказа от ансамбля, ST3",
+     "new": "st3_single",
+     "base": "st3_all"
+    },
+    {
+     "question": "Можно ли обойтись пятью ответами, ST2",
+     "new": "st2_five",
+     "base": "st2_single"
+    },
+    {
+     "question": "Можно ли обойтись пятью ответами, ST3",
+     "new": "st3_five",
+     "base": "st3_single"
+    },
+    {
+     "question": "Помогают ли ещё три адаптера, ST2",
+     "new": "st2_four",
+     "base": "st2_single"
+    },
+    {
+     "question": "Помогают ли ещё три адаптера, ST3",
+     "new": "st3_four",
+     "base": "st3_single"
+    }
+   ]
+  },
+  "exp06": {
+   "lang": "rus",
+   "domain": "restaurant",
+   "official_repo": "external/DimABSA2026",
+   "official_commit": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
+   "n_sentences": {
+    "dev": 48,
+    "test": 630
+   },
+   "n_answers": 15,
+   "sources": {
+    "2": {
+     "config": "experiments/04_mistral_gemma_ensemble_st2/config.json",
+     "metrics": "experiments/04_mistral_gemma_ensemble_st2/metrics.json",
+     "runs_dir": "experiments/03_mistral_gemma_train_only_st2/runs",
+     "main_group": "st2_exp04",
+     "models": {
+      "M0": "M0",
+      "M1": "M1",
+      "G0": "G0",
+      "G1": "G1"
+     }
+    },
+    "3": {
+     "config": "experiments/05_mistral_gemma_ensemble_st3/config.json",
+     "metrics": "experiments/05_mistral_gemma_ensemble_st3/metrics.json",
+     "runs_dir": "experiments/05_mistral_gemma_ensemble_st3/runs",
+     "main_group": "st3_exp05",
+     "models": {
+      "M0": "M0t",
+      "M1": "M1t",
+      "G0": "G0t",
+      "G1": "G1t"
+     }
+    }
+   },
+   "groups": {
+    "st2_single": {
+     "subtask": 2,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST2, главная: одна Mistral",
+     "systems": [
+      [
+       "M0"
+      ],
+      [
+       "M1"
+      ]
+     ]
+    },
+    "st2_five": {
+     "subtask": 2,
+     "vote": "pair",
+     "n_answers": 5,
+     "title": "ST2, одна Mistral, 5 ответов",
+     "systems": [
+      [
+       "M0"
+      ],
+      [
+       "M1"
+      ]
+     ]
+    },
+    "st2_four": {
+     "subtask": 2,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST2, одна Mistral, четыре адаптера",
+     "systems": [
+      [
+       "M0",
+       "M1",
+       "M0t",
+       "M1t"
+      ]
+     ]
+    },
+    "st2_all": {
+     "subtask": 2,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST2, эксперимент 07",
+     "systems": [
+      [
+       "M0",
+       "M1",
+       "G0",
+       "G1",
+       "M0t",
+       "M1t",
+       "G0t",
+       "G1t"
+      ]
+     ]
+    },
+    "st3_single": {
+     "subtask": 3,
+     "vote": "tuple",
+     "n_answers": 15,
+     "title": "ST3, главная: одна Mistral",
+     "systems": [
+      [
+       "M0t"
+      ],
+      [
+       "M1t"
+      ]
+     ]
+    },
+    "st3_five": {
+     "subtask": 3,
+     "vote": "tuple",
+     "n_answers": 5,
+     "title": "ST3, одна Mistral, 5 ответов",
+     "systems": [
+      [
+       "M0t"
+      ],
+      [
+       "M1t"
+      ]
+     ]
+    },
+    "st3_four": {
+     "subtask": 3,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST3, одна Mistral, четыре адаптера",
+     "systems": [
+      [
+       "M0t",
+       "M1t",
+       "M0",
+       "M1"
+      ]
+     ]
+    },
+    "st3_all": {
+     "subtask": 3,
+     "vote": "pair",
+     "n_answers": 15,
+     "title": "ST3, эксперимент 07",
+     "systems": [
+      [
+       "M0",
+       "M1",
+       "G0",
+       "G1",
+       "M0t",
+       "M1t",
+       "G0t",
+       "G1t"
+      ]
+     ]
+    }
+   },
+   "comparisons": [
+    {
+     "question": "Цена отказа от ансамбля, ST2",
+     "new": "st2_single",
+     "base": "st2_all"
+    },
+    {
+     "question": "Цена отказа от ансамбля, ST3",
+     "new": "st3_single",
+     "base": "st3_all"
+    },
+    {
+     "question": "Можно ли обойтись пятью ответами, ST2",
+     "new": "st2_five",
+     "base": "st2_single"
+    },
+    {
+     "question": "Можно ли обойтись пятью ответами, ST3",
+     "new": "st3_five",
+     "base": "st3_single"
+    },
+    {
+     "question": "Помогают ли ещё три адаптера, ST2",
+     "new": "st2_four",
+     "base": "st2_single"
+    },
+    {
+     "question": "Помогают ли ещё три адаптера, ST3",
+     "new": "st3_four",
+     "base": "st3_single"
+    }
+   ],
+   "shift_min_se_ratio": 3,
+   "n_boot": 10000,
+   "bootstrap_seed_dev": 2026,
+   "bootstrap_seed_test": 2027,
+   "references_percent": {
+    "PAI, rus ST2": 57.93,
+    "PAI, rus ST3": 55.99,
+    "PALI, rus ST3": 54.96
+   }
+  }
+ },
+ "inputs": {
+  "config_sha256": "23a9d258ecf820d2bcb86fe388d8ec2f26536b3419b5b55992f1d6eb191d5b82",
+  "official_commit": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
+  "runs": {
+   "M0": {
+    "model_key": "mistral-small-3.2-24b",
+    "seed": 0,
+    "n_samples": 30,
+    "gen_seed": 100,
+    "sha256": {
+     "config.json": "69d1c2db7c09004981e9702208a772bef80f8231791ed52037369dac0a723797",
+     "train_meta.json": "bcfdbaf145a7c5eeac8a83c1e2830e10aaeb0dd870edc2557a0db50ac2ec480d",
+     "parsed_answers_dev.jsonl": "a2041ae21f121a8a9e5d4303647800fdb96e24ebd4e1bff9111fef6d0d6f8201",
+     "parsed_answers_test.jsonl": "48d86bd0372506beac238265b788791f64be48abdf3e2123bf322a3e12ddb703"
+    }
+   },
+   "M1": {
+    "model_key": "mistral-small-3.2-24b",
+    "seed": 1,
+    "n_samples": 30,
+    "gen_seed": 101,
+    "sha256": {
+     "config.json": "5e848d7234c98223f7f170d7613c8cde3f2bf8dba10080449a659bd68a62c55e",
+     "train_meta.json": "00a1d9d0865b404aac459c6d65bfe56af4b1bb4ca2924659157b040c1f404e12",
+     "parsed_answers_dev.jsonl": "84a387ed3699e2cb1fd74e6be6dd0ef969a7ea058820ba864589af3a4b60330f",
+     "parsed_answers_test.jsonl": "4e9eb16bb090adc87236d9af1354d7a99048465331cb7e3f3d854ea8eb295a37"
+    }
+   },
+   "G0": {
+    "model_key": "gemma-3-27b",
+    "seed": 0,
+    "n_samples": 15,
+    "gen_seed": 200,
+    "sha256": {
+     "config.json": "0f75f1001cf03b434a11757b6540dffa0bb51cd42fd691fd1573a8baeb7fcaa5",
+     "train_meta.json": "63f5024801a7bd67f16180be1e428295d609bfbbfb687e908966edda6e7617d0",
+     "parsed_answers_dev.jsonl": "14ada5425493f67a1ccf0a91a28d5fc6fff183d91725be82e15e60b1d14ad885",
+     "parsed_answers_test.jsonl": "2a5aad880b93de83ef859a75c95f56feec5e1ec44c2ebe5e8afda3a55880c547"
+    }
+   },
+   "G1": {
+    "model_key": "gemma-3-27b",
+    "seed": 1,
+    "n_samples": 15,
+    "gen_seed": 201,
+    "sha256": {
+     "config.json": "beb196223a03699eee671ddf9ceb93f32f1ee0ca19411b56ae01e58aee884d92",
+     "train_meta.json": "9df98d3027317bc02d7812dbc5ea49480afec3f313e677b87607541a7da7fbe4",
+     "parsed_answers_dev.jsonl": "640abb0dfca3fb59c79ff5a1cb3b11ab5b3f947820e44a7b3df954fd075ca4f9",
+     "parsed_answers_test.jsonl": "fc8625a12795426f548ffa29340f3eebeac5d11b6200cd63bea172e1c33ecb3e"
+    }
+   },
+   "M0t": {
+    "model_key": "mistral-small-3.2-24b",
+    "seed": 0,
+    "n_samples": 15,
+    "gen_seed": 300,
+    "sha256": {
+     "config.json": "35998f1fcb862e0f03f525a4bd5cb9e36f7855cdb611cf2e0196458d3dd9383f",
+     "train_meta.json": "47dd3ca4b9a7d43c8fd9ff5ef4b932780e2a104dfdc1c7218901ee4786cd4a77",
+     "parsed_answers_dev.jsonl": "c52ad11b9ec852722183b50e4d9ee2cbddec4ed2ae1a9927b0d91a164d78fcda",
+     "parsed_answers_test.jsonl": "73e0605948e2ae9a5e9bf3fafd94c7bd70ccfc8504c5c2f544c9b9de749eacfc"
+    }
+   },
+   "M1t": {
+    "model_key": "mistral-small-3.2-24b",
+    "seed": 1,
+    "n_samples": 15,
+    "gen_seed": 301,
+    "sha256": {
+     "config.json": "4f5b3622d0e65cae3fa6444fe18ddad57338cf0c3421cffc80590fdf2b09e7cf",
+     "train_meta.json": "d63dbf7fe6bb827e3d50912d3fc4077e4e7a5b6c607841dced0b14b12b0cb8af",
+     "parsed_answers_dev.jsonl": "2c54a28067191e44cd2622ff53cfe2472ee8058573eb5c7c6793a6a4d9dc3b6b",
+     "parsed_answers_test.jsonl": "2da6c764f4d41eca1537371bcc8dee36b9911557d594e06275d0d6c872082169"
+    }
+   },
+   "G0t": {
+    "model_key": "gemma-3-27b",
+    "seed": 0,
+    "n_samples": 15,
+    "gen_seed": 400,
+    "sha256": {
+     "config.json": "9f98ec64a83ac03243d575f5a17670b277260cfa6a1008c6c80e4c71c2b30f62",
+     "train_meta.json": "5472bd4ca56201aa7f820380a5f8ce862189a98305dbed5384e9eccbb914e825",
+     "parsed_answers_dev.jsonl": "898cdaf42b49d4fbd6226ec1c755512337e39257fd3b614edfcdc30712f4a642",
+     "parsed_answers_test.jsonl": "5275e8e43d6bb67383a6d8d68534d75720e5759740c23236dc68483874871b12"
+    }
+   },
+   "G1t": {
+    "model_key": "gemma-3-27b",
+    "seed": 1,
+    "n_samples": 15,
+    "gen_seed": 401,
+    "sha256": {
+     "config.json": "be73f3d87f6ce504d938507abc992ccb5c4e720614f5677c45141944af9101b5",
+     "train_meta.json": "19ca1f2e14f183b76778ca7702c9c6da20546fff7849d2610949fa572d6c02bf",
+     "parsed_answers_dev.jsonl": "8d0df9ff94e7165c83ef0f8eb75df2aceac483b63f8ad5a1a9914c98d6506ab9",
+     "parsed_answers_test.jsonl": "119d2a92096ca25afefc5aa5bd5013a6f4aaf3b3758852b47540b4c7e49fb573"
+    }
+   }
+  },
+  "previous": {
+   "st2": {
+    "config_sha256": "ccdc3ed6fefac2d7cfb0ef2aed00d300d19401e1cfd70cecb649806693377d55",
+    "metrics_sha256": "5288953e8a454dbe96be0841d100c6a4e3ba56adef501ad91baef549f0013c2a",
+    "decisions_sha256": "682890bec5f7a7696610ca9496cc5b79c524477b94196c1a578dd4fb3fb71032"
+   },
+   "st3": {
+    "config_sha256": "75aacb4e4bc04cb5c1b5c370f9b657c088641c08d6e4abee497ba0387290c05d",
+    "metrics_sha256": "f71894de01cb4cb313b41801de6c203448b9c7a0aab04495c67de3aec7dc4f85",
+    "decisions_sha256": "a6616ab2abc7097f3a9e8769565b199392bc2957127c1dbb07e62e97175c59a8"
+   }
+  },
+  "exp06": {
+   "config_sha256": "99131a6d57fdede616a759272cbafcd2c90a45d5d8e2b39b777ddb86b2bbc897"
+  },
+  "exp07": {
+   "decisions_sha256": "3c6d20a41bfde26bc689137583fae97f51abdf7078eb47508001c8b4aed16a5a",
+   "metrics_sha256": "f2fc621940459c5676178b88a2a4587d383c61e9f3540365dfbc5bd3cdd7258f"
+  }
+ },
+ "decisions": {
+  "st2_single_0": {
+   "valence": {
+    "b": 0.43207796,
+    "n_pairs": 69,
+    "se": 0.05086094,
+    "n_reviews": 36,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.03989933,
+    "n_pairs": 69,
+    "se": 0.09806871,
+    "n_reviews": 36,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.58453572,
+    "both": 0.61633758
+   }
+  },
+  "st2_single_1": {
+   "valence": {
+    "b": 0.437079,
+    "n_pairs": 74,
+    "se": 0.04553246,
+    "n_reviews": 38,
+    "apply": true
+   },
+   "arousal": {
+    "b": 0.96257371,
+    "n_pairs": 74,
+    "se": 0.09448824,
+    "n_reviews": 38,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.62283377,
+    "both": 0.6548172
+   }
+  },
+  "st2_five_0": {
+   "valence": {
+    "b": 0.41994286,
+    "n_pairs": 70,
+    "se": 0.0503554,
+    "n_reviews": 38,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.02194762,
+    "n_pairs": 70,
+    "se": 0.1065928,
+    "n_reviews": 38,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.58865365,
+    "both": 0.61855315
+   }
+  },
+  "st2_five_1": {
+   "valence": {
+    "b": 0.43248592,
+    "n_pairs": 71,
+    "se": 0.04426923,
+    "n_reviews": 38,
+    "apply": true
+   },
+   "arousal": {
+    "b": 0.97001643,
+    "n_pairs": 71,
+    "se": 0.08900521,
+    "n_reviews": 38,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.61281848,
+    "both": 0.64447739
+   }
+  },
+  "st2_four": {
+   "valence": {
+    "b": 0.42309602,
+    "n_pairs": 70,
+    "se": 0.04630571,
+    "n_reviews": 36,
+    "apply": true
+   },
+   "arousal": {
+    "b": 0.99717979,
+    "n_pairs": 70,
+    "se": 0.07933553,
+    "n_reviews": 36,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.61349352,
+    "both": 0.64721708
+   }
+  },
+  "st2_all": {
+   "valence": {
+    "b": 0.40357978,
+    "n_pairs": 68,
+    "se": 0.04544176,
+    "n_reviews": 37,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.00099391,
+    "n_pairs": 68,
+    "se": 0.0852059,
+    "n_reviews": 37,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.61128919,
+    "arousal": 0.6372093,
+    "both": 0.64631561
+   }
+  },
+  "st3_single_0": {
+   "valence": {
+    "b": 0.44842569,
+    "n_pairs": 66,
+    "se": 0.04695635,
+    "n_reviews": 34,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.05462352,
+    "n_pairs": 66,
+    "se": 0.09609147,
+    "n_reviews": 34,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.55836553,
+    "both": 0.59092638
+   }
+  },
+  "st3_single_1": {
+   "valence": {
+    "b": 0.41146629,
+    "n_pairs": 67,
+    "se": 0.05277531,
+    "n_reviews": 34,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.0270978,
+    "n_pairs": 67,
+    "se": 0.08284803,
+    "n_reviews": 34,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.57232487,
+    "both": 0.60344106
+   }
+  },
+  "st3_five_0": {
+   "valence": {
+    "b": 0.40134392,
+    "n_pairs": 63,
+    "se": 0.04729157,
+    "n_reviews": 34,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.02380423,
+    "n_pairs": 63,
+    "se": 0.10085037,
+    "n_reviews": 34,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.54281315,
+    "both": 0.57288595
+   }
+  },
+  "st3_five_1": {
+   "valence": {
+    "b": 0.42182598,
+    "n_pairs": 68,
+    "se": 0.05323888,
+    "n_reviews": 34,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.06148529,
+    "n_pairs": 68,
+    "se": 0.08710275,
+    "n_reviews": 34,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.56308616,
+    "both": 0.59398881
+   }
+  },
+  "st3_four": {
+   "valence": {
+    "b": 0.40784104,
+    "n_pairs": 65,
+    "se": 0.04603554,
+    "n_reviews": 33,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.03302462,
+    "n_pairs": 65,
+    "se": 0.0812224,
+    "n_reviews": 33,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.56942564,
+    "both": 0.60185392
+   }
+  },
+  "st3_all": {
+   "valence": {
+    "b": 0.40472125,
+    "n_pairs": 64,
+    "se": 0.0449471,
+    "n_reviews": 35,
+    "apply": true
+   },
+   "arousal": {
+    "b": 1.05425643,
+    "n_pairs": 64,
+    "se": 0.08407419,
+    "n_reviews": 35,
+    "apply": true
+   },
+   "dev_cF1": {
+    "without_shift": 0.57409177,
+    "arousal": 0.60058547,
+    "both": 0.60955002
+   }
+  }
+ },
+ "test": {
+  "groups": {
+   "st2_single": {
+    "systems": [
+     "st2_single_0",
+     "st2_single_1"
+    ],
+    "without_shift": {
+     "cF1": 0.563945,
+     "ci_low": 0.53840662,
+     "ci_high": 0.58949551,
+     "cPrecision": 0.55990106,
+     "cRecall": 0.56805362
+    },
+    "both": {
+     "cF1": 0.59333644,
+     "ci_low": 0.56567509,
+     "ci_high": 0.62033432,
+     "cPrecision": 0.58908281,
+     "cRecall": 0.59765808
+    }
+   },
+   "st2_five": {
+    "systems": [
+     "st2_five_0",
+     "st2_five_1"
+    ],
+    "without_shift": {
+     "cF1": 0.56014111,
+     "ci_low": 0.53489456,
+     "ci_high": 0.5852392,
+     "cPrecision": 0.55349042,
+     "cRecall": 0.56696376
+    },
+    "both": {
+     "cF1": 0.58898491,
+     "ci_low": 0.56165006,
+     "ci_high": 0.61538527,
+     "cPrecision": 0.58198972,
+     "cRecall": 0.59616102
+    }
+   },
+   "st2_four": {
+    "systems": [
+     "st2_four"
+    ],
+    "without_shift": {
+     "cF1": 0.58236992,
+     "ci_low": 0.55671312,
+     "ci_high": 0.60864611,
+     "cPrecision": 0.59392488,
+     "cRecall": 0.57125599
+    },
+    "both": {
+     "cF1": 0.6141812,
+     "ci_low": 0.58632798,
+     "ci_high": 0.64241432,
+     "cPrecision": 0.62636733,
+     "cRecall": 0.60246018
+    }
+   },
+   "st2_all": {
+    "systems": [
+     "st2_all"
+    ],
+    "without_shift": {
+     "cF1": 0.60026479,
+     "ci_low": 0.57400445,
+     "ci_high": 0.62599354,
+     "cPrecision": 0.6280502,
+     "cRecall": 0.57483373
+    },
+    "both": {
+     "cF1": 0.63046438,
+     "ci_low": 0.60207995,
+     "ci_high": 0.65771395,
+     "cPrecision": 0.65964768,
+     "cRecall": 0.60375387
+    }
+   },
+   "st3_single": {
+    "systems": [
+     "st3_single_0",
+     "st3_single_1"
+    ],
+    "without_shift": {
+     "cF1": 0.5383843,
+     "ci_low": 0.51186891,
+     "ci_high": 0.56514596,
+     "cPrecision": 0.54556861,
+     "cRecall": 0.53140284
+    },
+    "both": {
+     "cF1": 0.56883981,
+     "ci_low": 0.54031698,
+     "ci_high": 0.59701007,
+     "cPrecision": 0.57643121,
+     "cRecall": 0.56146279
+    }
+   },
+   "st3_five": {
+    "systems": [
+     "st3_five_0",
+     "st3_five_1"
+    ],
+    "without_shift": {
+     "cF1": 0.52967012,
+     "ci_low": 0.50400861,
+     "ci_high": 0.55526611,
+     "cPrecision": 0.53090027,
+     "cRecall": 0.52846442
+    },
+    "both": {
+     "cF1": 0.55826864,
+     "ci_low": 0.5305117,
+     "ci_high": 0.58501679,
+     "cPrecision": 0.55956308,
+     "cRecall": 0.55699994
+    }
+   },
+   "st3_four": {
+    "systems": [
+     "st3_four"
+    ],
+    "without_shift": {
+     "cF1": 0.53763368,
+     "ci_low": 0.5113459,
+     "ci_high": 0.56407758,
+     "cPrecision": 0.54830101,
+     "cRecall": 0.52737349
+    },
+    "both": {
+     "cF1": 0.56698288,
+     "ci_low": 0.53863939,
+     "ci_high": 0.5951961,
+     "cPrecision": 0.57823254,
+     "cRecall": 0.5561626
+    }
+   },
+   "st3_all": {
+    "systems": [
+     "st3_all"
+    ],
+    "without_shift": {
+     "cF1": 0.54605874,
+     "ci_low": 0.51891338,
+     "ci_high": 0.57295654,
+     "cPrecision": 0.57133502,
+     "cRecall": 0.52292419
+    },
+    "both": {
+     "cF1": 0.5738229,
+     "ci_low": 0.54470108,
+     "ci_high": 0.60277382,
+     "cPrecision": 0.60038434,
+     "cRecall": 0.54951208
+    }
+   }
+  },
+  "systems": {
+   "st2_single_0": {
+    "without_shift": {
+     "cF1": 0.57221428,
+     "ci_low": 0.54433658,
+     "ci_high": 0.59969774,
+     "cPrecision": 0.56685647,
+     "cRecall": 0.57767434
+    },
+    "both": {
+     "cF1": 0.60155264,
+     "ci_low": 0.5715671,
+     "ci_high": 0.6304058,
+     "cPrecision": 0.59592012,
+     "cRecall": 0.60729265
+    }
+   },
+   "st2_single_1": {
+    "without_shift": {
+     "cF1": 0.55567573,
+     "ci_low": 0.53016189,
+     "ci_high": 0.58152226,
+     "cPrecision": 0.55294565,
+     "cRecall": 0.5584329
+    },
+    "both": {
+     "cF1": 0.58512024,
+     "ci_low": 0.55776872,
+     "ci_high": 0.61227391,
+     "cPrecision": 0.5822455,
+     "cRecall": 0.58802351
+    }
+   },
+   "st2_five_0": {
+    "without_shift": {
+     "cF1": 0.56628755,
+     "ci_low": 0.53850784,
+     "ci_high": 0.59412973,
+     "cPrecision": 0.56119351,
+     "cRecall": 0.57147492
+    },
+    "both": {
+     "cF1": 0.59474865,
+     "ci_low": 0.56495094,
+     "ci_high": 0.62359775,
+     "cPrecision": 0.58939858,
+     "cRecall": 0.60019672
+    }
+   },
+   "st2_five_1": {
+    "without_shift": {
+     "cF1": 0.55399466,
+     "ci_low": 0.52818161,
+     "ci_high": 0.57990545,
+     "cPrecision": 0.54578733,
+     "cRecall": 0.56245259
+    },
+    "both": {
+     "cF1": 0.58322117,
+     "ci_low": 0.55580509,
+     "ci_high": 0.61060929,
+     "cPrecision": 0.57458086,
+     "cRecall": 0.59212531
+    }
+   },
+   "st2_four": {
+    "without_shift": {
+     "cF1": 0.58236992,
+     "ci_low": 0.55671312,
+     "ci_high": 0.60864611,
+     "cPrecision": 0.59392488,
+     "cRecall": 0.57125599
+    },
+    "both": {
+     "cF1": 0.6141812,
+     "ci_low": 0.58632798,
+     "ci_high": 0.64241432,
+     "cPrecision": 0.62636733,
+     "cRecall": 0.60246018
+    }
+   },
+   "st2_all": {
+    "without_shift": {
+     "cF1": 0.60026479,
+     "ci_low": 0.57400445,
+     "ci_high": 0.62599354,
+     "cPrecision": 0.6280502,
+     "cRecall": 0.57483373
+    },
+    "both": {
+     "cF1": 0.63046438,
+     "ci_low": 0.60207995,
+     "ci_high": 0.65771395,
+     "cPrecision": 0.65964768,
+     "cRecall": 0.60375387
+    }
+   },
+   "st3_single_0": {
+    "without_shift": {
+     "cF1": 0.5397488,
+     "ci_low": 0.51354403,
+     "ci_high": 0.56563641,
+     "cPrecision": 0.54478533,
+     "cRecall": 0.53480453
+    },
+    "both": {
+     "cF1": 0.57011366,
+     "ci_low": 0.54181807,
+     "ci_high": 0.59781882,
+     "cPrecision": 0.57543354,
+     "cRecall": 0.56489125
+    }
+   },
+   "st3_single_1": {
+    "without_shift": {
+     "cF1": 0.5370198,
+     "ci_low": 0.50745092,
+     "ci_high": 0.56640459,
+     "cPrecision": 0.54635189,
+     "cRecall": 0.52800114
+    },
+    "both": {
+     "cF1": 0.56756596,
+     "ci_low": 0.53584556,
+     "ci_high": 0.59907217,
+     "cPrecision": 0.57742888,
+     "cRecall": 0.55803432
+    }
+   },
+   "st3_five_0": {
+    "without_shift": {
+     "cF1": 0.52793464,
+     "ci_low": 0.50251723,
+     "ci_high": 0.55326018,
+     "cPrecision": 0.5314052,
+     "cRecall": 0.52450911
+    },
+    "both": {
+     "cF1": 0.55593887,
+     "ci_low": 0.52866282,
+     "ci_high": 0.5825716,
+     "cPrecision": 0.55959354,
+     "cRecall": 0.55233164
+    }
+   },
+   "st3_five_1": {
+    "without_shift": {
+     "cF1": 0.53140561,
+     "ci_low": 0.50258437,
+     "ci_high": 0.56028929,
+     "cPrecision": 0.53039533,
+     "cRecall": 0.53241974
+    },
+    "both": {
+     "cF1": 0.5605984,
+     "ci_low": 0.52959139,
+     "ci_high": 0.59142696,
+     "cPrecision": 0.55953262,
+     "cRecall": 0.56166824
+    }
+   },
+   "st3_four": {
+    "without_shift": {
+     "cF1": 0.53763368,
+     "ci_low": 0.5113459,
+     "ci_high": 0.56407758,
+     "cPrecision": 0.54830101,
+     "cRecall": 0.52737349
+    },
+    "both": {
+     "cF1": 0.56698288,
+     "ci_low": 0.53863939,
+     "ci_high": 0.5951961,
+     "cPrecision": 0.57823254,
+     "cRecall": 0.5561626
+    }
+   },
+   "st3_all": {
+    "without_shift": {
+     "cF1": 0.54605874,
+     "ci_low": 0.51891338,
+     "ci_high": 0.57295654,
+     "cPrecision": 0.57133502,
+     "cRecall": 0.52292419
+    },
+    "both": {
+     "cF1": 0.5738229,
+     "ci_low": 0.54470108,
+     "ci_high": 0.60277382,
+     "cPrecision": 0.60038434,
+     "cRecall": 0.54951208
+    }
+   }
+  },
+  "comparisons": [
+   {
+    "question": "Цена отказа от ансамбля, ST2",
+    "new": "st2_single",
+    "base": "st2_all",
+    "without_shift": {
+     "new": 0.563945,
+     "base": 0.60026479,
+     "diff": -0.03631979,
+     "ci_low": -0.05213542,
+     "ci_high": -0.02056016
+    },
+    "both": {
+     "new": 0.59333644,
+     "base": 0.63046438,
+     "diff": -0.03712794,
+     "ci_low": -0.0539893,
+     "ci_high": -0.02064614
+    }
+   },
+   {
+    "question": "Цена отказа от ансамбля, ST3",
+    "new": "st3_single",
+    "base": "st3_all",
+    "without_shift": {
+     "new": 0.5383843,
+     "base": 0.54605874,
+     "diff": -0.00767445,
+     "ci_low": -0.02293306,
+     "ci_high": 0.00771361
+    },
+    "both": {
+     "new": 0.56883981,
+     "base": 0.5738229,
+     "diff": -0.00498308,
+     "ci_low": -0.02108203,
+     "ci_high": 0.0110028
+    }
+   },
+   {
+    "question": "Можно ли обойтись пятью ответами, ST2",
+    "new": "st2_five",
+    "base": "st2_single",
+    "without_shift": {
+     "new": 0.56014111,
+     "base": 0.563945,
+     "diff": -0.0038039,
+     "ci_low": -0.00969746,
+     "ci_high": 0.00219681
+    },
+    "both": {
+     "new": 0.58898491,
+     "base": 0.59333644,
+     "diff": -0.00435153,
+     "ci_low": -0.01043857,
+     "ci_high": 0.00188749
+    }
+   },
+   {
+    "question": "Можно ли обойтись пятью ответами, ST3",
+    "new": "st3_five",
+    "base": "st3_single",
+    "without_shift": {
+     "new": 0.52967012,
+     "base": 0.5383843,
+     "diff": -0.00871418,
+     "ci_low": -0.01465305,
+     "ci_high": -0.0028905
+    },
+    "both": {
+     "new": 0.55826864,
+     "base": 0.56883981,
+     "diff": -0.01057118,
+     "ci_low": -0.01687455,
+     "ci_high": -0.00443484
+    }
+   },
+   {
+    "question": "Помогают ли ещё три адаптера, ST2",
+    "new": "st2_four",
+    "base": "st2_single",
+    "without_shift": {
+     "new": 0.58236992,
+     "base": 0.563945,
+     "diff": 0.01842492,
+     "ci_low": 0.00849453,
+     "ci_high": 0.02885718
+    },
+    "both": {
+     "new": 0.6141812,
+     "base": 0.59333644,
+     "diff": 0.02084476,
+     "ci_low": 0.01027414,
+     "ci_high": 0.03210315
+    }
+   },
+   {
+    "question": "Помогают ли ещё три адаптера, ST3",
+    "new": "st3_four",
+    "base": "st3_single",
+    "without_shift": {
+     "new": 0.53763368,
+     "base": 0.5383843,
+     "diff": -0.00075062,
+     "ci_low": -0.01012409,
+     "ci_high": 0.00897973
+    },
+    "both": {
+     "new": 0.56698288,
+     "base": 0.56883981,
+     "diff": -0.00185693,
+     "ci_low": -0.01192248,
+     "ci_high": 0.0087295
+    }
+   }
+  ]
+ }
+}
