@@ -1,0 +1,30 @@
+[
+  {
+    "candidate": "all",
+    "fold": 0,
+    "seed": 42,
+    "score": 0.9373092688799343,
+    "epoch": 7
+  },
+  {
+    "candidate": "translated",
+    "fold": 0,
+    "seed": 42,
+    "score": 1.0604670359418207,
+    "epoch": 8
+  },
+  {
+    "candidate": "all",
+    "fold": 1,
+    "seed": 42,
+    "score": 1.0598684837518197,
+    "epoch": 7
+  },
+  {
+    "candidate": "translated",
+    "fold": 1,
+    "seed": 42,
+    "score": 1.087948043061996,
+    "epoch": 10
+  }
+]

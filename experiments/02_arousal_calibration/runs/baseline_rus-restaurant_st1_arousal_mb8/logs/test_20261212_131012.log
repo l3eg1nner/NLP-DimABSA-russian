@@ -1,0 +1,5 @@
+test baseline rus_restaurant raw: 1.3580
+test baseline rus_restaurant linear: 1.3278
+test baseline rus_restaurant shift: 1.2289
+test baseline rus_restaurant selected: 1.2289
+test baseline rus_restaurant sinkhorn: 1.3755

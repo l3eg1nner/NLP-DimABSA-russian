@@ -1,0 +1,489 @@
+{
+  "selected_model": "Qwen/Qwen3-8B",
+  "selected_method": "regression",
+  "selected_corpora": [
+    "eng_laptop",
+    "eng_restaurant",
+    "jpn_finance",
+    "jpn_hotel",
+    "rus_restaurant",
+    "ukr_restaurant",
+    "tat_restaurant",
+    "zho_finance",
+    "zho_laptop",
+    "zho_restaurant"
+  ],
+  "epochs": 7,
+  "reason": "Frozen backbone, data composition and seed sets",
+  "selected_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "groups": {
+    "ensemble_a": [
+      {
+        "config": {
+          "profile": "a100",
+          "device": "cuda",
+          "microbatch": 32,
+          "effective_batch": 32,
+          "eval_batch": 256,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen3-8B",
+          "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "method": "regression",
+          "seed": 42,
+          "epochs": 7,
+          "examples_per_epoch": null,
+          "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/seed42/checkpoints/step-006118/best",
+        "metrics": {
+          "epoch": 7,
+          "loss": 0.07382693328943095,
+          "global_step": 6118,
+          "examples": 27947,
+          "tokens": 1329386,
+          "seconds": 746.5859451509968,
+          "fallback": [
+            6.006771964620145,
+            6.276671659109796
+          ],
+          "trainable_parameters": 15343618
+        },
+        "id": "seed42"
+      },
+      {
+        "config": {
+          "profile": "a100",
+          "device": "cuda",
+          "microbatch": 32,
+          "effective_batch": 32,
+          "eval_batch": 256,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen3-8B",
+          "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "method": "regression",
+          "seed": 43,
+          "epochs": 7,
+          "examples_per_epoch": null,
+          "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/seed43/checkpoints/step-006118/best",
+        "metrics": {
+          "epoch": 7,
+          "loss": 0.06843151943499864,
+          "global_step": 6118,
+          "examples": 27947,
+          "tokens": 1329386,
+          "seconds": 744.9081012929964,
+          "fallback": [
+            6.006771964620145,
+            6.276671659109796
+          ],
+          "trainable_parameters": 15343618
+        },
+        "id": "seed43"
+      },
+      {
+        "config": {
+          "profile": "a100",
+          "device": "cuda",
+          "microbatch": 32,
+          "effective_batch": 32,
+          "eval_batch": 256,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen3-8B",
+          "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "method": "regression",
+          "seed": 44,
+          "epochs": 7,
+          "examples_per_epoch": null,
+          "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/seed44/checkpoints/step-006118/best",
+        "metrics": {
+          "epoch": 7,
+          "loss": 0.06947173927332945,
+          "global_step": 6118,
+          "examples": 27947,
+          "tokens": 1329386,
+          "seconds": 745.7399253299955,
+          "fallback": [
+            6.006771964620145,
+            6.276671659109796
+          ],
+          "trainable_parameters": 15343618
+        },
+        "id": "seed44"
+      }
+    ],
+    "ensemble_b": [
+      {
+        "config": {
+          "profile": "a100",
+          "device": "cuda",
+          "microbatch": 32,
+          "effective_batch": 32,
+          "eval_batch": 256,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen3-8B",
+          "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "method": "regression",
+          "seed": 45,
+          "epochs": 7,
+          "examples_per_epoch": null,
+          "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/seed45/checkpoints/step-006118/best",
+        "metrics": {
+          "epoch": 7,
+          "loss": 0.07115411195743658,
+          "global_step": 6118,
+          "examples": 27947,
+          "tokens": 1329386,
+          "seconds": 747.819393482001,
+          "fallback": [
+            6.006771964620145,
+            6.276671659109796
+          ],
+          "trainable_parameters": 15343618
+        },
+        "id": "seed45"
+      },
+      {
+        "config": {
+          "profile": "a100",
+          "device": "cuda",
+          "microbatch": 32,
+          "effective_batch": 32,
+          "eval_batch": 256,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen3-8B",
+          "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "method": "regression",
+          "seed": 46,
+          "epochs": 7,
+          "examples_per_epoch": null,
+          "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/seed46/checkpoints/step-006118/best",
+        "metrics": {
+          "epoch": 7,
+          "loss": 0.0706900153752324,
+          "global_step": 6118,
+          "examples": 27947,
+          "tokens": 1329386,
+          "seconds": 747.8682238690017,
+          "fallback": [
+            6.006771964620145,
+            6.276671659109796
+          ],
+          "trainable_parameters": 15343618
+        },
+        "id": "seed46"
+      },
+      {
+        "config": {
+          "profile": "a100",
+          "device": "cuda",
+          "microbatch": 32,
+          "effective_batch": 32,
+          "eval_batch": 256,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen3-8B",
+          "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "method": "regression",
+          "seed": 47,
+          "epochs": 7,
+          "examples_per_epoch": null,
+          "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/seed47/checkpoints/step-006118/best",
+        "metrics": {
+          "epoch": 7,
+          "loss": 0.06819661766656969,
+          "global_step": 6118,
+          "examples": 27947,
+          "tokens": 1329386,
+          "seconds": 747.5916913499968,
+          "fallback": [
+            6.006771964620145,
+            6.276671659109796
+          ],
+          "trainable_parameters": 15343618
+        },
+        "id": "seed47"
+      }
+    ]
+  },
+  "corpora": [
+    "rus_restaurant",
+    "ukr_restaurant",
+    "tat_restaurant"
+  ],
+  "policies": {
+    "ensemble_a": {
+      "bias": 0.6710361347391147,
+      "se": 0.08480224152323518,
+      "ci95": [
+        0.49858166447679203,
+        0.826052077310937
+      ],
+      "apply": true,
+      "n": 165,
+      "seed": 2026,
+      "fit_split": "rus DEV ST1 and ST2",
+      "overlapping_pairs": 0,
+      "transfer": {
+        "dev_to_dev2": {
+          "fit": {
+            "bias": 0.6627196955582731,
+            "se": 0.10602291605875093,
+            "ci95": [
+              0.4501518854742802,
+              0.8704039779939957
+            ],
+            "apply": true,
+            "n": 81,
+            "seed": 2026
+          },
+          "excluded": 15,
+          "raw": {
+            "RMSE_VA": 1.362394783243754,
+            "n": 69,
+            "RMSE_V": 0.7628565855588287,
+            "bias_V": 0.33864470173195366,
+            "PCC_V": 0.9206939368410849,
+            "RMSE_A": 1.1287911123318257,
+            "bias_A": 0.6516279674843315,
+            "PCC_A": 0.47585968829446534
+          },
+          "shift": {
+            "RMSE_VA": 1.196504727877705,
+            "n": 69,
+            "RMSE_V": 0.7628565855588287,
+            "bias_V": 0.33864470173195366,
+            "PCC_V": 0.9206939368410849,
+            "RMSE_A": 0.9217773015773529,
+            "bias_A": -0.011091728073941844,
+            "PCC_A": 0.47585968829446534
+          }
+        },
+        "dev2_to_dev": {
+          "fit": {
+            "bias": 0.6790555582349261,
+            "se": 0.12928681163956462,
+            "ci95": [
+              0.3990925258993151,
+              0.8994575674179398
+            ],
+            "apply": true,
+            "n": 84,
+            "seed": 2026
+          },
+          "excluded": 15,
+          "raw": {
+            "RMSE_VA": 1.1837552830394156,
+            "n": 66,
+            "RMSE_V": 0.5110469805548166,
+            "bias_V": 0.13209504199750496,
+            "PCC_V": 0.9599067463364223,
+            "RMSE_A": 1.0677581906918494,
+            "bias_A": 0.7202198762604684,
+            "PCC_A": 0.6589687252306539
+          },
+          "shift": {
+            "RMSE_VA": 0.9403480212355372,
+            "n": 66,
+            "RMSE_V": 0.5110469805548166,
+            "bias_V": 0.13209504199750496,
+            "PCC_V": 0.9599067463364223,
+            "RMSE_A": 0.7893575772154183,
+            "bias_A": 0.04116431802554262,
+            "PCC_A": 0.6589687252306541
+          }
+        }
+      },
+      "small_bias": false
+    },
+    "ensemble_b": {
+      "bias": 0.674987240666091,
+      "se": 0.09158890145869605,
+      "ci95": [
+        0.4844441854149919,
+        0.8419324086194063
+      ],
+      "apply": true,
+      "n": 165,
+      "seed": 2026,
+      "fit_split": "rus DEV ST1 and ST2",
+      "overlapping_pairs": 0,
+      "transfer": {
+        "dev_to_dev2": {
+          "fit": {
+            "bias": 0.6715243641731671,
+            "se": 0.1080476466845557,
+            "ci95": [
+              0.4591477148460207,
+              0.8803852158846958
+            ],
+            "apply": true,
+            "n": 81,
+            "seed": 2026
+          },
+          "excluded": 15,
+          "raw": {
+            "RMSE_VA": 1.4486665555711054,
+            "n": 69,
+            "RMSE_V": 0.8523570390795352,
+            "bias_V": 0.36598450170047037,
+            "PCC_V": 0.8965701786486614,
+            "RMSE_A": 1.1713762278456135,
+            "bias_A": 0.6581165314181415,
+            "PCC_A": 0.4423484873947538
+          },
+          "shift": {
+            "RMSE_VA": 1.2906189175289473,
+            "n": 69,
+            "RMSE_V": 0.8523570390795352,
+            "bias_V": 0.36598450170047037,
+            "PCC_V": 0.8965701786486614,
+            "RMSE_A": 0.9691154050035317,
+            "bias_A": -0.013407832755025412,
+            "PCC_A": 0.4423484873947538
+          }
+        },
+        "dev2_to_dev": {
+          "fit": {
+            "bias": 0.6783264429985532,
+            "se": 0.14348551300664378,
+            "ci95": [
+              0.36575388837580625,
+              0.9206741175578486
+            ],
+            "apply": true,
+            "n": 84,
+            "seed": 2026
+          },
+          "excluded": 15,
+          "raw": {
+            "RMSE_VA": 1.2040694968768697,
+            "n": 66,
+            "RMSE_V": 0.5366971816493618,
+            "bias_V": 0.12973673064299307,
+            "PCC_V": 0.9557629384871081,
+            "RMSE_A": 1.0778401961881687,
+            "bias_A": 0.7272342014312745,
+            "PCC_A": 0.6575363703462842
+          },
+          "shift": {
+            "RMSE_VA": 0.9608879947282347,
+            "n": 66,
+            "RMSE_V": 0.5366971816493618,
+            "bias_V": 0.12973673064299307,
+            "PCC_V": 0.9557629384871081,
+            "RMSE_A": 0.7970331697128294,
+            "bias_A": 0.04890775843272141,
+            "PCC_A": 0.6575363703462842
+          }
+        }
+      },
+      "small_bias": false
+    }
+  },
+  "identity": "ffd6cc3c368dc83e6b847bc57d10a5bdae98913dbd3cf146c4989dec7e5679ea"
+}

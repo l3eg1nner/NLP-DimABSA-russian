@@ -1,0 +1,70 @@
+Epoch 1/10 | batches 1/134 | optimizer steps 1
+Epoch 1/10 | batches 25/134 | optimizer steps 25
+Epoch 1/10 | batches 50/134 | optimizer steps 50
+Epoch 1/10 | batches 75/134 | optimizer steps 75
+Epoch 1/10 | batches 100/134 | optimizer steps 100
+Epoch 1/10 | batches 125/134 | optimizer steps 125
+{'epoch': 1, 'loss': 1.0247437736030867, 'global_step': 134, 'examples': 4258, 'tokens': 288293, 'seconds': 94.38048926100055, 'RMSE_VA': 1.8494119868469299, 'n': 152, 'RMSE_V': 1.313451595551922, 'bias_V': -0.08996995640219307, 'PCC_V': 0.7517964630887983, 'RMSE_A': 1.3019867907299287, 'bias_A': 0.14314094894810725, 'PCC_A': 0.13642038459880068, 'invalid': 0}
+Epoch 2/10 | batches 1/134 | optimizer steps 135
+Epoch 2/10 | batches 25/134 | optimizer steps 159
+Epoch 2/10 | batches 50/134 | optimizer steps 184
+Epoch 2/10 | batches 75/134 | optimizer steps 209
+Epoch 2/10 | batches 100/134 | optimizer steps 234
+Epoch 2/10 | batches 125/134 | optimizer steps 259
+{'epoch': 2, 'loss': 0.6017325932624588, 'global_step': 268, 'examples': 4258, 'tokens': 288293, 'seconds': 94.65445228099998, 'RMSE_VA': 1.5111325853301427, 'n': 152, 'RMSE_V': 0.98425004060353, 'bias_V': 0.0025335802864609896, 'PCC_V': 0.876061019189816, 'RMSE_A': 1.1466357521107173, 'bias_A': 0.5054723738369189, 'PCC_A': 0.49716470516171574, 'invalid': 0}
+Epoch 3/10 | batches 1/134 | optimizer steps 269
+Epoch 3/10 | batches 25/134 | optimizer steps 293
+Epoch 3/10 | batches 50/134 | optimizer steps 318
+Epoch 3/10 | batches 75/134 | optimizer steps 343
+Epoch 3/10 | batches 100/134 | optimizer steps 368
+Epoch 3/10 | batches 125/134 | optimizer steps 393
+{'epoch': 3, 'loss': 0.43246443496169257, 'global_step': 402, 'examples': 4258, 'tokens': 288293, 'seconds': 94.57345774699934, 'RMSE_VA': 1.363966469646024, 'n': 152, 'RMSE_V': 1.0070569830815777, 'bias_V': -0.04966204323057545, 'PCC_V': 0.8668286586212475, 'RMSE_A': 0.9199134541603733, 'bias_A': 0.116129422689739, 'PCC_A': 0.6381670966135277, 'invalid': 0}
+Epoch 4/10 | batches 1/134 | optimizer steps 403
+Epoch 4/10 | batches 25/134 | optimizer steps 427
+Epoch 4/10 | batches 50/134 | optimizer steps 452
+Epoch 4/10 | batches 75/134 | optimizer steps 477
+Epoch 4/10 | batches 100/134 | optimizer steps 502
+Epoch 4/10 | batches 125/134 | optimizer steps 527
+{'epoch': 4, 'loss': 0.33878425999726974, 'global_step': 536, 'examples': 4258, 'tokens': 288293, 'seconds': 94.22531020099996, 'RMSE_VA': 1.401907911284729, 'n': 152, 'RMSE_V': 1.0818839591305818, 'bias_V': -0.467118607380934, 'PCC_V': 0.8777998155567847, 'RMSE_A': 0.8915564428002577, 'bias_A': 0.15918795610729014, 'PCC_A': 0.6712148721205764, 'invalid': 0}
+Epoch 5/10 | batches 1/134 | optimizer steps 537
+Epoch 5/10 | batches 25/134 | optimizer steps 561
+Epoch 5/10 | batches 50/134 | optimizer steps 586
+Epoch 5/10 | batches 75/134 | optimizer steps 611
+Epoch 5/10 | batches 100/134 | optimizer steps 636
+Epoch 5/10 | batches 125/134 | optimizer steps 661
+{'epoch': 5, 'loss': 0.2695440047395627, 'global_step': 670, 'examples': 4258, 'tokens': 288293, 'seconds': 95.07313083899862, 'RMSE_VA': 1.4126511629756315, 'n': 152, 'RMSE_V': 1.1271586747934383, 'bias_V': -0.49077068959202685, 'PCC_V': 0.8892962180963355, 'RMSE_A': 0.8515260595509124, 'bias_A': 0.06640832599840663, 'PCC_A': 0.7016253524698067, 'invalid': 0}
+Epoch 6/10 | batches 1/134 | optimizer steps 671
+Epoch 6/10 | batches 25/134 | optimizer steps 695
+Epoch 6/10 | batches 50/134 | optimizer steps 720
+Epoch 6/10 | batches 75/134 | optimizer steps 745
+Epoch 6/10 | batches 100/134 | optimizer steps 770
+Epoch 6/10 | batches 125/134 | optimizer steps 795
+{'epoch': 6, 'loss': 0.2080553013668647, 'global_step': 804, 'examples': 4258, 'tokens': 288293, 'seconds': 94.65904621900154, 'RMSE_VA': 1.3237152901736313, 'n': 152, 'RMSE_V': 0.9338586024762635, 'bias_V': -0.08748280515587123, 'PCC_V': 0.8870647429672763, 'RMSE_A': 0.9381525888790911, 'bias_A': 0.27755898789355626, 'PCC_A': 0.6547424195682772, 'invalid': 0}
+Epoch 7/10 | batches 1/134 | optimizer steps 805
+Epoch 7/10 | batches 25/134 | optimizer steps 829
+Epoch 7/10 | batches 50/134 | optimizer steps 854
+Epoch 7/10 | batches 75/134 | optimizer steps 879
+Epoch 7/10 | batches 100/134 | optimizer steps 904
+Epoch 7/10 | batches 125/134 | optimizer steps 929
+{'epoch': 7, 'loss': 0.17111465215906957, 'global_step': 938, 'examples': 4258, 'tokens': 288293, 'seconds': 94.4191370160006, 'RMSE_VA': 1.2788002063212514, 'n': 152, 'RMSE_V': 0.9556030265843032, 'bias_V': -0.09027586783024305, 'PCC_V': 0.8840764329629643, 'RMSE_A': 0.8497957538551218, 'bias_A': -0.002820034529033502, 'PCC_A': 0.6959780465844512, 'invalid': 0}
+Epoch 8/10 | batches 1/134 | optimizer steps 939
+Epoch 8/10 | batches 25/134 | optimizer steps 963
+Epoch 8/10 | batches 50/134 | optimizer steps 988
+Epoch 8/10 | batches 75/134 | optimizer steps 1013
+Epoch 8/10 | batches 100/134 | optimizer steps 1038
+Epoch 8/10 | batches 125/134 | optimizer steps 1063
+{'epoch': 8, 'loss': 0.13378894652431142, 'global_step': 1072, 'examples': 4258, 'tokens': 288293, 'seconds': 94.75194198499958, 'RMSE_VA': 1.2799828242919054, 'n': 152, 'RMSE_V': 0.9375670875022469, 'bias_V': -0.11683894756384065, 'PCC_V': 0.8881697422041848, 'RMSE_A': 0.8713919823562968, 'bias_A': 0.13982049653404635, 'PCC_A': 0.686513832207157, 'invalid': 0}
+Epoch 9/10 | batches 1/134 | optimizer steps 1073
+Epoch 9/10 | batches 25/134 | optimizer steps 1097
+Epoch 9/10 | batches 50/134 | optimizer steps 1122
+Epoch 9/10 | batches 75/134 | optimizer steps 1147
+Epoch 9/10 | batches 100/134 | optimizer steps 1172
+Epoch 9/10 | batches 125/134 | optimizer steps 1197
+{'epoch': 9, 'loss': 0.10110694199394542, 'global_step': 1206, 'examples': 4258, 'tokens': 288293, 'seconds': 94.78754079700047, 'RMSE_VA': 1.2939587092757208, 'n': 152, 'RMSE_V': 0.9394843813648743, 'bias_V': -0.024711225218940223, 'PCC_V': 0.8861404079374702, 'RMSE_A': 0.8897742626542694, 'bias_A': 0.20464065125114037, 'PCC_A': 0.6817495405363786, 'invalid': 0}
+Epoch 10/10 | batches 1/134 | optimizer steps 1207
+Epoch 10/10 | batches 25/134 | optimizer steps 1231
+Epoch 10/10 | batches 50/134 | optimizer steps 1256
+Epoch 10/10 | batches 75/134 | optimizer steps 1281
+Epoch 10/10 | batches 100/134 | optimizer steps 1306
+Epoch 10/10 | batches 125/134 | optimizer steps 1331
+{'epoch': 10, 'loss': 0.08035631336100284, 'global_step': 1340, 'examples': 4258, 'tokens': 288293, 'seconds': 94.66484926500016, 'RMSE_VA': 1.2824149982460256, 'n': 152, 'RMSE_V': 0.9329972461832217, 'bias_V': 0.0016788449747520257, 'PCC_V': 0.8870836384813549, 'RMSE_A': 0.8798320102956463, 'bias_A': 0.1800958694909748, 'PCC_A': 0.686923040458923, 'invalid': 0}

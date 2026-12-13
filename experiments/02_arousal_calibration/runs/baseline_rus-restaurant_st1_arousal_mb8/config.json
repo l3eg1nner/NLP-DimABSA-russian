@@ -1,0 +1,51 @@
+{
+  "options": {
+    "models": [
+      "Qwen/Qwen2.5-7B",
+      "Qwen/Qwen3-8B"
+    ],
+    "model_revisions": {},
+    "corpora": [
+      "eng_laptop",
+      "eng_restaurant",
+      "jpn_finance",
+      "jpn_hotel",
+      "rus_restaurant",
+      "ukr_restaurant",
+      "tat_restaurant",
+      "zho_finance",
+      "zho_laptop",
+      "zho_restaurant"
+    ],
+    "epochs": 10,
+    "seeds": [
+      42
+    ],
+    "folds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "profile": "cpu",
+    "device": "cpu",
+    "effective_batch": 32,
+    "max_length": 128,
+    "checkpointing": true,
+    "checkpoint_interval_seconds": 1200,
+    "aggregate": "mean",
+    "reference": false,
+    "phase2": false,
+    "rdrop": false,
+    "pgd": false,
+    "mode": "full",
+    "microbatch": 2,
+    "eval_batch": 4
+  },
+  "dependencies": {
+    "1": "qwen2-5-7b_all_st1_train_only_seed42_mb8"
+  },
+  "dataset_revision": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
+  "code_revision": "c701fe60103189d6501a3772071c38eea40e9f95"
+}

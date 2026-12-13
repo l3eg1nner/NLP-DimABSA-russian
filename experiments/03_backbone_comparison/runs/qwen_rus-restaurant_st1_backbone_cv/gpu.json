@@ -1,0 +1,7 @@
+{
+  "profile": "a100",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "vram_bytes": 85094825984,
+  "cuda": "13.0",
+  "precision": "BF16 LoRA"
+}

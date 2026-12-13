@@ -1,0 +1,97 @@
+{
+  "selection": {
+    "selected_model": "Qwen/Qwen3-8B",
+    "selected_corpora": [
+      "eng_laptop",
+      "eng_restaurant",
+      "jpn_finance",
+      "jpn_hotel",
+      "rus_restaurant",
+      "ukr_restaurant",
+      "tat_restaurant",
+      "zho_finance",
+      "zho_laptop",
+      "zho_restaurant"
+    ],
+    "epochs": 7,
+    "reason": "Exploratory composition screen: translated must win both matched-budget folds",
+    "differences": [
+      {
+        "fold": 0,
+        "mean": 0.12315776706188641
+      },
+      {
+        "fold": 1,
+        "mean": 0.02807955931017636
+      }
+    ],
+    "cv_summary": {
+      "all": {
+        "mean": 0.998588876315877,
+        "sd": 0.08666245193280939
+      },
+      "translated": {
+        "mean": 1.0742075395019084,
+        "sd": 0.01943200648851184
+      }
+    }
+  },
+  "groups": {
+    "selected": [
+      {
+        "config": {
+          "profile": "a100",
+          "device": "cuda",
+          "microbatch": 32,
+          "effective_batch": 32,
+          "eval_batch": 256,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen3-8B",
+          "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "method": "regression",
+          "seed": 42,
+          "epochs": 7,
+          "examples_per_epoch": null,
+          "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/selected/checkpoints/step-006118/best",
+        "metrics": {
+          "epoch": 7,
+          "loss": 0.07382693328943095,
+          "global_step": 6118,
+          "examples": 27947,
+          "tokens": 1329386,
+          "seconds": 746.5859451509968,
+          "fallback": [
+            6.006771964620145,
+            6.276671659109796
+          ],
+          "trainable_parameters": 15343618
+        },
+        "id": "selected"
+      }
+    ]
+  },
+  "corpora": [
+    "rus_restaurant",
+    "ukr_restaurant",
+    "tat_restaurant"
+  ],
+  "identity": "65346ce09e52e150bfbe49ea1f16e7df9c4aead3c76db55d6bc819cdb977a3e6"
+}

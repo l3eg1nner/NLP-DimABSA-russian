@@ -1,0 +1,28 @@
+/content/venv_llm/lib/python3.13/site-packages/bitsandbytes/backends/cuda/ops.py:212: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(blocksize)
+/content/venv_llm/lib/python3.13/site-packages/bitsandbytes/backends/cuda/ops.py:464: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(blocksize)
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797027677.589227   47731 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1797027677.659154   47731 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797027680.857007   47731 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1797027680.857521   47731 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+`torch_dtype` is deprecated! Use `dtype` instead!
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]/content/venv_llm/lib/python3.13/site-packages/bitsandbytes/backends/cuda/ops.py:212: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(blocksize)
+
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:03<00:10,  3.55s/it]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:08<00:08,  4.09s/it]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:12<00:04,  4.26s/it]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:15<00:00,  3.70s/it]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:15<00:00,  3.83s/it]
+You're using a Qwen2TokenizerFast tokenizer. Please note that with a fast tokenizer, using the `__call__` method is faster than using a method to encode the text followed by a call to the `pad` method to get a padded encoding.
+Epoch 1/10 | batches 1/786 | optimizer steps 1
+Epoch 1/10 | batches 25/786 | optimizer steps 25
+Epoch 1/10 | batches 50/786 | optimizer steps 50
+Epoch 1/10 | batches 75/786 | optimizer steps 75
+Epoch 1/10 | batches 100/786 | optimizer steps 100
+Epoch 1/10 | batches 125/786 | optimizer steps 125

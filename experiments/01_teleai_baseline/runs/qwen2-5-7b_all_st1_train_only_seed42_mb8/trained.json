@@ -1,0 +1,81 @@
+{
+  "selection": {
+    "selected_model": "Qwen/Qwen2.5-7B",
+    "epochs": 8,
+    "reason": "Best internal TRAIN validation epoch"
+  },
+  "groups": {
+    "baseline": [
+      {
+        "config": {
+          "profile": "l4",
+          "device": "cuda",
+          "microbatch": 8,
+          "effective_batch": 32,
+          "eval_batch": 128,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen2.5-7B",
+          "model_revision": "d149729398750b98c0af14eb82c78cfe92750796",
+          "method": "regression",
+          "seed": 42,
+          "epochs": 10,
+          "examples_per_epoch": null,
+          "code_revision": "bac1c89b8ff496f1651c3da198b7d98c6c340c53",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/baseline/checkpoints/step-007860/best",
+        "metrics": {
+          "epoch": 8,
+          "loss": 0.08629774678062067,
+          "global_step": 6288,
+          "examples": 25146,
+          "tokens": 1199771,
+          "seconds": 2757.502944325999,
+          "RMSE_VA": 0.9087834558413985,
+          "n": 2801,
+          "RMSE_V": 0.6884139306994562,
+          "bias_V": 0.0915485304647807,
+          "PCC_V": 0.8969864536322705,
+          "RMSE_A": 0.593273654926594,
+          "bias_A": -0.050881463440914716,
+          "PCC_A": 0.8096577411885651,
+          "invalid": 0,
+          "fallback": [
+            6.010194514511469,
+            6.277958867830876
+          ],
+          "trainable_parameters": 10099714
+        },
+        "id": "baseline"
+      }
+    ]
+  },
+  "corpora": [
+    "eng_laptop",
+    "eng_restaurant",
+    "jpn_finance",
+    "jpn_hotel",
+    "rus_restaurant",
+    "ukr_restaurant",
+    "tat_restaurant",
+    "zho_finance",
+    "zho_laptop",
+    "zho_restaurant"
+  ],
+  "identity": "5a0527699a1a1b6d5e64e61a9995a8af2bc1ade8370b8203eec5bcae74a2d138"
+}

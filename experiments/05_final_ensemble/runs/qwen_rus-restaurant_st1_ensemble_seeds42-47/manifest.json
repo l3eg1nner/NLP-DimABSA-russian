@@ -1,0 +1,1421 @@
+{
+  "artifacts": {
+    "adapters.json": {
+      "size": 16137,
+      "sha256": "9c5eef8e8a30918c6b5afcd3859d75fd6e88f15d5b4b61e46220f8acd7144cfc"
+    },
+    "calibration/ensemble_a.json": {
+      "size": 2096,
+      "sha256": "2371802fff346e17ff84d9874948d6d4d639b9ab4f30e36740022a2b3edd7967"
+    },
+    "calibration/ensemble_b.json": {
+      "size": 2095,
+      "sha256": "1ed851847d4a19d2e8297f0d8e78fab3957e815b7ea9be5874c1d76a3b209970"
+    },
+    "code/source.zip": {
+      "size": 75764,
+      "sha256": "874087c9956b6f36ced3e52a13cfe6feeaa2234f2fb2414a166e92f6139cfda6"
+    },
+    "code/version.json": {
+      "size": 146,
+      "sha256": "aa1428d55d6eacd71230581a3848738f660de529da0d2cd69d78b3a3576be88d"
+    },
+    "colab_options.json": {
+      "size": 112,
+      "sha256": "d17474cb3f0375f723ca253c0d60856459f569889296df040fd9ae5cab2f61c1"
+    },
+    "config.json": {
+      "size": 1140,
+      "sha256": "9c04704b3b3b288355b5785089180627f50bb2503984eccda5cef14e7bac67d9"
+    },
+    "data_audit.json": {
+      "size": 1173,
+      "sha256": "0b80bc77435f85d7865cb44b8e7ce9bd575ccb0b51cf128199df1739c6e93b52"
+    },
+    "dependencies.json": {
+      "size": 47,
+      "sha256": "461dab9ddca221fada36c78008cdc7960a29c4f41b2ea265597f6465ee86c513"
+    },
+    "environment.json": {
+      "size": 444,
+      "sha256": "00959b886f46eecc802b4e8cb691b0d7b23c8685741ac9552bd9f851c8a77df6"
+    },
+    "environment.txt": {
+      "size": 14401,
+      "sha256": "8131406fad87bd57d115e03a3d59805fb00d9074b11dbb39eefe7ee93eb08d64"
+    },
+    "gpu.json": {
+      "size": 133,
+      "sha256": "08f42ad69766724e1e986af66e2f05d4d8b11eec4c945b7e7ca721463227a667"
+    },
+    "gpu.txt": {
+      "size": 1689,
+      "sha256": "f372b3728a892d7939e40706cc885cd7f6072c73e4e125b2770d46b7e43e0300"
+    },
+    "logs/dev_20261213_081506.log": {
+      "size": 4665,
+      "sha256": "ab343f28de3284f0b5046fd7bc958a3bb916663d73e263a36b0703fbbdf9ca1a"
+    },
+    "logs/preflight_20261213_003125.log": {
+      "size": 382,
+      "sha256": "2d30238f6b3ae78ea6e3157b6227eb2da1a988d7c5c7eec8e5c6fa893a9701d0"
+    },
+    "logs/test_20261213_081654.log": {
+      "size": 4693,
+      "sha256": "263d3de65092763fa5361bd358c9393241317fafdc61cf5c57bfefc485defb7b"
+    },
+    "logs/train_20261213_003134.log": {
+      "size": 4425,
+      "sha256": "3f943398579454d42e5cedd70c64591d053f6c2f54d125f3d2dd49e2e4d9f972"
+    },
+    "logs/train_20261213_005145.log": {
+      "size": 72898,
+      "sha256": "a44686f16928c8ea4c4c8280fc0e6a3590b4e3cd87f864b1d1d07c5065aca827"
+    },
+    "metrics/dev.json": {
+      "size": 40299,
+      "sha256": "98f8d803a55894ca7a7853341f6ff3c6518d753eed6f7c49cb587b0830f7fabf"
+    },
+    "metrics/ensemble_a_paired_bootstrap.json": {
+      "size": 142,
+      "sha256": "3a8afd016d70a7bf0d5396615ddb7375098d096ca2fdb2bfe520d16b908a82ba"
+    },
+    "metrics/ensemble_b_paired_bootstrap.json": {
+      "size": 142,
+      "sha256": "2888315316c39481dc52e2fd46e3d969b2856d3bb8b0f519f387230ec2b77345"
+    },
+    "metrics/ensemble_reproduction.json": {
+      "size": 255,
+      "sha256": "94586b643db84c888425100c20e84a07c0588f36be11f720bc719313f93fd5d2"
+    },
+    "metrics/official_evaluation/ensemble_a/rus_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "38c2314ef77362b0be88972ee33345d8106c0b109eb569fad8fb1b19f1a543e1"
+    },
+    "metrics/official_evaluation/ensemble_a/rus_restaurant/dev_selected.log": {
+      "size": 178,
+      "sha256": "8731b3179b9a5561e18a626bacdbb8b3fe2f8f30245cac9f0f9073b0929ee06f"
+    },
+    "metrics/official_evaluation/ensemble_a/rus_restaurant/dev_shift.log": {
+      "size": 178,
+      "sha256": "8731b3179b9a5561e18a626bacdbb8b3fe2f8f30245cac9f0f9073b0929ee06f"
+    },
+    "metrics/official_evaluation/ensemble_a/rus_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "4997f60e8461407c5baca14491efa92a4e6d102927fc4a565edb604ef753a89a"
+    },
+    "metrics/official_evaluation/ensemble_a/rus_restaurant/test_selected.log": {
+      "size": 178,
+      "sha256": "fe616d801d813715999fbb9535bee4943b2d9e02c41063b7a48c1cd6f43465ea"
+    },
+    "metrics/official_evaluation/ensemble_a/rus_restaurant/test_shift.log": {
+      "size": 178,
+      "sha256": "fe616d801d813715999fbb9535bee4943b2d9e02c41063b7a48c1cd6f43465ea"
+    },
+    "metrics/official_evaluation/ensemble_a/tat_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "af0cba34388f77588ef954f26df656b7d86712124c9c66a9844b148cea28451a"
+    },
+    "metrics/official_evaluation/ensemble_a/tat_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "a1fd63d3c18e1eca47a97a59a9eabf8e7909fdac2e7e9ac983aa5e1d4f1a87a0"
+    },
+    "metrics/official_evaluation/ensemble_a/ukr_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "9453ecf969e19ed1b5232b71d3d7d360edbb6706523c15acdc751f36a331a665"
+    },
+    "metrics/official_evaluation/ensemble_a/ukr_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "b26a5f908e9dd92494b5b447c4f9e6447c1e6ffe8bc5c3fda447b2d9dfce00f2"
+    },
+    "metrics/official_evaluation/ensemble_b/rus_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "dcf3be2bdab0f7e422e4bcd8c603b9d7c3fabb43f409b9271193be68a1c2c4f4"
+    },
+    "metrics/official_evaluation/ensemble_b/rus_restaurant/dev_selected.log": {
+      "size": 176,
+      "sha256": "2d023f1ead3e2e3260e678c03302a2b1883ad5494f576148300e9ce0ce62f992"
+    },
+    "metrics/official_evaluation/ensemble_b/rus_restaurant/dev_shift.log": {
+      "size": 176,
+      "sha256": "2d023f1ead3e2e3260e678c03302a2b1883ad5494f576148300e9ce0ce62f992"
+    },
+    "metrics/official_evaluation/ensemble_b/rus_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "e8c8938e2af76f424742cc83f6938657cc9aa62f61aab637b4723a9edf367d7e"
+    },
+    "metrics/official_evaluation/ensemble_b/rus_restaurant/test_selected.log": {
+      "size": 178,
+      "sha256": "ad73f52d8c6286b78e708d0ca308166a2adacfa524c65edb7d27853d2cc9d9ab"
+    },
+    "metrics/official_evaluation/ensemble_b/rus_restaurant/test_shift.log": {
+      "size": 178,
+      "sha256": "ad73f52d8c6286b78e708d0ca308166a2adacfa524c65edb7d27853d2cc9d9ab"
+    },
+    "metrics/official_evaluation/ensemble_b/tat_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "a53bac7d9f5367a313e70f0d57ea41da4e1b6e6bc0c2095d07ab1210991b8e25"
+    },
+    "metrics/official_evaluation/ensemble_b/tat_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "f7c9b4f020dc22bde78375c584f43b9eccc08d6945eac9d1a76a86b225ff003f"
+    },
+    "metrics/official_evaluation/ensemble_b/ukr_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "080849099210e33d0189a0c29fa2a6cd5ad6c9ac379861d330d6226b9da0b057"
+    },
+    "metrics/official_evaluation/ensemble_b/ukr_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "5d64362ead75d2e74ffd54f100e392e61100daf766775180c8a962aea94e2ef4"
+    },
+    "metrics/official_evaluation/seed42/rus_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "8efc787cd3f464c049d6d6558722842d249dd9d951717fbd43e2af3036671862"
+    },
+    "metrics/official_evaluation/seed42/rus_restaurant/test_raw.log": {
+      "size": 176,
+      "sha256": "e86bfa4110876f2b7a6ec1346b28833c9eefd852bfc0a2e916da4f3a82d11ff4"
+    },
+    "metrics/official_evaluation/seed42/tat_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "2d77c8112853e22c7c1ee0b3f76a07a06a7ded2f190cfb835f833205ed806682"
+    },
+    "metrics/official_evaluation/seed42/tat_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "8086b12b3d4a4c7fa398dcee46689742d27ff45d4020a1eb3072d6716546ac81"
+    },
+    "metrics/official_evaluation/seed42/ukr_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "4e5fcb0eb6c22ca76a961d1dda4c291fe94d4c27251f9067a6143fdf0ba8f9b2"
+    },
+    "metrics/official_evaluation/seed42/ukr_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "7cee0aa9d31dded16b4cd5b0e8d89a8c20e3c84d709b18c73fb16e35017751b7"
+    },
+    "metrics/official_evaluation/seed43/rus_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "f3a428f534afc3124099f8a38d371674371345652c4f74cf406a22f2f9b096ed"
+    },
+    "metrics/official_evaluation/seed43/rus_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "a135ff25c74f476ef610afd7ac3b42cb79bd1b3092f57437d07e0a6cdb2021ff"
+    },
+    "metrics/official_evaluation/seed43/tat_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "c1b0c5be16a58b13ed1a225d465b95634d378602479703721e16e458c1e5c646"
+    },
+    "metrics/official_evaluation/seed43/tat_restaurant/test_raw.log": {
+      "size": 179,
+      "sha256": "1374c42d4dbf4ee64861a7f7bfdafa49666f8a2178f5b9741cfc4ee9b68557b2"
+    },
+    "metrics/official_evaluation/seed43/ukr_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "5f06bfd487ea5fce174c6d69b84e4c57e800dbe6a325f8904c82f457d9a353be"
+    },
+    "metrics/official_evaluation/seed43/ukr_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "07fc6515c8b5b235b7d7b8681f204290690efa3d74e90ff4800849fd317a8f78"
+    },
+    "metrics/official_evaluation/seed44/rus_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "17278c345a83cf9571cd932f4a85278b3dabc7fb0f8a163c7ec82cca070010aa"
+    },
+    "metrics/official_evaluation/seed44/rus_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "7080de6431761eb003a8d04656847aa3e751ca9382f5e8ce33485095183a4d81"
+    },
+    "metrics/official_evaluation/seed44/tat_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "8cff05f8f8dc0afac7b29491761bd8f14187342bcf9758319d88adfadbfe36d0"
+    },
+    "metrics/official_evaluation/seed44/tat_restaurant/test_raw.log": {
+      "size": 179,
+      "sha256": "2e90cf1417fa0503be80b819f4c15135dc8d6c2708654b42ccb3004b43b0d5f2"
+    },
+    "metrics/official_evaluation/seed44/ukr_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "0eff20f09c6f3aeef89115ff76e5b307e57f55847fdf13672463378c043c53e1"
+    },
+    "metrics/official_evaluation/seed44/ukr_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "f703e2858d0cd88d64c84d4a4fac103066d1e2a8e74bd44a4d26465804d3b744"
+    },
+    "metrics/official_evaluation/seed45/rus_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "fd57ac16a2375ca31706c12ee3e137d8fc3ea083fc32198a376ab33b0197e2eb"
+    },
+    "metrics/official_evaluation/seed45/rus_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "b20e6300b40bb5f2bc4e774aaefeb1ab6415ef9663c735cb6d9afbd43d1369b3"
+    },
+    "metrics/official_evaluation/seed45/tat_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "ade4274316ed72b3432e4bbdfb31d565709010b872ca18ebfbee0971593f593b"
+    },
+    "metrics/official_evaluation/seed45/tat_restaurant/test_raw.log": {
+      "size": 179,
+      "sha256": "f68e23dfea891221c94ad6136e5fa44b2a84f7cad22aa6c8b5c84799719201b6"
+    },
+    "metrics/official_evaluation/seed45/ukr_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "41dec971d9613277469f383a1f75cc9d842dce1d436324c898d0a5b01bab9b2d"
+    },
+    "metrics/official_evaluation/seed45/ukr_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "bf0bac7349ed0cce6a151756f2167900487832e834e67dc1c22a624f4a4de284"
+    },
+    "metrics/official_evaluation/seed46/rus_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "76bc83a5cdacd6859981ba6ec6682c7b3689fa2251bd0ba744f3adf8591e6731"
+    },
+    "metrics/official_evaluation/seed46/rus_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "aa13dd609cc38704bb1f345267b0221ef0aba8608957ec2c93f6c5abd8062798"
+    },
+    "metrics/official_evaluation/seed46/tat_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "ebfa26c0ed16ebb469c14519ecba39dc1014174b1c2ee409b95ec4d9d6e6e4ee"
+    },
+    "metrics/official_evaluation/seed46/tat_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "6e0f8e3ff867c0adbea7177455263e4c0b613e42483cfa6af19ef22e64d5844d"
+    },
+    "metrics/official_evaluation/seed46/ukr_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "9d656eceb6532639bb2b7b2dff9797f594eb2325f53d45a08466bd38c518ee26"
+    },
+    "metrics/official_evaluation/seed46/ukr_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "618b648a3554faeefec692c027c428c550de1a3c9ae84b30af86fc68918c494e"
+    },
+    "metrics/official_evaluation/seed47/rus_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "e4946513056ae05f108b5cd9983be4999cf1662fbcc2ed719db6f65f14fafe27"
+    },
+    "metrics/official_evaluation/seed47/rus_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "db19736ca7ef28ad8bd1aa2e29ce2fbd657ac59513bf3a57ac9c946a1cdbe99a"
+    },
+    "metrics/official_evaluation/seed47/tat_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "074f4eb665aad34b7d99842ce416da1477ddb3a72321f3f1a74397cbf596adb4"
+    },
+    "metrics/official_evaluation/seed47/tat_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "b1957bbd1671ec3736515863e5bfce4ac26fbbdb0a104a787a98f2b37514638c"
+    },
+    "metrics/official_evaluation/seed47/ukr_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "2e48769d6bdddfc1a3551b060f9eab3ac54ee6bdfb396ef8eec4b551bfa69287"
+    },
+    "metrics/official_evaluation/seed47/ukr_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "d00f1f12c87dc460849599544c813ca5c34e506f33029729fb66bda102c341ea"
+    },
+    "metrics/single_seed_summary.json": {
+      "size": 309,
+      "sha256": "969a8ac96b1704771d3b9d2d45ce3f5da27704d567ec949ffb14f0d27741f02e"
+    },
+    "metrics/test.json": {
+      "size": 40472,
+      "sha256": "e401e43717a1cd0ef236503830767772a277c5ce4580be6f59a562ea71164700"
+    },
+    "model_revisions.json": {
+      "size": 66,
+      "sha256": "f3d8e5e1d065baeb1bd3b4189df3773772312d3af4c76867e58941bba95b68b2"
+    },
+    "predictions/ensemble_a/rus_restaurant/dev_raw.full.json": {
+      "size": 13441,
+      "sha256": "ecf7116814f017cf1033b6c933b3422d3c285f654230f55a65847bdf5666b932"
+    },
+    "predictions/ensemble_a/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "94d3b5355cc93332ddec3fe03c40f72d6fbbf6798f768dbadf4c49956aa7e4b1"
+    },
+    "predictions/ensemble_a/rus_restaurant/dev_selected.full.json": {
+      "size": 13443,
+      "sha256": "05d92690458ef5cfc3f216372c82dc672be93724e85d443abb58d5bdbb1bbb4b"
+    },
+    "predictions/ensemble_a/rus_restaurant/dev_selected.jsonl": {
+      "size": 6228,
+      "sha256": "96bbdb07a4d707af4e800ee1e435ef1b60417146ac308aaa03d54cf8264f8c2f"
+    },
+    "predictions/ensemble_a/rus_restaurant/dev_shift.full.json": {
+      "size": 13443,
+      "sha256": "05d92690458ef5cfc3f216372c82dc672be93724e85d443abb58d5bdbb1bbb4b"
+    },
+    "predictions/ensemble_a/rus_restaurant/dev_shift.jsonl": {
+      "size": 6228,
+      "sha256": "96bbdb07a4d707af4e800ee1e435ef1b60417146ac308aaa03d54cf8264f8c2f"
+    },
+    "predictions/ensemble_a/rus_restaurant/test_raw.full.json": {
+      "size": 275621,
+      "sha256": "9e68db69873f8db029a66cbda2935f2a4fe66a2e6628d2e8e356f9b8078ccfab"
+    },
+    "predictions/ensemble_a/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "ea63854cb839ed2bdea1b83a24e556a658fab84c2d69444df760cbbaedc7e465"
+    },
+    "predictions/ensemble_a/rus_restaurant/test_selected.full.json": {
+      "size": 275657,
+      "sha256": "beb01c1f9b8801a33d1af0cda1e491e829d2753e503728e801a8dc68a74cbf80"
+    },
+    "predictions/ensemble_a/rus_restaurant/test_selected.jsonl": {
+      "size": 126999,
+      "sha256": "472b42f8fe65bf2797e42948cc88a92d454454b001fc336ecde27fd8c821663f"
+    },
+    "predictions/ensemble_a/rus_restaurant/test_shift.full.json": {
+      "size": 275657,
+      "sha256": "beb01c1f9b8801a33d1af0cda1e491e829d2753e503728e801a8dc68a74cbf80"
+    },
+    "predictions/ensemble_a/rus_restaurant/test_shift.jsonl": {
+      "size": 126999,
+      "sha256": "472b42f8fe65bf2797e42948cc88a92d454454b001fc336ecde27fd8c821663f"
+    },
+    "predictions/ensemble_a/tat_restaurant/dev_raw.full.json": {
+      "size": 13508,
+      "sha256": "8e21a531dbcdb1c026377ff905bb5f1bbb9bb24b6f6b0a484cb4c2e75872253e"
+    },
+    "predictions/ensemble_a/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "7e297d2cbf42d2938baebafadd10aadba4a5baeece93f7a0ee93e115b25fc3f3"
+    },
+    "predictions/ensemble_a/tat_restaurant/test_raw.full.json": {
+      "size": 278562,
+      "sha256": "867721c3c2d03ed609b0de1bcf3ffc8e923ac24d341491e94b594fd5090cc77c"
+    },
+    "predictions/ensemble_a/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "056408e007cd15d243c4eecaab40425f255bb985a6077cfecffeae4c847fcf34"
+    },
+    "predictions/ensemble_a/ukr_restaurant/dev_raw.full.json": {
+      "size": 13449,
+      "sha256": "9ff1655a9f1ea73c8adb199459c13b1f1506c0783291295535612ea235ef7b4d"
+    },
+    "predictions/ensemble_a/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "b94309f6af292efee57536cf5f4a1243c098ca091b0c50e01843970bf2ba4ab4"
+    },
+    "predictions/ensemble_a/ukr_restaurant/test_raw.full.json": {
+      "size": 275764,
+      "sha256": "539f4e9bea57ef1a52ac96d0dd0fd94369a48bf309306a78c76c4631b5971be8"
+    },
+    "predictions/ensemble_a/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "65945f883c12058136a4456d1b248cb16a09889958e7837fff6a4666a57f50bf"
+    },
+    "predictions/ensemble_b/rus_restaurant/dev_raw.full.json": {
+      "size": 13442,
+      "sha256": "8c087a3d1eb01442da350d822f51cf4959ab4f186e99a01551f727c3fe91f93b"
+    },
+    "predictions/ensemble_b/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "4ca4f4d275327e35fdcc75090bcd743876af560acef9b782f2900b23d9fbe497"
+    },
+    "predictions/ensemble_b/rus_restaurant/dev_selected.full.json": {
+      "size": 13446,
+      "sha256": "c8da453cab664b5c5dfdc79d753d4fd9aee50ef8f185f6796733f38bdad625aa"
+    },
+    "predictions/ensemble_b/rus_restaurant/dev_selected.jsonl": {
+      "size": 6228,
+      "sha256": "3637c6357c5b85f17415909ad1c9acc711439584dbc738a08e438b0765ebbfc6"
+    },
+    "predictions/ensemble_b/rus_restaurant/dev_shift.full.json": {
+      "size": 13446,
+      "sha256": "c8da453cab664b5c5dfdc79d753d4fd9aee50ef8f185f6796733f38bdad625aa"
+    },
+    "predictions/ensemble_b/rus_restaurant/dev_shift.jsonl": {
+      "size": 6228,
+      "sha256": "3637c6357c5b85f17415909ad1c9acc711439584dbc738a08e438b0765ebbfc6"
+    },
+    "predictions/ensemble_b/rus_restaurant/test_raw.full.json": {
+      "size": 275589,
+      "sha256": "cf902f424b8ff8a70bd125018d8d4d5a0dffffd23fbf61bb48d47ac1186689ed"
+    },
+    "predictions/ensemble_b/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "a3b27d0628253c719128407121b8b1a5cfc654e9b971e6eabe54761cc8c32bb1"
+    },
+    "predictions/ensemble_b/rus_restaurant/test_selected.full.json": {
+      "size": 275597,
+      "sha256": "3f5d41e98fa0e4859da5762a0275db68454044f35831ce4f1623dedd41d48320"
+    },
+    "predictions/ensemble_b/rus_restaurant/test_selected.jsonl": {
+      "size": 126999,
+      "sha256": "55b86c89db21d6564168ba4c90ce9b0e6a2460e535858f7d5846fca9f017ab25"
+    },
+    "predictions/ensemble_b/rus_restaurant/test_shift.full.json": {
+      "size": 275597,
+      "sha256": "3f5d41e98fa0e4859da5762a0275db68454044f35831ce4f1623dedd41d48320"
+    },
+    "predictions/ensemble_b/rus_restaurant/test_shift.jsonl": {
+      "size": 126999,
+      "sha256": "55b86c89db21d6564168ba4c90ce9b0e6a2460e535858f7d5846fca9f017ab25"
+    },
+    "predictions/ensemble_b/tat_restaurant/dev_raw.full.json": {
+      "size": 13512,
+      "sha256": "19849c358e5b4c4e3ecb774f5507570a7770820225e3889309210549d3b85d76"
+    },
+    "predictions/ensemble_b/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "e4187847f397390e6e425db14cf833f7c573d8fa597737d27498fb79efbf5821"
+    },
+    "predictions/ensemble_b/tat_restaurant/test_raw.full.json": {
+      "size": 278609,
+      "sha256": "d6b4b538ea24d5084739c031870ab9146d039ac6ebabe1facff48b50f1a96e81"
+    },
+    "predictions/ensemble_b/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "a77bd644b89a317261b3939b0fcdbc166535a6b4ca357daf6467b3352aaf16fc"
+    },
+    "predictions/ensemble_b/ukr_restaurant/dev_raw.full.json": {
+      "size": 13442,
+      "sha256": "7ad5e0d5f8eb5937f6bcff5bb1fc12a6dbf8ee46380b2a25414341f4352c2c27"
+    },
+    "predictions/ensemble_b/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "2a70767b3992a4816a6662551a9af0afd5ec1f6af71a0a2b1752a01af92841a1"
+    },
+    "predictions/ensemble_b/ukr_restaurant/test_raw.full.json": {
+      "size": 275775,
+      "sha256": "a82a4c1a769ccb1aad76637ad8e3f93a266f9f072b20ae9c146026ebb23546f6"
+    },
+    "predictions/ensemble_b/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "3f4dd83cb329cbd276bb63302cf70439cba7e9c569a4b2aed116f91ae4667d3f"
+    },
+    "predictions/individual/seed42/rus_restaurant/dev2_raw.full.json": {
+      "size": 13940,
+      "sha256": "b1a1f608a2df631b5abc0003bae0f22e26bc29609bd8d9ff4afd28f3ae6f2a5b"
+    },
+    "predictions/individual/seed42/rus_restaurant/dev2_raw.inference.json": {
+      "size": 103,
+      "sha256": "e779df762b5822906228151ebea19a30522435eba39d55192522ecc0d9036ade"
+    },
+    "predictions/individual/seed42/rus_restaurant/dev2_raw.jsonl": {
+      "size": 6106,
+      "sha256": "8e0ea3e502ef775da2674848729084f424a3456c7159b65dc095f4cbe5843508"
+    },
+    "predictions/individual/seed42/rus_restaurant/dev_raw.full.json": {
+      "size": 13435,
+      "sha256": "7f791a7dcd3563fea9fd79a760b88e03f81c811a0caa3832c91c7abb9832f8bd"
+    },
+    "predictions/individual/seed42/rus_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "f178a83348d1145960ee30d6c661387af1c6a55873af51b7ed167688ed600dd5"
+    },
+    "predictions/individual/seed42/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "95bf60f28e74a4c81871f1fd8ad77714dbf4af73a42d469c4e4b4e706e4053ff"
+    },
+    "predictions/individual/seed42/rus_restaurant/test_raw.full.json": {
+      "size": 275538,
+      "sha256": "f4d5122875a819c758da45c7275ea308ffbb88ee94fc1c5725274a80b7d7e252"
+    },
+    "predictions/individual/seed42/rus_restaurant/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "6d0c1343e211c3d5f0b4b24527b2e44c7405ec4b3277deee1e70e1ade52e914a"
+    },
+    "predictions/individual/seed42/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "926d48972c36257409009ef674d8094bbaa0161f0c34fc74269d300bf892484d"
+    },
+    "predictions/individual/seed42/tat_restaurant/dev_raw.full.json": {
+      "size": 13516,
+      "sha256": "988763508eb02a39649fa84c7a03bfcc40114d7939a3b751d2625c4e89688346"
+    },
+    "predictions/individual/seed42/tat_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "744c720c35bde65fc6b953297ef55e4c5b2fcf24b591a80ca117b0eafb3a4085"
+    },
+    "predictions/individual/seed42/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "f551f906265939de60a50f24b8b89e335f0fa5f53d858b6529986a1c94402c1f"
+    },
+    "predictions/individual/seed42/tat_restaurant/test_raw.full.json": {
+      "size": 278566,
+      "sha256": "5a18c16ef8e47626b641e5e3adff1f9a7925c2d2de8077736b585c6305c292c8"
+    },
+    "predictions/individual/seed42/tat_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "793c9f0366accb9a48ef39511c6444d4a9de79ec309059feaafd0f4ea02c147c"
+    },
+    "predictions/individual/seed42/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "082493840b5c93e5f724a74ce565aad916d1125bc33f9b276e6bc643c123ae52"
+    },
+    "predictions/individual/seed42/ukr_restaurant/dev_raw.full.json": {
+      "size": 13439,
+      "sha256": "dade1f1924c1b572c3940131157fee0f5c95ab9ae7df3de84ca797a7a2766606"
+    },
+    "predictions/individual/seed42/ukr_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "5f6afeb6c473b2efb2db53aac0ce58d6596c16cda4ae12a26ae464b19a276ee4"
+    },
+    "predictions/individual/seed42/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "fd604005d02b096d53985eb768dd2425901fb7109849bca7c698a283f53b1e58"
+    },
+    "predictions/individual/seed42/ukr_restaurant/test_raw.full.json": {
+      "size": 275777,
+      "sha256": "6edff7c9142bf6fa7c4e2c54e31b93f3890218be37f6e27ee0f0f675b8b542ec"
+    },
+    "predictions/individual/seed42/ukr_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "56f6df2d16fc83c6b76ccc7d5530b776d6db6d0ea22c826281a943286f2a0810"
+    },
+    "predictions/individual/seed42/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "511560bd8fddc123cbf000bed3c94afef181639ea03db7689d57eefb468a603e"
+    },
+    "predictions/individual/seed43/rus_restaurant/dev2_raw.full.json": {
+      "size": 13941,
+      "sha256": "f1ff18c884ec1dc629fba4256040df8585c90dd283904c125f06935f1144527a"
+    },
+    "predictions/individual/seed43/rus_restaurant/dev2_raw.inference.json": {
+      "size": 103,
+      "sha256": "0a6362addd0d0936cbb55f14243857b8cef9e83cde066398b58fb37ab9a20eca"
+    },
+    "predictions/individual/seed43/rus_restaurant/dev2_raw.jsonl": {
+      "size": 6106,
+      "sha256": "b46ca4891bc1cd65d8a45b4552f51dc9bdb75f3e354e27bb4438e76f75f7cc33"
+    },
+    "predictions/individual/seed43/rus_restaurant/dev_raw.full.json": {
+      "size": 13445,
+      "sha256": "f5fae7389922252d62b323f610d2d6ba8c074e63ccea572da4906cd0b763f5fc"
+    },
+    "predictions/individual/seed43/rus_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "b8c1ef3d664ccc98d250f42c82a23ff897fcd361c14d0cdef26b0cc6ee1b071a"
+    },
+    "predictions/individual/seed43/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "52e04f34c12f328c864232c23cf4a1d795d3a1ce9f9553ad66356700b95ca11a"
+    },
+    "predictions/individual/seed43/rus_restaurant/test_raw.full.json": {
+      "size": 275606,
+      "sha256": "44cc8b18069eeccced77e611e3876f670b8f2c770b3fcce416b2db15437ba1d8"
+    },
+    "predictions/individual/seed43/rus_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "27bf6906a77582a0a0576e01a0abfa56398c8f2fcbccde2da3081a58eac67112"
+    },
+    "predictions/individual/seed43/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "c39f260dfa7152c96cc2e4436022da7e468439d943753401c701af7174f0b3f6"
+    },
+    "predictions/individual/seed43/tat_restaurant/dev_raw.full.json": {
+      "size": 13518,
+      "sha256": "5eadf0ec4214787f6478ba41aee6c59aa17839daa04479afb40666137e1e38ac"
+    },
+    "predictions/individual/seed43/tat_restaurant/dev_raw.inference.json": {
+      "size": 102,
+      "sha256": "9a4569cc4202dc18e9bc2bfdc65a964a04933afda119495efb6362b856263b9a"
+    },
+    "predictions/individual/seed43/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "2049d8603b3c15d80d05db97189eb2ac813034081a98720a6bc3d61617d5c72a"
+    },
+    "predictions/individual/seed43/tat_restaurant/test_raw.full.json": {
+      "size": 278592,
+      "sha256": "210a32994c50fee9964dbc7b5d49e25557de5ef16639ec1817b20428da34768d"
+    },
+    "predictions/individual/seed43/tat_restaurant/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "b83921ae72bcf0ea70b40529e8e6295b8ca02d8a025d42c026f211f0a8800a35"
+    },
+    "predictions/individual/seed43/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "8a4db3da2c0c3b95601e909956c9f1503db7746109cb3c7abf3ca019125e3ec5"
+    },
+    "predictions/individual/seed43/ukr_restaurant/dev_raw.full.json": {
+      "size": 13450,
+      "sha256": "d63daa322622866b21addbca343fb3a14ad71349cbd7069e3496f7f0a973c2f4"
+    },
+    "predictions/individual/seed43/ukr_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "dd1ab1b2b5b312107581698a8b3a00e94471d0a0ba5a8b15d4dbe189e541e98f"
+    },
+    "predictions/individual/seed43/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "5b331c1b9659907a2a84250f8371fae7e89f484d9dca584053574ee3faa1ea1a"
+    },
+    "predictions/individual/seed43/ukr_restaurant/test_raw.full.json": {
+      "size": 275795,
+      "sha256": "6004dcda271fec2ae36b50566702f990535fa9fb33584963088c097ba1c66e36"
+    },
+    "predictions/individual/seed43/ukr_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "837fd4abb97d2bc37437e29dac058f193c649cbffb73470101ef4daf5633ffa2"
+    },
+    "predictions/individual/seed43/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "50186a07f696917e1ee0d073addab606ec0edad92d0fe194f31e15ba7c50b8f4"
+    },
+    "predictions/individual/seed44/rus_restaurant/dev2_raw.full.json": {
+      "size": 13944,
+      "sha256": "d2f347ce27c02740822de51f6def8b22f8fa6f4b07ea0253c827bc4f484f3006"
+    },
+    "predictions/individual/seed44/rus_restaurant/dev2_raw.inference.json": {
+      "size": 103,
+      "sha256": "ea8065b5c3a956cdf7814aac66ca73640f04d5790cd3088cf63089dce0026bb5"
+    },
+    "predictions/individual/seed44/rus_restaurant/dev2_raw.jsonl": {
+      "size": 6106,
+      "sha256": "4eff575bdeb215bf306946c03024e5ce0b2eec70798314b7349403c48f87d197"
+    },
+    "predictions/individual/seed44/rus_restaurant/dev_raw.full.json": {
+      "size": 13451,
+      "sha256": "0e29c0452fada030dbea9f6e0ba474188ddb4260d7043a3667d873c83a7d4b34"
+    },
+    "predictions/individual/seed44/rus_restaurant/dev_raw.inference.json": {
+      "size": 102,
+      "sha256": "d97ea5118e7d8f0a9d40ced5ed01da60510aa245ac20ee9b9df7797f55bd7870"
+    },
+    "predictions/individual/seed44/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "d5e070f7bf870309cb0d684f6e0796bd5af47fa36ee338afad17fd5022170f2c"
+    },
+    "predictions/individual/seed44/rus_restaurant/test_raw.full.json": {
+      "size": 275555,
+      "sha256": "aaa36a73529954edbade8e5522a85b36867ef2d15e8eeb27492d1c7b8815a064"
+    },
+    "predictions/individual/seed44/rus_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "4cc1ebf4e87b3e8b1a141a0b9feff1cc78cebc671983b534addfc4e081a14fae"
+    },
+    "predictions/individual/seed44/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "b1126cea9d45558a7d8b549cddcf4e1d7676c6e1788565874b801e181875cdad"
+    },
+    "predictions/individual/seed44/tat_restaurant/dev_raw.full.json": {
+      "size": 13516,
+      "sha256": "af4a9870ada94538c541966181662b94cd19ef8818243593e121e885f19523e1"
+    },
+    "predictions/individual/seed44/tat_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "5bf0b1829c5b4fa90277bc2a686440e26eeb439d727db08291c5ff6e2f0bab45"
+    },
+    "predictions/individual/seed44/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "2d9d8af11d0b59d7d2575de1f7fd12f057817e6c8b8f1c95e9d54f36e79089b9"
+    },
+    "predictions/individual/seed44/tat_restaurant/test_raw.full.json": {
+      "size": 278562,
+      "sha256": "19ec60af2afddbbf608f9cc314b0c8787ac63404dd83aeae88919f377e155780"
+    },
+    "predictions/individual/seed44/tat_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "5404ad55db395c40b7234b00a66d04d99006b8b96bb09464108ae8ad0c4d694e"
+    },
+    "predictions/individual/seed44/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "9f4351197eaeca99591fa0d1a63039e4b1a261b3ad4de2ed5b548708ec1f3843"
+    },
+    "predictions/individual/seed44/ukr_restaurant/dev_raw.full.json": {
+      "size": 13449,
+      "sha256": "d535105a7471d204ea29aff7e306c0bf536c128068936d972dba9f0e8543c7a0"
+    },
+    "predictions/individual/seed44/ukr_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "6b489140b07b2e05f746f0889a6aaf13faa626bed3aec1c7960fe6bc65dfd091"
+    },
+    "predictions/individual/seed44/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "854509ae0046db4e5bf1694b826bc49e5a4aa14ebcf8e6b63cc3a643f323526a"
+    },
+    "predictions/individual/seed44/ukr_restaurant/test_raw.full.json": {
+      "size": 275781,
+      "sha256": "7d3f5b733a784b3f599be05594ac379bbd0bb8a92ed6d6b332fb11fb0938b8a4"
+    },
+    "predictions/individual/seed44/ukr_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "1937ab734bba471f2abfb00193f5ac07e67cc2383950fef84caca8d691c1e256"
+    },
+    "predictions/individual/seed44/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "f809a5df657c89e8eb64d05c795d80459b8b9b63c802053a10fa60365b2c00bd"
+    },
+    "predictions/individual/seed45/rus_restaurant/dev2_raw.full.json": {
+      "size": 13929,
+      "sha256": "4e223fcfa8bb6dd0c8f5782d508345bc26fce8d2f60ac32d7080e7ff63238d35"
+    },
+    "predictions/individual/seed45/rus_restaurant/dev2_raw.inference.json": {
+      "size": 103,
+      "sha256": "44698d642da6af1c4bad144887376c4b544cf3efccd8c2aacc7374ecce9dcb6d"
+    },
+    "predictions/individual/seed45/rus_restaurant/dev2_raw.jsonl": {
+      "size": 6106,
+      "sha256": "25640e903ccc062ba93d1bdcede8907aa125a4e9ede602e7e0d5ee08c59879ff"
+    },
+    "predictions/individual/seed45/rus_restaurant/dev_raw.full.json": {
+      "size": 13447,
+      "sha256": "ed03d62c1a6ffb68d3082faf4b7f2df52a11a467bfc283d3d16da4b8fb4cafc7"
+    },
+    "predictions/individual/seed45/rus_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "4e3ba57ef09481ba736aa23a82023d3df4c09c2baa99d29abc936ef2fe69052a"
+    },
+    "predictions/individual/seed45/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "89764c0724256ee0df446133421e7f2b1933e6c82e64b6ca51fdf8ab4afb8362"
+    },
+    "predictions/individual/seed45/rus_restaurant/test_raw.full.json": {
+      "size": 275547,
+      "sha256": "a6c41972bd65eeccb45d88694e40d699a90b7dc03a3e1fe39feaa67f076dbadd"
+    },
+    "predictions/individual/seed45/rus_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "bba612999eb6ea48503694481b790a4a93de30a4a83ea58413d0523c1b9aaeed"
+    },
+    "predictions/individual/seed45/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "ecae3bb399620000979611d0b00640bc4cddcbbccb0eccbf2637abcca246f984"
+    },
+    "predictions/individual/seed45/tat_restaurant/dev_raw.full.json": {
+      "size": 13512,
+      "sha256": "e1508e1710bac50985e7c57ea090a8b1acbdf3973776c6689a5d100da099d861"
+    },
+    "predictions/individual/seed45/tat_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "e26e6c563901f29ef5fe3e965e975f1197db41f3c0d489fde1d00892eeb16f6b"
+    },
+    "predictions/individual/seed45/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "8c34ef6dd1c68a7c5e036487487fa566a61ca92787a1228897f128c60fc740f8"
+    },
+    "predictions/individual/seed45/tat_restaurant/test_raw.full.json": {
+      "size": 278537,
+      "sha256": "aded2cf21a316bbce497e1cde0e1fccaef6a284966ba0bca616eed65b8f82f6f"
+    },
+    "predictions/individual/seed45/tat_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "a76312fa23860d57096f4d8e00995f99cf5c0527d13dbafd65cea63df9086e1d"
+    },
+    "predictions/individual/seed45/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "a96b1d7a975d3d8ea47008baebaa5fc2504029d93235a8c99733b4678af4439f"
+    },
+    "predictions/individual/seed45/ukr_restaurant/dev_raw.full.json": {
+      "size": 13453,
+      "sha256": "ec2e3e11d8c0cdeb68d9e685e8e41706fa341151fa1a58bbd8410dbc96a4ad03"
+    },
+    "predictions/individual/seed45/ukr_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "71b2597e6918db9ace8035e7fc110469770b5b6bb8cbb1d8b37cfc5cfe14fde7"
+    },
+    "predictions/individual/seed45/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "5dfa6e0c64653eab36df48458b16902dc9e9f33f9170bfce2980db79a6e2ec85"
+    },
+    "predictions/individual/seed45/ukr_restaurant/test_raw.full.json": {
+      "size": 275795,
+      "sha256": "bc017fc9a88faa663817d2bb13b039255fa25900b9b523391018a59ea5448992"
+    },
+    "predictions/individual/seed45/ukr_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "af121a89de52cc7e987abf6615a97c0e955e74ad852ab356c0d96036ba0bf5dd"
+    },
+    "predictions/individual/seed45/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "4962811b1ad041527b45570476528af65f490b757320087dd4e1e6408b493c22"
+    },
+    "predictions/individual/seed46/rus_restaurant/dev2_raw.full.json": {
+      "size": 13924,
+      "sha256": "0e10b7877370133b1de89319e4f44555e43e05b4062c74a69261debb02b7e510"
+    },
+    "predictions/individual/seed46/rus_restaurant/dev2_raw.inference.json": {
+      "size": 103,
+      "sha256": "42e03b83dceb89b427adf900d258ed466ddcd82e4b46350f5da7570fc5a782b7"
+    },
+    "predictions/individual/seed46/rus_restaurant/dev2_raw.jsonl": {
+      "size": 6106,
+      "sha256": "eaac339958d1ec810c100890cbe22e2f419d71a5edaa967273392ead7a0436f0"
+    },
+    "predictions/individual/seed46/rus_restaurant/dev_raw.full.json": {
+      "size": 13434,
+      "sha256": "0798f3eb7d159f7568e9c3030a2a2d4ffd0e0ddef7302f9c842fc7edf14c9732"
+    },
+    "predictions/individual/seed46/rus_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "019c26225935f72a5e36438e2b96626cd8081d6ae33118ea08a4d2c903c5d140"
+    },
+    "predictions/individual/seed46/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "d23c2ba8af36ce2fade7d4606730ceb3d870c6a4781facd970f6dd5f96aa2d49"
+    },
+    "predictions/individual/seed46/rus_restaurant/test_raw.full.json": {
+      "size": 275610,
+      "sha256": "ed1e56430cc558511631841edcd1880d31a283c95f053b3511350e22d84b5dfc"
+    },
+    "predictions/individual/seed46/rus_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "95a453f4d30fef93e45d40363ec1bf63071efd20376c44c20b1a666349d8df04"
+    },
+    "predictions/individual/seed46/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "688212cc5228df6eb5c3c0cd3a1620a11c0ee9be21be642f6373dfe78ad95b4e"
+    },
+    "predictions/individual/seed46/tat_restaurant/dev_raw.full.json": {
+      "size": 13504,
+      "sha256": "59fca67ec401325bdba30cffbb539264f6e6bd1aa0869115fea03636b75e22ef"
+    },
+    "predictions/individual/seed46/tat_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "94136017310cf92e1e9a66cd45f15547d3e526cb919ac6dfb17fb3f9f9b22f81"
+    },
+    "predictions/individual/seed46/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "4cd49dad663d9ab9c97dd384bbd537de402a69d659b7e91686719f07f5eaa649"
+    },
+    "predictions/individual/seed46/tat_restaurant/test_raw.full.json": {
+      "size": 278692,
+      "sha256": "d5af8d93b416b4a4d6ea2d06bdc7c8c0e0e796116a864b61820928c1edc0fc16"
+    },
+    "predictions/individual/seed46/tat_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "38075802b070ec514cb52f2e2ec0fb9675fbb259474b4b305def3053887497f8"
+    },
+    "predictions/individual/seed46/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "1c5dac78b6ffd95fbebc8ec437f380998f7a13d8ec95597020c7ded3d3693382"
+    },
+    "predictions/individual/seed46/ukr_restaurant/dev_raw.full.json": {
+      "size": 13452,
+      "sha256": "87acc0bda4364edaaea3d53249cc4883855583e4b5ae49e360cdfdefc9bd0066"
+    },
+    "predictions/individual/seed46/ukr_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "03aa9d145c39568aaba986f7a2568db5007f2816d982a8bd5ccdf9b120cf91b5"
+    },
+    "predictions/individual/seed46/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "f8a5d2b55184bc1a4ea9674929db2f636081f3a3ed5b2399f9aa277059067522"
+    },
+    "predictions/individual/seed46/ukr_restaurant/test_raw.full.json": {
+      "size": 275841,
+      "sha256": "71fdcf5341e3cbda5ca085b5197bc16fb494f880eb6e627af1cda0758bc6ed4a"
+    },
+    "predictions/individual/seed46/ukr_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "3e40f84d9be0ba0ad8fa3b074f441cc8c7ea0981ec36607603fdf237154948a1"
+    },
+    "predictions/individual/seed46/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "6986e37960c4fb297bb2cfb5111fe8320372d2ca9f4091a3e2795ac40a7d7757"
+    },
+    "predictions/individual/seed47/rus_restaurant/dev2_raw.full.json": {
+      "size": 13938,
+      "sha256": "9526c9276c288eaae8e383f7b11204d383a24a9bf3ead38e9cedd74b9dffb2b7"
+    },
+    "predictions/individual/seed47/rus_restaurant/dev2_raw.inference.json": {
+      "size": 103,
+      "sha256": "6180648d8bc80993c1e4fda1062cb62eb45712f9f5e518859e6705dc6a6a205f"
+    },
+    "predictions/individual/seed47/rus_restaurant/dev2_raw.jsonl": {
+      "size": 6106,
+      "sha256": "0a2ba274bb6709f0a5a3008d7e3bf2ca85de83a9ab1b2bd64aee7514791ec7d0"
+    },
+    "predictions/individual/seed47/rus_restaurant/dev_raw.full.json": {
+      "size": 13452,
+      "sha256": "0e757f7b1970fa335647d18fe4fba4e49067d0b5b5ac2141097930df97af8feb"
+    },
+    "predictions/individual/seed47/rus_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "d00b194f7f13acb7815c6e1a33610bb547a5ce9efb97432867ad5d989c120819"
+    },
+    "predictions/individual/seed47/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "cbbd79f7fcf10a513c3d923a2802a847794e94ba5c1b1b033180ee0c241c0ec2"
+    },
+    "predictions/individual/seed47/rus_restaurant/test_raw.full.json": {
+      "size": 275612,
+      "sha256": "5559709f3491ea6fc943c699cee71b108d03d2b445653c5a139b154d3b13b0bc"
+    },
+    "predictions/individual/seed47/rus_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "4bb4c194da82f16fae4581c2c6442c87fe62b2b7efc12952b18dc3b744d45833"
+    },
+    "predictions/individual/seed47/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "9d4cf7fc8678c99385be62d4409590786db2fec9184a8f8ddc8f056ae402e5c4"
+    },
+    "predictions/individual/seed47/tat_restaurant/dev_raw.full.json": {
+      "size": 13514,
+      "sha256": "a43c1bb2d1f865677fd15cf4044aeede7ec542f0c6109f7d121215168fec36bc"
+    },
+    "predictions/individual/seed47/tat_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "6977505b1d53cc23c8340b83eb6c44259a4e5739afd9e13048998cced6451665"
+    },
+    "predictions/individual/seed47/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "b60c3edb5a637fd1712840dc761c345732b009aeb9cb95d02abde1be7cc88c98"
+    },
+    "predictions/individual/seed47/tat_restaurant/test_raw.full.json": {
+      "size": 278553,
+      "sha256": "7a88a830427818a003ba674fe355544a84d60b9e58e60f74937acfd4deea715e"
+    },
+    "predictions/individual/seed47/tat_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "8ee70386cec42e7d46fda7e49f84dc3023be019244bdb7f5ac1e3ee01cd36a82"
+    },
+    "predictions/individual/seed47/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "afc01153daa52914a5eee7b870ebab3e89ded29417ca71e88150d765cd601811"
+    },
+    "predictions/individual/seed47/ukr_restaurant/dev_raw.full.json": {
+      "size": 13444,
+      "sha256": "f32c99b88e19abe4acd32423923bc56677699185aaf6babddf47c09c0619ca08"
+    },
+    "predictions/individual/seed47/ukr_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "431538cf41dbe4780740a2ae6b3df21b72dca1e47f4481b59562ceecd18cc7a0"
+    },
+    "predictions/individual/seed47/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "4cc091fd3e13d0bce0966fac2e4a3f037d953526ab7d911d0e7cfa683bbe032b"
+    },
+    "predictions/individual/seed47/ukr_restaurant/test_raw.full.json": {
+      "size": 275788,
+      "sha256": "ebe15a17efd6589a8bfb558e7a1055d68fd088dee88088bacec1095a37aa97b7"
+    },
+    "predictions/individual/seed47/ukr_restaurant/test_raw.inference.json": {
+      "size": 103,
+      "sha256": "b84ea882167a0777ce2c4544ed48bf3c188c58a67efdf39e77bbe0c2cccd6422"
+    },
+    "predictions/individual/seed47/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "3fb85ab38f2281d558468eba8e9ea1943240372395bb3b51eb7b0905ff1c7897"
+    },
+    "predictions/seed42/rus_restaurant/dev_raw.full.json": {
+      "size": 13435,
+      "sha256": "7f791a7dcd3563fea9fd79a760b88e03f81c811a0caa3832c91c7abb9832f8bd"
+    },
+    "predictions/seed42/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "95bf60f28e74a4c81871f1fd8ad77714dbf4af73a42d469c4e4b4e706e4053ff"
+    },
+    "predictions/seed42/rus_restaurant/test_raw.full.json": {
+      "size": 275538,
+      "sha256": "f4d5122875a819c758da45c7275ea308ffbb88ee94fc1c5725274a80b7d7e252"
+    },
+    "predictions/seed42/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "926d48972c36257409009ef674d8094bbaa0161f0c34fc74269d300bf892484d"
+    },
+    "predictions/seed42/tat_restaurant/dev_raw.full.json": {
+      "size": 13516,
+      "sha256": "988763508eb02a39649fa84c7a03bfcc40114d7939a3b751d2625c4e89688346"
+    },
+    "predictions/seed42/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "f551f906265939de60a50f24b8b89e335f0fa5f53d858b6529986a1c94402c1f"
+    },
+    "predictions/seed42/tat_restaurant/test_raw.full.json": {
+      "size": 278566,
+      "sha256": "5a18c16ef8e47626b641e5e3adff1f9a7925c2d2de8077736b585c6305c292c8"
+    },
+    "predictions/seed42/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "082493840b5c93e5f724a74ce565aad916d1125bc33f9b276e6bc643c123ae52"
+    },
+    "predictions/seed42/ukr_restaurant/dev_raw.full.json": {
+      "size": 13439,
+      "sha256": "dade1f1924c1b572c3940131157fee0f5c95ab9ae7df3de84ca797a7a2766606"
+    },
+    "predictions/seed42/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "fd604005d02b096d53985eb768dd2425901fb7109849bca7c698a283f53b1e58"
+    },
+    "predictions/seed42/ukr_restaurant/test_raw.full.json": {
+      "size": 275777,
+      "sha256": "6edff7c9142bf6fa7c4e2c54e31b93f3890218be37f6e27ee0f0f675b8b542ec"
+    },
+    "predictions/seed42/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "511560bd8fddc123cbf000bed3c94afef181639ea03db7689d57eefb468a603e"
+    },
+    "predictions/seed43/rus_restaurant/dev_raw.full.json": {
+      "size": 13445,
+      "sha256": "f5fae7389922252d62b323f610d2d6ba8c074e63ccea572da4906cd0b763f5fc"
+    },
+    "predictions/seed43/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "52e04f34c12f328c864232c23cf4a1d795d3a1ce9f9553ad66356700b95ca11a"
+    },
+    "predictions/seed43/rus_restaurant/test_raw.full.json": {
+      "size": 275606,
+      "sha256": "44cc8b18069eeccced77e611e3876f670b8f2c770b3fcce416b2db15437ba1d8"
+    },
+    "predictions/seed43/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "c39f260dfa7152c96cc2e4436022da7e468439d943753401c701af7174f0b3f6"
+    },
+    "predictions/seed43/tat_restaurant/dev_raw.full.json": {
+      "size": 13518,
+      "sha256": "5eadf0ec4214787f6478ba41aee6c59aa17839daa04479afb40666137e1e38ac"
+    },
+    "predictions/seed43/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "2049d8603b3c15d80d05db97189eb2ac813034081a98720a6bc3d61617d5c72a"
+    },
+    "predictions/seed43/tat_restaurant/test_raw.full.json": {
+      "size": 278592,
+      "sha256": "210a32994c50fee9964dbc7b5d49e25557de5ef16639ec1817b20428da34768d"
+    },
+    "predictions/seed43/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "8a4db3da2c0c3b95601e909956c9f1503db7746109cb3c7abf3ca019125e3ec5"
+    },
+    "predictions/seed43/ukr_restaurant/dev_raw.full.json": {
+      "size": 13450,
+      "sha256": "d63daa322622866b21addbca343fb3a14ad71349cbd7069e3496f7f0a973c2f4"
+    },
+    "predictions/seed43/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "5b331c1b9659907a2a84250f8371fae7e89f484d9dca584053574ee3faa1ea1a"
+    },
+    "predictions/seed43/ukr_restaurant/test_raw.full.json": {
+      "size": 275795,
+      "sha256": "6004dcda271fec2ae36b50566702f990535fa9fb33584963088c097ba1c66e36"
+    },
+    "predictions/seed43/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "50186a07f696917e1ee0d073addab606ec0edad92d0fe194f31e15ba7c50b8f4"
+    },
+    "predictions/seed44/rus_restaurant/dev_raw.full.json": {
+      "size": 13451,
+      "sha256": "0e29c0452fada030dbea9f6e0ba474188ddb4260d7043a3667d873c83a7d4b34"
+    },
+    "predictions/seed44/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "d5e070f7bf870309cb0d684f6e0796bd5af47fa36ee338afad17fd5022170f2c"
+    },
+    "predictions/seed44/rus_restaurant/test_raw.full.json": {
+      "size": 275555,
+      "sha256": "aaa36a73529954edbade8e5522a85b36867ef2d15e8eeb27492d1c7b8815a064"
+    },
+    "predictions/seed44/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "b1126cea9d45558a7d8b549cddcf4e1d7676c6e1788565874b801e181875cdad"
+    },
+    "predictions/seed44/tat_restaurant/dev_raw.full.json": {
+      "size": 13516,
+      "sha256": "af4a9870ada94538c541966181662b94cd19ef8818243593e121e885f19523e1"
+    },
+    "predictions/seed44/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "2d9d8af11d0b59d7d2575de1f7fd12f057817e6c8b8f1c95e9d54f36e79089b9"
+    },
+    "predictions/seed44/tat_restaurant/test_raw.full.json": {
+      "size": 278562,
+      "sha256": "19ec60af2afddbbf608f9cc314b0c8787ac63404dd83aeae88919f377e155780"
+    },
+    "predictions/seed44/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "9f4351197eaeca99591fa0d1a63039e4b1a261b3ad4de2ed5b548708ec1f3843"
+    },
+    "predictions/seed44/ukr_restaurant/dev_raw.full.json": {
+      "size": 13449,
+      "sha256": "d535105a7471d204ea29aff7e306c0bf536c128068936d972dba9f0e8543c7a0"
+    },
+    "predictions/seed44/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "854509ae0046db4e5bf1694b826bc49e5a4aa14ebcf8e6b63cc3a643f323526a"
+    },
+    "predictions/seed44/ukr_restaurant/test_raw.full.json": {
+      "size": 275781,
+      "sha256": "7d3f5b733a784b3f599be05594ac379bbd0bb8a92ed6d6b332fb11fb0938b8a4"
+    },
+    "predictions/seed44/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "f809a5df657c89e8eb64d05c795d80459b8b9b63c802053a10fa60365b2c00bd"
+    },
+    "predictions/seed45/rus_restaurant/dev_raw.full.json": {
+      "size": 13447,
+      "sha256": "ed03d62c1a6ffb68d3082faf4b7f2df52a11a467bfc283d3d16da4b8fb4cafc7"
+    },
+    "predictions/seed45/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "89764c0724256ee0df446133421e7f2b1933e6c82e64b6ca51fdf8ab4afb8362"
+    },
+    "predictions/seed45/rus_restaurant/test_raw.full.json": {
+      "size": 275547,
+      "sha256": "a6c41972bd65eeccb45d88694e40d699a90b7dc03a3e1fe39feaa67f076dbadd"
+    },
+    "predictions/seed45/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "ecae3bb399620000979611d0b00640bc4cddcbbccb0eccbf2637abcca246f984"
+    },
+    "predictions/seed45/tat_restaurant/dev_raw.full.json": {
+      "size": 13512,
+      "sha256": "e1508e1710bac50985e7c57ea090a8b1acbdf3973776c6689a5d100da099d861"
+    },
+    "predictions/seed45/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "8c34ef6dd1c68a7c5e036487487fa566a61ca92787a1228897f128c60fc740f8"
+    },
+    "predictions/seed45/tat_restaurant/test_raw.full.json": {
+      "size": 278537,
+      "sha256": "aded2cf21a316bbce497e1cde0e1fccaef6a284966ba0bca616eed65b8f82f6f"
+    },
+    "predictions/seed45/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "a96b1d7a975d3d8ea47008baebaa5fc2504029d93235a8c99733b4678af4439f"
+    },
+    "predictions/seed45/ukr_restaurant/dev_raw.full.json": {
+      "size": 13453,
+      "sha256": "ec2e3e11d8c0cdeb68d9e685e8e41706fa341151fa1a58bbd8410dbc96a4ad03"
+    },
+    "predictions/seed45/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "5dfa6e0c64653eab36df48458b16902dc9e9f33f9170bfce2980db79a6e2ec85"
+    },
+    "predictions/seed45/ukr_restaurant/test_raw.full.json": {
+      "size": 275795,
+      "sha256": "bc017fc9a88faa663817d2bb13b039255fa25900b9b523391018a59ea5448992"
+    },
+    "predictions/seed45/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "4962811b1ad041527b45570476528af65f490b757320087dd4e1e6408b493c22"
+    },
+    "predictions/seed46/rus_restaurant/dev_raw.full.json": {
+      "size": 13434,
+      "sha256": "0798f3eb7d159f7568e9c3030a2a2d4ffd0e0ddef7302f9c842fc7edf14c9732"
+    },
+    "predictions/seed46/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "d23c2ba8af36ce2fade7d4606730ceb3d870c6a4781facd970f6dd5f96aa2d49"
+    },
+    "predictions/seed46/rus_restaurant/test_raw.full.json": {
+      "size": 275610,
+      "sha256": "ed1e56430cc558511631841edcd1880d31a283c95f053b3511350e22d84b5dfc"
+    },
+    "predictions/seed46/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "688212cc5228df6eb5c3c0cd3a1620a11c0ee9be21be642f6373dfe78ad95b4e"
+    },
+    "predictions/seed46/tat_restaurant/dev_raw.full.json": {
+      "size": 13504,
+      "sha256": "59fca67ec401325bdba30cffbb539264f6e6bd1aa0869115fea03636b75e22ef"
+    },
+    "predictions/seed46/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "4cd49dad663d9ab9c97dd384bbd537de402a69d659b7e91686719f07f5eaa649"
+    },
+    "predictions/seed46/tat_restaurant/test_raw.full.json": {
+      "size": 278692,
+      "sha256": "d5af8d93b416b4a4d6ea2d06bdc7c8c0e0e796116a864b61820928c1edc0fc16"
+    },
+    "predictions/seed46/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "1c5dac78b6ffd95fbebc8ec437f380998f7a13d8ec95597020c7ded3d3693382"
+    },
+    "predictions/seed46/ukr_restaurant/dev_raw.full.json": {
+      "size": 13452,
+      "sha256": "87acc0bda4364edaaea3d53249cc4883855583e4b5ae49e360cdfdefc9bd0066"
+    },
+    "predictions/seed46/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "f8a5d2b55184bc1a4ea9674929db2f636081f3a3ed5b2399f9aa277059067522"
+    },
+    "predictions/seed46/ukr_restaurant/test_raw.full.json": {
+      "size": 275841,
+      "sha256": "71fdcf5341e3cbda5ca085b5197bc16fb494f880eb6e627af1cda0758bc6ed4a"
+    },
+    "predictions/seed46/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "6986e37960c4fb297bb2cfb5111fe8320372d2ca9f4091a3e2795ac40a7d7757"
+    },
+    "predictions/seed47/rus_restaurant/dev_raw.full.json": {
+      "size": 13452,
+      "sha256": "0e757f7b1970fa335647d18fe4fba4e49067d0b5b5ac2141097930df97af8feb"
+    },
+    "predictions/seed47/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "cbbd79f7fcf10a513c3d923a2802a847794e94ba5c1b1b033180ee0c241c0ec2"
+    },
+    "predictions/seed47/rus_restaurant/test_raw.full.json": {
+      "size": 275612,
+      "sha256": "5559709f3491ea6fc943c699cee71b108d03d2b445653c5a139b154d3b13b0bc"
+    },
+    "predictions/seed47/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "9d4cf7fc8678c99385be62d4409590786db2fec9184a8f8ddc8f056ae402e5c4"
+    },
+    "predictions/seed47/tat_restaurant/dev_raw.full.json": {
+      "size": 13514,
+      "sha256": "a43c1bb2d1f865677fd15cf4044aeede7ec542f0c6109f7d121215168fec36bc"
+    },
+    "predictions/seed47/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "b60c3edb5a637fd1712840dc761c345732b009aeb9cb95d02abde1be7cc88c98"
+    },
+    "predictions/seed47/tat_restaurant/test_raw.full.json": {
+      "size": 278553,
+      "sha256": "7a88a830427818a003ba674fe355544a84d60b9e58e60f74937acfd4deea715e"
+    },
+    "predictions/seed47/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "afc01153daa52914a5eee7b870ebab3e89ded29417ca71e88150d765cd601811"
+    },
+    "predictions/seed47/ukr_restaurant/dev_raw.full.json": {
+      "size": 13444,
+      "sha256": "f32c99b88e19abe4acd32423923bc56677699185aaf6babddf47c09c0619ca08"
+    },
+    "predictions/seed47/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "4cc091fd3e13d0bce0966fac2e4a3f037d953526ab7d911d0e7cfa683bbe032b"
+    },
+    "predictions/seed47/ukr_restaurant/test_raw.full.json": {
+      "size": 275788,
+      "sha256": "ebe15a17efd6589a8bfb558e7a1055d68fd088dee88088bacec1095a37aa97b7"
+    },
+    "predictions/seed47/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "3fb85ab38f2281d558468eba8e9ea1943240372395bb3b51eb7b0905ff1c7897"
+    },
+    "results.csv": {
+      "size": 18134,
+      "sha256": "c7f5213825b8d0bdb12a85e98cb6a2a6b74a90f4c54d044306bf7fb6a432512a"
+    },
+    "runs/seed42/best_metrics.json": {
+      "size": 247,
+      "sha256": "b29aff8cbe611d1036865f7e95d428fc200e6e9b4dd077b1b3753936b5dd9223"
+    },
+    "runs/seed42/config.json": {
+      "size": 734,
+      "sha256": "58ab38d87d189e0d9a49dc484442ebfafb483f5c1da6b638465a5691970b540f"
+    },
+    "runs/seed42/history.json": {
+      "size": 1134,
+      "sha256": "7f80b5b2f96851ccef0b032eaf7a41c1986db19d7b6d78b0a2601addd4fdc523"
+    },
+    "runs/seed42/splits.json": {
+      "size": 718632,
+      "sha256": "8ed56f783900c089444324a12f6a66f0c6d4ce94c7dfb1be54102b359ed93754"
+    },
+    "runs/seed42/train.log": {
+      "size": 13328,
+      "sha256": "6d35e775bdd5b7b3a330e52854c3c822bfdb6e9393969e7808bdf4b5a8e5018e"
+    },
+    "runs/seed43/best_metrics.json": {
+      "size": 247,
+      "sha256": "09a8f494e07c2f65fd5b98ef5be69072ce0d3fdf84600af72ad9171c84e7c898"
+    },
+    "runs/seed43/config.json": {
+      "size": 734,
+      "sha256": "12d4b96e67da9efc81771b93fd10190ddf783a84537c270f71ddac67f054fc54"
+    },
+    "runs/seed43/history.json": {
+      "size": 1132,
+      "sha256": "416ab81358b31cf299814b539e391f899ab445d6f42ef67e10263380d0229b72"
+    },
+    "runs/seed43/splits.json": {
+      "size": 718632,
+      "sha256": "8ed56f783900c089444324a12f6a66f0c6d4ce94c7dfb1be54102b359ed93754"
+    },
+    "runs/seed43/train.log": {
+      "size": 13326,
+      "sha256": "611054553d257faebbbb3e551908810fb5e692d7de870b8ae606fea4321d3f15"
+    },
+    "runs/seed44/best_metrics.json": {
+      "size": 247,
+      "sha256": "5a289999cd0d185c834b1ff464df2f7452f3e542f1dd6b150c4e2b3a9709f8f4"
+    },
+    "runs/seed44/config.json": {
+      "size": 734,
+      "sha256": "9dca3ee1357b6b8ecc85485d4cda6f7644af191d30ef20be926f753f1d857c15"
+    },
+    "runs/seed44/history.json": {
+      "size": 1130,
+      "sha256": "8614658650a659a5c5a28c6eaf3977e4e318f8c29655a3ca9330d490a2e7c635"
+    },
+    "runs/seed44/splits.json": {
+      "size": 718632,
+      "sha256": "8ed56f783900c089444324a12f6a66f0c6d4ce94c7dfb1be54102b359ed93754"
+    },
+    "runs/seed44/train.log": {
+      "size": 13324,
+      "sha256": "cdad3540bd8cda90314828ac896130af104f40bc6f61027c9acf76a666877a6a"
+    },
+    "runs/seed45/best_metrics.json": {
+      "size": 246,
+      "sha256": "7b5b1fb1db3ac07fb4e789d10159f063e47c854c87a59fe714e7e9036a1a2df8"
+    },
+    "runs/seed45/config.json": {
+      "size": 734,
+      "sha256": "9edee5f125e70faa2086f9cdfbab2e601b6891e06772379c1c426d8dc458ae84"
+    },
+    "runs/seed45/history.json": {
+      "size": 1130,
+      "sha256": "0884c4163b8581ae4f0bad03864694ebf7fdb9240ee0d57288989337fa8431da"
+    },
+    "runs/seed45/splits.json": {
+      "size": 718632,
+      "sha256": "8ed56f783900c089444324a12f6a66f0c6d4ce94c7dfb1be54102b359ed93754"
+    },
+    "runs/seed45/train.log": {
+      "size": 13324,
+      "sha256": "fcdc5c27eeb5e9f68b45ba6e27588c0df8a9d1d0439fffa735a3981459157576"
+    },
+    "runs/seed46/best_metrics.json": {
+      "size": 246,
+      "sha256": "35c1a7552dae0e306fae7ebb3499840fe27507e43169cd4728ef455ffe6589b4"
+    },
+    "runs/seed46/config.json": {
+      "size": 734,
+      "sha256": "d0d487763192de18db533af41cc746317ac70f8489547e810b6fc145e1c4a02d"
+    },
+    "runs/seed46/history.json": {
+      "size": 1132,
+      "sha256": "521e62502228da37cb891de20ebb9a4284b466c3ae683b705044613ca790e70a"
+    },
+    "runs/seed46/splits.json": {
+      "size": 718632,
+      "sha256": "8ed56f783900c089444324a12f6a66f0c6d4ce94c7dfb1be54102b359ed93754"
+    },
+    "runs/seed46/train.log": {
+      "size": 13326,
+      "sha256": "c5716fe053c1fe31d89a5194b49982fc1565fba6582fdccf16fc5671ba0fb579"
+    },
+    "runs/seed47/best_metrics.json": {
+      "size": 247,
+      "sha256": "9a30b993edeeb1d361031812013339a7ca58a0ffd36f30ec7b30bc6dff19c320"
+    },
+    "runs/seed47/config.json": {
+      "size": 734,
+      "sha256": "fb63994c1f0566ca00d1839140a0d3aba15502a1d0e74aa4b7b5776dca2dcdd6"
+    },
+    "runs/seed47/history.json": {
+      "size": 1134,
+      "sha256": "4776d87ed46fdedce8e82601966b70af234e1e961a23ba4e4e5a337f73a48f69"
+    },
+    "runs/seed47/splits.json": {
+      "size": 718632,
+      "sha256": "8ed56f783900c089444324a12f6a66f0c6d4ce94c7dfb1be54102b359ed93754"
+    },
+    "runs/seed47/train.log": {
+      "size": 13328,
+      "sha256": "76c6c3762616fc04f61b15df442e7a51e3398f6336993189da2c98d860a11e97"
+    },
+    "selection.json": {
+      "size": 14369,
+      "sha256": "eca423a7d0f87440ca2bb743a5eccf9cf551a3e05d42b7b6957f8a3d95afb0bb"
+    },
+    "splits/folds.json": {
+      "size": 27535,
+      "sha256": "613d9ef39664a4b867c873a5513598f84bcdf7995716c1fc81912165af69fc41"
+    },
+    "tested.json": {
+      "size": 357,
+      "sha256": "6aea8fbb89e2b95d1621b24e7159e3fc33d399731a5030e1ab7c68f08df49c9b"
+    },
+    "trained.json": {
+      "size": 9442,
+      "sha256": "68e44c7d9e4653ce17d6c698ec8783025b3111d091db4302669a411c90292b12"
+    }
+  },
+  "destination": "nlp-project-DimABSA/05_final_ensemble/qwen_rus-restaurant_st1_ensemble_seeds42-47"
+}

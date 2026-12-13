@@ -1,0 +1,31 @@
+{
+  "profile": "a100",
+  "device": "cuda",
+  "microbatch": 32,
+  "effective_batch": 32,
+  "eval_batch": 256,
+  "max_length": 128,
+  "checkpointing": false,
+  "rdrop": false,
+  "pgd": false,
+  "model": "Qwen/Qwen3-8B",
+  "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "method": "regression",
+  "seed": 47,
+  "epochs": 7,
+  "examples_per_epoch": null,
+  "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+  "recipe": {
+    "lora_rank": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "lora_lr": 0.0001,
+    "head_lr": 0.001,
+    "head_dropout": 0.1,
+    "weight_decay": 0.01,
+    "warmup_fraction": 0.1,
+    "max_gradient_norm": 1.0,
+    "huber_beta": 0.5
+  },
+  "checkpoint_interval_seconds": 1200
+}

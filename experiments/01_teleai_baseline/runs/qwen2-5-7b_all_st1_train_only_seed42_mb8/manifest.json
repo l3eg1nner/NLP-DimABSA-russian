@@ -1,0 +1,917 @@
+{
+  "artifacts": {
+    "adapters.json": {
+      "size": 2698,
+      "sha256": "ddb80f653cfd14720d18fce9795cec9f4a3e2d63ddcaf24c9b1249fb3c1488d9"
+    },
+    "calibration/baseline.json": {
+      "size": 2255,
+      "sha256": "b3897c90cfe42b2f64745bdb9a6c77ae71de1c60941e5a2e63be0b7c871df7a6"
+    },
+    "code/source.zip": {
+      "size": 76023,
+      "sha256": "1dcfcc72920591e310bcde126c9be7e7b7c7a6477d30bb15a9bf6c913f4eaefb"
+    },
+    "code/version.json": {
+      "size": 146,
+      "sha256": "5f30a98639a0dbd70d1d93c675ec90221a672fe06a476c3cf0809cb0b03de39c"
+    },
+    "colab_options.json": {
+      "size": 111,
+      "sha256": "feafcb1462dfb60ac89293cf518b23df8a34e14110b77ce837f82f819bfa2312"
+    },
+    "config.json": {
+      "size": 1036,
+      "sha256": "ed5ad70977006d971881bd6555f092aca3034e4ed36d7c72bb463449085076b3"
+    },
+    "data_audit.json": {
+      "size": 1173,
+      "sha256": "0b80bc77435f85d7865cb44b8e7ce9bd575ccb0b51cf128199df1739c6e93b52"
+    },
+    "dependencies.json": {
+      "size": 2,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    "environment.json": {
+      "size": 467,
+      "sha256": "2626186a88c6c7469769fccbf54582045b803fa5aa4e005f299fa30451ff69ae"
+    },
+    "environment.txt": {
+      "size": 14401,
+      "sha256": "8131406fad87bd57d115e03a3d59805fb00d9074b11dbb39eefe7ee93eb08d64"
+    },
+    "gpu.json": {
+      "size": 126,
+      "sha256": "dcec826535182582f4efc6e9b5eae7d494818cb27cb0862dfb0a15d337aa18fa"
+    },
+    "gpu.txt": {
+      "size": 1689,
+      "sha256": "21466cf24012facb5c5857445540583201b9a1c1c654ff31a2e4f4ac5213a8d6"
+    },
+    "logs/dev_20261212_065230.log": {
+      "size": 3093,
+      "sha256": "1d962bfa0f592aa75a2454c4526862170ac6a0dddccaf3507d397850ca6b55f3"
+    },
+    "logs/preflight_20261211_222040.log": {
+      "size": 919,
+      "sha256": "b2f6941ac3e90e04e57c1b82bbedb876f85d718848795c99392fdd54bbeefda2"
+    },
+    "logs/preflight_20261211_223208.log": {
+      "size": 919,
+      "sha256": "213fda292257c23987d3df547c8f5a6414bed9a148618d91e86afd4e809719dd"
+    },
+    "logs/test_20261212_065551.log": {
+      "size": 3115,
+      "sha256": "2241033568ebf4627be56f46b4e5c94f6fecb959104a9638e109d0b399580137"
+    },
+    "logs/train_20261211_222053.log": {
+      "size": 3028,
+      "sha256": "8050b6f7fd4da1bfbf1eac9a2d4d31817669bd05da018a6b67ace41f90bd947c"
+    },
+    "logs/train_20261211_223222.log": {
+      "size": 26862,
+      "sha256": "14aa2a6c639e98fe85eee961a719d7a282eb78128750da1799216bb210502513"
+    },
+    "metrics/baseline_paired_bootstrap.json": {
+      "size": 140,
+      "sha256": "cc1c2dd50de7d7f4da1737eb3cd97c9051b4188a69d33cfb06dcbd6a1954d49a"
+    },
+    "metrics/dev.json": {
+      "size": 26363,
+      "sha256": "f08e73d52e263af37be8cfd49abde86f86223e1549ba11dce0b44d6f764e7ae9"
+    },
+    "metrics/official_evaluation/baseline/eng_laptop/dev_linear.log": {
+      "size": 178,
+      "sha256": "623cdfe63ede85a0b1102c4e27635ae0afad07a7aec89da87828b66c2e3f1512"
+    },
+    "metrics/official_evaluation/baseline/eng_laptop/dev_raw.log": {
+      "size": 176,
+      "sha256": "c08a2d599fda60cdd9580ba02c266977c311643f6be2bad972f70869223741f7"
+    },
+    "metrics/official_evaluation/baseline/eng_laptop/test_linear.log": {
+      "size": 178,
+      "sha256": "2d0207af329442b8d6c1c6c33fc21985da3adfcf659be73f76bce130857dadc6"
+    },
+    "metrics/official_evaluation/baseline/eng_laptop/test_raw.log": {
+      "size": 177,
+      "sha256": "a2e6f0173e3e66ee6d177cb77bbd3c223dbdd59e42513b894bc45ecc64a8499a"
+    },
+    "metrics/official_evaluation/baseline/eng_restaurant/dev_linear.log": {
+      "size": 177,
+      "sha256": "e3e9e3c8ec4de052e167458aa40585639482a9ff7c598b6bd1b3ce76934067fb"
+    },
+    "metrics/official_evaluation/baseline/eng_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "203b6e5a973011cde54497e8c9284d8c597bc3995ae3cad68b03efb5a57609bc"
+    },
+    "metrics/official_evaluation/baseline/eng_restaurant/test_linear.log": {
+      "size": 178,
+      "sha256": "abebfec037a89e04b94b90a87e92d2ec73d64c55802d0ac2d121a77578f62145"
+    },
+    "metrics/official_evaluation/baseline/eng_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "33e75ea35586562f824ad711f863b0f3e7b93f18c27379a96e6dd74c642ca698"
+    },
+    "metrics/official_evaluation/baseline/jpn_finance/dev_linear.log": {
+      "size": 177,
+      "sha256": "e72489c3d41fc6b565d224224c7c11fae6fb85b978c1316658314b23519d35b7"
+    },
+    "metrics/official_evaluation/baseline/jpn_finance/dev_raw.log": {
+      "size": 177,
+      "sha256": "c8e24122f491e8c4a2b1568e7ff449cb322eae8425350ac70a2d7f4bde49ad00"
+    },
+    "metrics/official_evaluation/baseline/jpn_finance/test_linear.log": {
+      "size": 178,
+      "sha256": "ec85c56860997e51732c835017391cb789b9edd0558e40c2e3bc42098dc46f0d"
+    },
+    "metrics/official_evaluation/baseline/jpn_finance/test_raw.log": {
+      "size": 177,
+      "sha256": "e111aa6890f8e4462851423dae1b32fd30808be67e07bba480aaaf21472a2232"
+    },
+    "metrics/official_evaluation/baseline/jpn_hotel/dev_linear.log": {
+      "size": 178,
+      "sha256": "9bb09397f54ba3f077580559f2283b5731f374c7eb5f12561e8d0857abfd4def"
+    },
+    "metrics/official_evaluation/baseline/jpn_hotel/dev_raw.log": {
+      "size": 178,
+      "sha256": "087b8c1b53ea455293c5e3b4d648f15047676606932fc1217a83291fa8921ca2"
+    },
+    "metrics/official_evaluation/baseline/jpn_hotel/test_linear.log": {
+      "size": 177,
+      "sha256": "61e6d3b5d6dfa742bc9af664d74f05d15494ab9c2d19703b8d80d6eb522be19d"
+    },
+    "metrics/official_evaluation/baseline/jpn_hotel/test_raw.log": {
+      "size": 178,
+      "sha256": "14cd0c8ea078c0f966fa05041acc0bbd58f10482edbb95dff3cb3581ea3c51c5"
+    },
+    "metrics/official_evaluation/baseline/rus_restaurant/dev_linear.log": {
+      "size": 178,
+      "sha256": "221bbeedd69ce50d22e3019608c938bac3e9fdf5ba6b91af24ae5382e33fcf4a"
+    },
+    "metrics/official_evaluation/baseline/rus_restaurant/dev_raw.log": {
+      "size": 178,
+      "sha256": "74320443ce1bf69de0e4d856c3744faafff0a9153f260fc3e2a430ac98018fcf"
+    },
+    "metrics/official_evaluation/baseline/rus_restaurant/dev_selected.log": {
+      "size": 178,
+      "sha256": "893d062f48d6dc6a5755285897c35e0f651ceabb5a982f4bb020788eaffd0b91"
+    },
+    "metrics/official_evaluation/baseline/rus_restaurant/dev_shift.log": {
+      "size": 178,
+      "sha256": "893d062f48d6dc6a5755285897c35e0f651ceabb5a982f4bb020788eaffd0b91"
+    },
+    "metrics/official_evaluation/baseline/rus_restaurant/test_linear.log": {
+      "size": 178,
+      "sha256": "2f900651c6e48714045796ebec55df48ffc47d2a8c6c3b1623553c41f946e467"
+    },
+    "metrics/official_evaluation/baseline/rus_restaurant/test_raw.log": {
+      "size": 178,
+      "sha256": "19b42b4dc8ea1fbc4d64f4946f37d2c25443de7aa404729cde464591ea4ed8ad"
+    },
+    "metrics/official_evaluation/baseline/rus_restaurant/test_selected.log": {
+      "size": 177,
+      "sha256": "57b6e51d52139e585beb1177ff07ec9e4e0f77bc6e83d29d4bc2d920f8b819c8"
+    },
+    "metrics/official_evaluation/baseline/rus_restaurant/test_shift.log": {
+      "size": 177,
+      "sha256": "57b6e51d52139e585beb1177ff07ec9e4e0f77bc6e83d29d4bc2d920f8b819c8"
+    },
+    "metrics/official_evaluation/baseline/tat_restaurant/dev_linear.log": {
+      "size": 179,
+      "sha256": "f1adc9c2aa5dbf4b41d6c8dfa1fed1d9618943dae6f934ea4be71670b7f21f6d"
+    },
+    "metrics/official_evaluation/baseline/tat_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "9771851298e5d3f49261075df7f8ef8e08f5fef8d69d075a354d5f0b383f3fcf"
+    },
+    "metrics/official_evaluation/baseline/tat_restaurant/test_linear.log": {
+      "size": 179,
+      "sha256": "dad17cfbcdb89c986f049ae79e92ec15ce02176153b427a4e913f3c3a2558cbd"
+    },
+    "metrics/official_evaluation/baseline/tat_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "d59b5ce1ffb81bfe093f5481ea1eae11a15079e25504260e66c10e5225c56396"
+    },
+    "metrics/official_evaluation/baseline/ukr_restaurant/dev_linear.log": {
+      "size": 178,
+      "sha256": "d5f980f7fb0a6cf92873df69997e5ea45aba9c270d75510f565e7692f24b81e2"
+    },
+    "metrics/official_evaluation/baseline/ukr_restaurant/dev_raw.log": {
+      "size": 177,
+      "sha256": "5923b5fa2100b2dfeb1d86da94592291d9b7fa303de5293ec413371585cb1dc2"
+    },
+    "metrics/official_evaluation/baseline/ukr_restaurant/test_linear.log": {
+      "size": 177,
+      "sha256": "8efef9da7ba30f12094bfef9d9c93c43e0779c237f2624a6a1655fc6b7942ed6"
+    },
+    "metrics/official_evaluation/baseline/ukr_restaurant/test_raw.log": {
+      "size": 177,
+      "sha256": "46c3111999b7cf947a18344501c14a1f0d10836676a852c3104dd2712ee5a2d4"
+    },
+    "metrics/official_evaluation/baseline/zho_finance/dev_linear.log": {
+      "size": 179,
+      "sha256": "de7a0487d6a80b26c46686517985f965b596b849e4889bb17fc9d114746a6d5b"
+    },
+    "metrics/official_evaluation/baseline/zho_finance/dev_raw.log": {
+      "size": 178,
+      "sha256": "682d231ce226123b6f5117cf397294a81bcbba60fa0262eab4e380e4cf6c0011"
+    },
+    "metrics/official_evaluation/baseline/zho_finance/test_linear.log": {
+      "size": 178,
+      "sha256": "8f1e5e8dceff84a6f698d5a5e74aab579a872ed35ed87d42673cacaf046d29c8"
+    },
+    "metrics/official_evaluation/baseline/zho_finance/test_raw.log": {
+      "size": 178,
+      "sha256": "9f744f5abde12be0b5c4be01a9381a5c0cd6cca5ec6e770552fc43870a5b28f5"
+    },
+    "metrics/official_evaluation/baseline/zho_laptop/dev_linear.log": {
+      "size": 178,
+      "sha256": "2b3bc3c5a7def81d83553e8c5c61451756c832256fac4998e8519d5d4599e120"
+    },
+    "metrics/official_evaluation/baseline/zho_laptop/dev_raw.log": {
+      "size": 178,
+      "sha256": "5a75fefc625667f6a495f957e16245e878cbad24da982db75634fd340fbe7219"
+    },
+    "metrics/official_evaluation/baseline/zho_laptop/test_linear.log": {
+      "size": 178,
+      "sha256": "942474eff37c187704e5e02c062f31ee707c7ac1cdb3c8044c802bc83ff8c4a7"
+    },
+    "metrics/official_evaluation/baseline/zho_laptop/test_raw.log": {
+      "size": 178,
+      "sha256": "05fbe442fba10ccd27f18310ce57c17f926acc4d86d2841329557be29a7565af"
+    },
+    "metrics/official_evaluation/baseline/zho_restaurant/dev_linear.log": {
+      "size": 178,
+      "sha256": "a5359c0c7fa0f7e472e5a5b57e72176881feec387f100df3ace7bd27a440ad03"
+    },
+    "metrics/official_evaluation/baseline/zho_restaurant/dev_raw.log": {
+      "size": 176,
+      "sha256": "282c4853552171734d3d1d5c7306f42ee54f868595e7afa08753ff18e45619de"
+    },
+    "metrics/official_evaluation/baseline/zho_restaurant/test_linear.log": {
+      "size": 177,
+      "sha256": "1eb62c6b2016a5f398d64770af7af6103ed7fa170f9c872e2f3b65f152b00fdb"
+    },
+    "metrics/official_evaluation/baseline/zho_restaurant/test_raw.log": {
+      "size": 175,
+      "sha256": "df58e7658e9749f5e9daf3c9ca3b8d242280a8653d1802b37111b5d02fb67176"
+    },
+    "metrics/test.json": {
+      "size": 26477,
+      "sha256": "d36ca7a913516a670bdcf82a4300510ae429c4f17dcdc44fd08d6012a4a53b5d"
+    },
+    "model_revisions.json": {
+      "size": 68,
+      "sha256": "cfc56b29a10e7249294b3b270bcbbc708846a8263b2d0a4fad5c7ccdbff60274"
+    },
+    "predictions/baseline/eng_laptop/dev_linear.full.json": {
+      "size": 45879,
+      "sha256": "fb54714910def1b279397eff393e03c1359d62a10df96a14684c0f4e478f486c"
+    },
+    "predictions/baseline/eng_laptop/dev_linear.jsonl": {
+      "size": 21879,
+      "sha256": "f027a984165dd12871ddf1e987791a5b0981b639706eb4c0f2544821812a0a78"
+    },
+    "predictions/baseline/eng_laptop/dev_raw.full.json": {
+      "size": 45890,
+      "sha256": "e3203b4fbddf80667074382ff7b4413e8dc53fa0ac7574fa4d8bcdcfb6ee7e4a"
+    },
+    "predictions/baseline/eng_laptop/dev_raw.jsonl": {
+      "size": 21879,
+      "sha256": "0e985c994c49597e2993e849f1665977fbd02d67b6fd0b86ce82818a82018036"
+    },
+    "predictions/baseline/eng_laptop/test_linear.full.json": {
+      "size": 238963,
+      "sha256": "0747600fd155319db1fe1851830d3d9d1d2466d0a5ac42c3240d7d0a0e7fa6b4"
+    },
+    "predictions/baseline/eng_laptop/test_linear.jsonl": {
+      "size": 112666,
+      "sha256": "098396c178207c142c4c7d77b0266fbc29a825641f1dc0a63497a0847ff52495"
+    },
+    "predictions/baseline/eng_laptop/test_raw.full.json": {
+      "size": 238967,
+      "sha256": "330d098a568605cfd99525073b96f9e4c6685c4a5fa69ef8b8f2733e7fb1ac91"
+    },
+    "predictions/baseline/eng_laptop/test_raw.jsonl": {
+      "size": 112666,
+      "sha256": "724a9b3e48370bc7f8238ab929c22ea08eb42cecb7ad062f272b73d32a38534c"
+    },
+    "predictions/baseline/eng_restaurant/dev_linear.full.json": {
+      "size": 58103,
+      "sha256": "bc846d477c2a5ae6ebf7820603811f70b511e95686dcad38768494e26f3f2194"
+    },
+    "predictions/baseline/eng_restaurant/dev_linear.jsonl": {
+      "size": 24644,
+      "sha256": "c4e27a1462628da1ea5792f8089e9bd2ceb0d23eaf81850d3119ebc866117d6f"
+    },
+    "predictions/baseline/eng_restaurant/dev_raw.full.json": {
+      "size": 58109,
+      "sha256": "b4efc9a0f1d74487a7fe6637a6c7c1aa6b2d40cbdbb31f7bcd10ad8946506b57"
+    },
+    "predictions/baseline/eng_restaurant/dev_raw.jsonl": {
+      "size": 24644,
+      "sha256": "5acd9cf8a86f62f64a2d83aa8a6b6670f4e893db06ed33e6174c9ffd6b7bd46d"
+    },
+    "predictions/baseline/eng_restaurant/test_linear.full.json": {
+      "size": 260037,
+      "sha256": "55b22e67df3f5779f5aa073b4bfe509d5b53102a51765c23adea3c8d8a36746b"
+    },
+    "predictions/baseline/eng_restaurant/test_linear.jsonl": {
+      "size": 116895,
+      "sha256": "093e52c14bd11ce05f4b9c005da86be003358aad791baa8b38d8e341cc6f1bcb"
+    },
+    "predictions/baseline/eng_restaurant/test_raw.full.json": {
+      "size": 259972,
+      "sha256": "38f18767bf694554452b697780f8fd75b5611e50482b645c767b39591b3b894c"
+    },
+    "predictions/baseline/eng_restaurant/test_raw.jsonl": {
+      "size": 116895,
+      "sha256": "e958fc4bd7036f9bc9e9cbd034fa107f49a5f8303a9a9e1739fef992ebb7218d"
+    },
+    "predictions/baseline/jpn_finance/dev_linear.full.json": {
+      "size": 56110,
+      "sha256": "5b46c485f667894abc7a2e76560e51d15204280ba2b1a11dde74be24674f502f"
+    },
+    "predictions/baseline/jpn_finance/dev_linear.jsonl": {
+      "size": 26142,
+      "sha256": "f3789c5e05414dbf173f34bbcbc925dc0ea0036a740cc6e7999af0af615b96e0"
+    },
+    "predictions/baseline/jpn_finance/dev_raw.full.json": {
+      "size": 56109,
+      "sha256": "ea4584b1567877b493b4426423a12bcb525f34dabe5151f7cdac1bde0eb5becf"
+    },
+    "predictions/baseline/jpn_finance/dev_raw.jsonl": {
+      "size": 26142,
+      "sha256": "34d9e3f5ce16af16a9f5d69b29e7c6950a313d4d9d32b6da6544b184ce55f81b"
+    },
+    "predictions/baseline/jpn_finance/test_linear.full.json": {
+      "size": 233051,
+      "sha256": "dbc38039865084efc68309644c708269cc31262bb7ca7205633738b7b127e977"
+    },
+    "predictions/baseline/jpn_finance/test_linear.jsonl": {
+      "size": 109212,
+      "sha256": "47f5e9e53c3afb17b033d982f8af50633cdc2e4d2f369977d4af6618ea5e9efa"
+    },
+    "predictions/baseline/jpn_finance/test_raw.full.json": {
+      "size": 232996,
+      "sha256": "1d109705e40f85920b195fa27030020c96f06e1852abe599377dc5dcf6742558"
+    },
+    "predictions/baseline/jpn_finance/test_raw.jsonl": {
+      "size": 109212,
+      "sha256": "b6086fb325a3869016d3b49dadcdd344daae8ddbd7adb43cc4e51c36c444f56c"
+    },
+    "predictions/baseline/jpn_hotel/dev_linear.full.json": {
+      "size": 47536,
+      "sha256": "b0017b46a62068d99664dcceee0347f1bc03031226bb1a3058b3e0a4b71b5cf2"
+    },
+    "predictions/baseline/jpn_hotel/dev_linear.jsonl": {
+      "size": 22563,
+      "sha256": "785c733d3fa6f3fc26348b26ca73fde9e7a5b5fa7754be46cdb289c6d93a023a"
+    },
+    "predictions/baseline/jpn_hotel/dev_raw.full.json": {
+      "size": 47554,
+      "sha256": "44ed1bdb6574b2bfcce26a976ddc7dac1b5e94658932c9f25476199ea31d0f57"
+    },
+    "predictions/baseline/jpn_hotel/dev_raw.jsonl": {
+      "size": 22563,
+      "sha256": "d8ad101da9586a9a17770ba1e75092ef330c5fed8c303c5b00bcdca7e5509531"
+    },
+    "predictions/baseline/jpn_hotel/test_linear.full.json": {
+      "size": 184878,
+      "sha256": "41fe929cdea0f5277ae2abbcd69bd3e84d73873e0d982aa336186bc2222e3cdc"
+    },
+    "predictions/baseline/jpn_hotel/test_linear.jsonl": {
+      "size": 89863,
+      "sha256": "635a2d059332a62640271c5d9f0262b6ea4bdf2c97617055989d3cfcfddf0044"
+    },
+    "predictions/baseline/jpn_hotel/test_raw.full.json": {
+      "size": 184839,
+      "sha256": "2381541a0bfa39efd79ebb2d58dd78e660e6203c44774f52e08b4718404a9ab6"
+    },
+    "predictions/baseline/jpn_hotel/test_raw.jsonl": {
+      "size": 89863,
+      "sha256": "1b6721c096062f645e3f08ed11c77e936e516b7431a2f55979ff6a54e187f1b3"
+    },
+    "predictions/baseline/rus_restaurant/dev_linear.full.json": {
+      "size": 13448,
+      "sha256": "5092bfae343b91c5fc24b43a9fc3cee7e8a48b4ae08a722cf79b0a71455d8b35"
+    },
+    "predictions/baseline/rus_restaurant/dev_linear.jsonl": {
+      "size": 6228,
+      "sha256": "2e2b5807e50b19a2bb907c65399b75eda4d3abf52c658f00e63f377510c29d9f"
+    },
+    "predictions/baseline/rus_restaurant/dev_raw.full.json": {
+      "size": 13447,
+      "sha256": "a1ef84d7ffdedc634d6b41038038d86fcc6abeb7dbbf0ad163e156c7a5fe70f2"
+    },
+    "predictions/baseline/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "23c0eda716574ef62d8c8ca2c07619a780bb7117e38a3eaaa069ca09b606c234"
+    },
+    "predictions/baseline/rus_restaurant/dev_selected.full.json": {
+      "size": 13445,
+      "sha256": "18603629d18ba78ff62c1370af5263e8b0b8fb0aad98344597a39b18df961525"
+    },
+    "predictions/baseline/rus_restaurant/dev_selected.jsonl": {
+      "size": 6228,
+      "sha256": "869206ea9f889b190760dc7cb0dab10e50406b74a78d21d16c915f6ba5e685eb"
+    },
+    "predictions/baseline/rus_restaurant/dev_shift.full.json": {
+      "size": 13445,
+      "sha256": "18603629d18ba78ff62c1370af5263e8b0b8fb0aad98344597a39b18df961525"
+    },
+    "predictions/baseline/rus_restaurant/dev_shift.jsonl": {
+      "size": 6228,
+      "sha256": "869206ea9f889b190760dc7cb0dab10e50406b74a78d21d16c915f6ba5e685eb"
+    },
+    "predictions/baseline/rus_restaurant/test_linear.full.json": {
+      "size": 275636,
+      "sha256": "0b5dfe24d974d7346849ab8f818b28872f0c3aef9cc370a513c35571f94d33d0"
+    },
+    "predictions/baseline/rus_restaurant/test_linear.jsonl": {
+      "size": 126999,
+      "sha256": "31a927f5dc8ea4720ce01f35d1594722f41ac2370103837c3fcff6a7cf53d09c"
+    },
+    "predictions/baseline/rus_restaurant/test_raw.full.json": {
+      "size": 275623,
+      "sha256": "2dd8db4b1f4dfa508e96d388b4e325ff0a4477ba4338e4408384b5e0e56a105d"
+    },
+    "predictions/baseline/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "1c5fdee48bcd632b769ab9cc1d1395be1da58830b2fcf02cae11ee08bd8cddb2"
+    },
+    "predictions/baseline/rus_restaurant/test_selected.full.json": {
+      "size": 275599,
+      "sha256": "8d9d855cd5ca965726e87c90f7acbe497d48837ffe599dc9c0273d90d119284c"
+    },
+    "predictions/baseline/rus_restaurant/test_selected.jsonl": {
+      "size": 126999,
+      "sha256": "66b04c1d6c84d2451b251b42591c7c2d4fbbe3c927fdca483fb4c43752dcb6f8"
+    },
+    "predictions/baseline/rus_restaurant/test_shift.full.json": {
+      "size": 275599,
+      "sha256": "8d9d855cd5ca965726e87c90f7acbe497d48837ffe599dc9c0273d90d119284c"
+    },
+    "predictions/baseline/rus_restaurant/test_shift.jsonl": {
+      "size": 126999,
+      "sha256": "66b04c1d6c84d2451b251b42591c7c2d4fbbe3c927fdca483fb4c43752dcb6f8"
+    },
+    "predictions/baseline/tat_restaurant/dev_linear.full.json": {
+      "size": 13508,
+      "sha256": "a728a6a80df02b36093b6408ab1739ea7b19311421a3657ce683ff4e0fc43e5b"
+    },
+    "predictions/baseline/tat_restaurant/dev_linear.jsonl": {
+      "size": 6291,
+      "sha256": "5e5d4804b49c0562b3b154aa4922b3912e5aeef3f5acb51a8a7eb33f5b1d1c22"
+    },
+    "predictions/baseline/tat_restaurant/dev_raw.full.json": {
+      "size": 13499,
+      "sha256": "a6a234a180f5c93ad69a1a48ae389a9ccfc7cc637f33cafd69b51914625d0e88"
+    },
+    "predictions/baseline/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "1c344cc463edcdcdc68d2e9dc1803b75874389481e49507ff85a19cf098c1b7a"
+    },
+    "predictions/baseline/tat_restaurant/test_linear.full.json": {
+      "size": 278666,
+      "sha256": "c1403efc25afc8b2631d5a6e8eb540d9050ebce5a1b59a279455ba0bb7e68979"
+    },
+    "predictions/baseline/tat_restaurant/test_linear.jsonl": {
+      "size": 130341,
+      "sha256": "49d22016c39f13f4b0041f177a260c09315c7999585697df248ac5bf902e1e48"
+    },
+    "predictions/baseline/tat_restaurant/test_raw.full.json": {
+      "size": 278542,
+      "sha256": "c99d53f1d327ea433bf0c11eb733176f0036dffc45ee3b64929c63fdb39ca5c6"
+    },
+    "predictions/baseline/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "b21c91784f4accbbcd32601b97b8093e9792d3ada4f44ff6c46f17493da49ed1"
+    },
+    "predictions/baseline/ukr_restaurant/dev_linear.full.json": {
+      "size": 13434,
+      "sha256": "c8e8c83340c5f153e7956982f1aa6a45a49ce3f0c9a1e01c0973f130486df4eb"
+    },
+    "predictions/baseline/ukr_restaurant/dev_linear.jsonl": {
+      "size": 6229,
+      "sha256": "1bf0300f840398cd2ea66cbffb5cd63f5ce90599b1441344a4b3e61bc2e30a46"
+    },
+    "predictions/baseline/ukr_restaurant/dev_raw.full.json": {
+      "size": 13445,
+      "sha256": "21a72c598de6ad31d39947074fe1f42d78e6c5dabf72ee8ccba8192544c5dad4"
+    },
+    "predictions/baseline/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "f238227432c26a2e7f2488849536effe3ede7888540da900c349d42a27926bcf"
+    },
+    "predictions/baseline/ukr_restaurant/test_linear.full.json": {
+      "size": 275814,
+      "sha256": "334ce48a7aeba0f363b589adb0096b575ef3ea135c6f4276519fc608ed402de2"
+    },
+    "predictions/baseline/ukr_restaurant/test_linear.jsonl": {
+      "size": 127196,
+      "sha256": "3a75d26d4b33d823b280e0feda7c15f9a0512768df94e841cc77f8a7765433bd"
+    },
+    "predictions/baseline/ukr_restaurant/test_raw.full.json": {
+      "size": 275796,
+      "sha256": "5ab9b94746d63f1cabb2a1826f4a277fb5ca159035d630a3748dd066628f61f7"
+    },
+    "predictions/baseline/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "f510945c99034a1815cc7aae6a0577ee15f9b32575ec69cca33601a418d6c91f"
+    },
+    "predictions/baseline/zho_finance/dev_linear.full.json": {
+      "size": 91274,
+      "sha256": "8a42fd72e20077120f6c54cab5088ce47fe6261d4a74e5d15fe93ad1becaa90c"
+    },
+    "predictions/baseline/zho_finance/dev_linear.jsonl": {
+      "size": 35233,
+      "sha256": "a876a830e8b9146ab847dddb0d9b9ccd1f1e468d5ce3fb447542b8cb2643f8a3"
+    },
+    "predictions/baseline/zho_finance/dev_raw.full.json": {
+      "size": 91288,
+      "sha256": "5cfa6d53d7ef4a213d33017709e9d038f00aa7dfdb4668377076dc635fba83d1"
+    },
+    "predictions/baseline/zho_finance/dev_raw.jsonl": {
+      "size": 35233,
+      "sha256": "a007ef1a2bfc81ae5c6cb9b484134f2482e2eb69873926456ef1237ff1061a4b"
+    },
+    "predictions/baseline/zho_finance/test_linear.full.json": {
+      "size": 383703,
+      "sha256": "56215185f908516426942350dee6c398b1527b870b48ad150e3f62865832f585"
+    },
+    "predictions/baseline/zho_finance/test_linear.jsonl": {
+      "size": 149531,
+      "sha256": "9a11fc71ab3ceac5c630844185252d5bda83ecc829f44a90506f6040f1e331a1"
+    },
+    "predictions/baseline/zho_finance/test_raw.full.json": {
+      "size": 383693,
+      "sha256": "b9ec354ec8a0225110d0c69ed178c61c477c83eeb8591544fcb79126fbd40b5e"
+    },
+    "predictions/baseline/zho_finance/test_raw.jsonl": {
+      "size": 149531,
+      "sha256": "d21c82d1eb64364567e15ab56f48c987c24bc1ee3720159ff7eeae426a6e4449"
+    },
+    "predictions/baseline/zho_laptop/dev_linear.full.json": {
+      "size": 80260,
+      "sha256": "daafdababd71f73e0f6ee36430941c183fb886247efe45a68d9ee4326438d3bd"
+    },
+    "predictions/baseline/zho_laptop/dev_linear.jsonl": {
+      "size": 34719,
+      "sha256": "92f095abe77b71db2cb7ad03f92677f2c11346822018cd3c402ac175986ae7e3"
+    },
+    "predictions/baseline/zho_laptop/dev_raw.full.json": {
+      "size": 80269,
+      "sha256": "4dfdcf05baf54d7ddd47e0359bd600e7cfc9387cfb1c7b89321fb903d0d112ed"
+    },
+    "predictions/baseline/zho_laptop/dev_raw.jsonl": {
+      "size": 34719,
+      "sha256": "a513226088b398805cb7cefe1374ab12b36ff62ca55f8ac6c2af29aa4adc71d4"
+    },
+    "predictions/baseline/zho_laptop/test_linear.full.json": {
+      "size": 263606,
+      "sha256": "fb3b9fb0a563e0bf4167a2e45e5d4130f659ff25682c66ab581a5ae8b5faaac4"
+    },
+    "predictions/baseline/zho_laptop/test_linear.jsonl": {
+      "size": 114051,
+      "sha256": "e7694cc590febb0be22983282572ba902cfa55fce17a62d3a3ad5e042ca37220"
+    },
+    "predictions/baseline/zho_laptop/test_raw.full.json": {
+      "size": 263534,
+      "sha256": "57eb1cea27288e0272ebb96adf5b491bd191da13ffab68425563dca7d51d4542"
+    },
+    "predictions/baseline/zho_laptop/test_raw.jsonl": {
+      "size": 114051,
+      "sha256": "54d97dcf7d2f2e4eb090232ff872f27af374aa639e63f1321d21e1c1805fb0ee"
+    },
+    "predictions/baseline/zho_restaurant/dev_linear.full.json": {
+      "size": 92204,
+      "sha256": "c610c611a4376d8bde80e179991fbf98c7489e891e124b64c2361a6f1ff2f729"
+    },
+    "predictions/baseline/zho_restaurant/dev_linear.jsonl": {
+      "size": 36383,
+      "sha256": "8a56a713f7c731c22ece27ca134d955d4fa0cd57266d8a0e02b0f56bb0d6ce3b"
+    },
+    "predictions/baseline/zho_restaurant/dev_raw.full.json": {
+      "size": 92214,
+      "sha256": "eb7d376d63d4a30fc038ad5431f76aedc94098ead397983d75d2ebf13949140f"
+    },
+    "predictions/baseline/zho_restaurant/dev_raw.jsonl": {
+      "size": 36383,
+      "sha256": "c61694a9229b67478e07cc56fc70e10dbc5748664169c748645a877b09c6f69d"
+    },
+    "predictions/baseline/zho_restaurant/test_linear.full.json": {
+      "size": 303796,
+      "sha256": "96660b7b09db86d4b7b5725f312071b5179215a5e964236d7eecd176ceecf37a"
+    },
+    "predictions/baseline/zho_restaurant/test_linear.jsonl": {
+      "size": 119783,
+      "sha256": "92791b77057ccc972ae7cdefea4eefca0afa98b6adf3ce798cc0454494998234"
+    },
+    "predictions/baseline/zho_restaurant/test_raw.full.json": {
+      "size": 303768,
+      "sha256": "91cd5b2512adba7398f92986ecb7e25119fe1f6173201d2b3d6dc7ae33ee68b9"
+    },
+    "predictions/baseline/zho_restaurant/test_raw.jsonl": {
+      "size": 119783,
+      "sha256": "20d866192511e03ac0b5e47c19349853e6ceaba9ee6d2c9a311bdef98fd486c9"
+    },
+    "predictions/individual/baseline/eng_laptop/dev_raw.full.json": {
+      "size": 45890,
+      "sha256": "e3203b4fbddf80667074382ff7b4413e8dc53fa0ac7574fa4d8bcdcfb6ee7e4a"
+    },
+    "predictions/individual/baseline/eng_laptop/dev_raw.inference.json": {
+      "size": 102,
+      "sha256": "1438234273a9e85fb50569afd2af509a8deb50dbf420b78b7f22d8e0510dfe44"
+    },
+    "predictions/individual/baseline/eng_laptop/dev_raw.jsonl": {
+      "size": 21879,
+      "sha256": "0e985c994c49597e2993e849f1665977fbd02d67b6fd0b86ce82818a82018036"
+    },
+    "predictions/individual/baseline/eng_laptop/test_raw.full.json": {
+      "size": 238967,
+      "sha256": "330d098a568605cfd99525073b96f9e4c6685c4a5fa69ef8b8f2733e7fb1ac91"
+    },
+    "predictions/individual/baseline/eng_laptop/test_raw.inference.json": {
+      "size": 101,
+      "sha256": "29f6e3a41090362b4acc3435f18d9863ee0154d263d979e906146b150d53a09e"
+    },
+    "predictions/individual/baseline/eng_laptop/test_raw.jsonl": {
+      "size": 112666,
+      "sha256": "724a9b3e48370bc7f8238ab929c22ea08eb42cecb7ad062f272b73d32a38534c"
+    },
+    "predictions/individual/baseline/eng_restaurant/dev_raw.full.json": {
+      "size": 58109,
+      "sha256": "b4efc9a0f1d74487a7fe6637a6c7c1aa6b2d40cbdbb31f7bcd10ad8946506b57"
+    },
+    "predictions/individual/baseline/eng_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "620916e1feb52f8ba0183f0f0b41a6622b05c47d0383d562b1a9b2922d1a0e72"
+    },
+    "predictions/individual/baseline/eng_restaurant/dev_raw.jsonl": {
+      "size": 24644,
+      "sha256": "5acd9cf8a86f62f64a2d83aa8a6b6670f4e893db06ed33e6174c9ffd6b7bd46d"
+    },
+    "predictions/individual/baseline/eng_restaurant/test_raw.full.json": {
+      "size": 259972,
+      "sha256": "38f18767bf694554452b697780f8fd75b5611e50482b645c767b39591b3b894c"
+    },
+    "predictions/individual/baseline/eng_restaurant/test_raw.inference.json": {
+      "size": 101,
+      "sha256": "0a77afc8f3a44bd321e09f6d71b44dc7dbf4149c2e27015b7d074f12beaa7ab2"
+    },
+    "predictions/individual/baseline/eng_restaurant/test_raw.jsonl": {
+      "size": 116895,
+      "sha256": "e958fc4bd7036f9bc9e9cbd034fa107f49a5f8303a9a9e1739fef992ebb7218d"
+    },
+    "predictions/individual/baseline/jpn_finance/dev_raw.full.json": {
+      "size": 56109,
+      "sha256": "ea4584b1567877b493b4426423a12bcb525f34dabe5151f7cdac1bde0eb5becf"
+    },
+    "predictions/individual/baseline/jpn_finance/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "186be020c691b3d5cc696e260c3a3035a9cd7953a6d994089b91848b96e342de"
+    },
+    "predictions/individual/baseline/jpn_finance/dev_raw.jsonl": {
+      "size": 26142,
+      "sha256": "34d9e3f5ce16af16a9f5d69b29e7c6950a313d4d9d32b6da6544b184ce55f81b"
+    },
+    "predictions/individual/baseline/jpn_finance/test_raw.full.json": {
+      "size": 232996,
+      "sha256": "1d109705e40f85920b195fa27030020c96f06e1852abe599377dc5dcf6742558"
+    },
+    "predictions/individual/baseline/jpn_finance/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "eee9c8ff32b43752b1ffafc1dc93c2215e3594779ed4ad88336f502d1ccf4960"
+    },
+    "predictions/individual/baseline/jpn_finance/test_raw.jsonl": {
+      "size": 109212,
+      "sha256": "b6086fb325a3869016d3b49dadcdd344daae8ddbd7adb43cc4e51c36c444f56c"
+    },
+    "predictions/individual/baseline/jpn_hotel/dev_raw.full.json": {
+      "size": 47554,
+      "sha256": "44ed1bdb6574b2bfcce26a976ddc7dac1b5e94658932c9f25476199ea31d0f57"
+    },
+    "predictions/individual/baseline/jpn_hotel/dev_raw.inference.json": {
+      "size": 102,
+      "sha256": "7a05dcd4f267a4e1094b4b8f5e2de9aa735a7208d94accef3e5ed6f00d7dfd87"
+    },
+    "predictions/individual/baseline/jpn_hotel/dev_raw.jsonl": {
+      "size": 22563,
+      "sha256": "d8ad101da9586a9a17770ba1e75092ef330c5fed8c303c5b00bcdca7e5509531"
+    },
+    "predictions/individual/baseline/jpn_hotel/test_raw.full.json": {
+      "size": 184839,
+      "sha256": "2381541a0bfa39efd79ebb2d58dd78e660e6203c44774f52e08b4718404a9ab6"
+    },
+    "predictions/individual/baseline/jpn_hotel/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "3a4ce316770280d0d3c98c9846741f35acb5e3e729d6d3da98dd26a213dbe28a"
+    },
+    "predictions/individual/baseline/jpn_hotel/test_raw.jsonl": {
+      "size": 89863,
+      "sha256": "1b6721c096062f645e3f08ed11c77e936e516b7431a2f55979ff6a54e187f1b3"
+    },
+    "predictions/individual/baseline/rus_restaurant/dev2_raw.full.json": {
+      "size": 13938,
+      "sha256": "a574ca75dfd3ef477c8ec8c93a403b9286b243b7305137d30199d01583e07010"
+    },
+    "predictions/individual/baseline/rus_restaurant/dev2_raw.inference.json": {
+      "size": 102,
+      "sha256": "0c2e639adf12cccb6937215476505b477670f7f8a8b8d2b77b9c766503ed0b3e"
+    },
+    "predictions/individual/baseline/rus_restaurant/dev2_raw.jsonl": {
+      "size": 6106,
+      "sha256": "ee8f26ef5f30b78eb43d7ec08efb0b1fb7086aac7dbe9eb303601be13976f02b"
+    },
+    "predictions/individual/baseline/rus_restaurant/dev_raw.full.json": {
+      "size": 13447,
+      "sha256": "a1ef84d7ffdedc634d6b41038038d86fcc6abeb7dbbf0ad163e156c7a5fe70f2"
+    },
+    "predictions/individual/baseline/rus_restaurant/dev_raw.inference.json": {
+      "size": 102,
+      "sha256": "6f9607b36b0a1ad7597455299091909c3515f7989c31bd55c72d9a170374496b"
+    },
+    "predictions/individual/baseline/rus_restaurant/dev_raw.jsonl": {
+      "size": 6228,
+      "sha256": "23c0eda716574ef62d8c8ca2c07619a780bb7117e38a3eaaa069ca09b606c234"
+    },
+    "predictions/individual/baseline/rus_restaurant/test_raw.full.json": {
+      "size": 275623,
+      "sha256": "2dd8db4b1f4dfa508e96d388b4e325ff0a4477ba4338e4408384b5e0e56a105d"
+    },
+    "predictions/individual/baseline/rus_restaurant/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "62b31712d5eb6e6680bb87b4ee72961b8325f5159faaaecc9b382822f087c466"
+    },
+    "predictions/individual/baseline/rus_restaurant/test_raw.jsonl": {
+      "size": 126999,
+      "sha256": "1c5fdee48bcd632b769ab9cc1d1395be1da58830b2fcf02cae11ee08bd8cddb2"
+    },
+    "predictions/individual/baseline/tat_restaurant/dev_raw.full.json": {
+      "size": 13499,
+      "sha256": "a6a234a180f5c93ad69a1a48ae389a9ccfc7cc637f33cafd69b51914625d0e88"
+    },
+    "predictions/individual/baseline/tat_restaurant/dev_raw.inference.json": {
+      "size": 102,
+      "sha256": "7a9d1a5504f630b23562ef2472eb828a90ba966f577ee191dc9df6b9afa04f57"
+    },
+    "predictions/individual/baseline/tat_restaurant/dev_raw.jsonl": {
+      "size": 6291,
+      "sha256": "1c344cc463edcdcdc68d2e9dc1803b75874389481e49507ff85a19cf098c1b7a"
+    },
+    "predictions/individual/baseline/tat_restaurant/test_raw.full.json": {
+      "size": 278542,
+      "sha256": "c99d53f1d327ea433bf0c11eb733176f0036dffc45ee3b64929c63fdb39ca5c6"
+    },
+    "predictions/individual/baseline/tat_restaurant/test_raw.inference.json": {
+      "size": 101,
+      "sha256": "a2f24abd59ea19e43b19d5a51a037d169083708db5d9dc799c6db94999f8e3dc"
+    },
+    "predictions/individual/baseline/tat_restaurant/test_raw.jsonl": {
+      "size": 130341,
+      "sha256": "b21c91784f4accbbcd32601b97b8093e9792d3ada4f44ff6c46f17493da49ed1"
+    },
+    "predictions/individual/baseline/ukr_restaurant/dev_raw.full.json": {
+      "size": 13445,
+      "sha256": "21a72c598de6ad31d39947074fe1f42d78e6c5dabf72ee8ccba8192544c5dad4"
+    },
+    "predictions/individual/baseline/ukr_restaurant/dev_raw.inference.json": {
+      "size": 102,
+      "sha256": "3e90d1f1d839114b08c5c9d243a0d31fcc7ca724589081da3969cd69a6fca160"
+    },
+    "predictions/individual/baseline/ukr_restaurant/dev_raw.jsonl": {
+      "size": 6229,
+      "sha256": "f238227432c26a2e7f2488849536effe3ede7888540da900c349d42a27926bcf"
+    },
+    "predictions/individual/baseline/ukr_restaurant/test_raw.full.json": {
+      "size": 275796,
+      "sha256": "5ab9b94746d63f1cabb2a1826f4a277fb5ca159035d630a3748dd066628f61f7"
+    },
+    "predictions/individual/baseline/ukr_restaurant/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "3fd32da48e788eb575707b0061ee6cbf3a332e28a330f8a6a05762a9bfdc30a5"
+    },
+    "predictions/individual/baseline/ukr_restaurant/test_raw.jsonl": {
+      "size": 127196,
+      "sha256": "f510945c99034a1815cc7aae6a0577ee15f9b32575ec69cca33601a418d6c91f"
+    },
+    "predictions/individual/baseline/zho_finance/dev_raw.full.json": {
+      "size": 91288,
+      "sha256": "5cfa6d53d7ef4a213d33017709e9d038f00aa7dfdb4668377076dc635fba83d1"
+    },
+    "predictions/individual/baseline/zho_finance/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "dd1cc6c26ac79ec6782faca475ca1eec88f72139bf334ad6658c28e9ef78400b"
+    },
+    "predictions/individual/baseline/zho_finance/dev_raw.jsonl": {
+      "size": 35233,
+      "sha256": "a007ef1a2bfc81ae5c6cb9b484134f2482e2eb69873926456ef1237ff1061a4b"
+    },
+    "predictions/individual/baseline/zho_finance/test_raw.full.json": {
+      "size": 383693,
+      "sha256": "b9ec354ec8a0225110d0c69ed178c61c477c83eeb8591544fcb79126fbd40b5e"
+    },
+    "predictions/individual/baseline/zho_finance/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "b95e92592fc7c7b66d4e925991fb591c66ead7a7fc14250511b4f24ffe6a5a95"
+    },
+    "predictions/individual/baseline/zho_finance/test_raw.jsonl": {
+      "size": 149531,
+      "sha256": "d21c82d1eb64364567e15ab56f48c987c24bc1ee3720159ff7eeae426a6e4449"
+    },
+    "predictions/individual/baseline/zho_laptop/dev_raw.full.json": {
+      "size": 80269,
+      "sha256": "4dfdcf05baf54d7ddd47e0359bd600e7cfc9387cfb1c7b89321fb903d0d112ed"
+    },
+    "predictions/individual/baseline/zho_laptop/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "ad2a664416e26f94e3699efebd83299bbd99b076f288cf4a98c94eb2d28116cc"
+    },
+    "predictions/individual/baseline/zho_laptop/dev_raw.jsonl": {
+      "size": 34719,
+      "sha256": "a513226088b398805cb7cefe1374ab12b36ff62ca55f8ac6c2af29aa4adc71d4"
+    },
+    "predictions/individual/baseline/zho_laptop/test_raw.full.json": {
+      "size": 263534,
+      "sha256": "57eb1cea27288e0272ebb96adf5b491bd191da13ffab68425563dca7d51d4542"
+    },
+    "predictions/individual/baseline/zho_laptop/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "9dafaa998db53a8aad630c8e2e605c78b2875285df8827ceff9fe7c486b865e8"
+    },
+    "predictions/individual/baseline/zho_laptop/test_raw.jsonl": {
+      "size": 114051,
+      "sha256": "54d97dcf7d2f2e4eb090232ff872f27af374aa639e63f1321d21e1c1805fb0ee"
+    },
+    "predictions/individual/baseline/zho_restaurant/dev_raw.full.json": {
+      "size": 92214,
+      "sha256": "eb7d376d63d4a30fc038ad5431f76aedc94098ead397983d75d2ebf13949140f"
+    },
+    "predictions/individual/baseline/zho_restaurant/dev_raw.inference.json": {
+      "size": 103,
+      "sha256": "d8d50b5ec69832e488e0993efa42f9d69282396f098f23f7810f81d94f32bf9b"
+    },
+    "predictions/individual/baseline/zho_restaurant/dev_raw.jsonl": {
+      "size": 36383,
+      "sha256": "c61694a9229b67478e07cc56fc70e10dbc5748664169c748645a877b09c6f69d"
+    },
+    "predictions/individual/baseline/zho_restaurant/test_raw.full.json": {
+      "size": 303768,
+      "sha256": "91cd5b2512adba7398f92986ecb7e25119fe1f6173201d2b3d6dc7ae33ee68b9"
+    },
+    "predictions/individual/baseline/zho_restaurant/test_raw.inference.json": {
+      "size": 102,
+      "sha256": "1faa09b1803fb9d1c7e50745acfd89b182eda42c2d2f8f5d6e45b2cc8cc75e92"
+    },
+    "predictions/individual/baseline/zho_restaurant/test_raw.jsonl": {
+      "size": 119783,
+      "sha256": "20d866192511e03ac0b5e47c19349853e6ceaba9ee6d2c9a311bdef98fd486c9"
+    },
+    "results.csv": {
+      "size": 14099,
+      "sha256": "96d2a4b3f7bba3980e7b0662183e7afd13ff73ce417ca1c34bae059ecf6e2daf"
+    },
+    "runs/baseline/best_metrics.json": {
+      "size": 501,
+      "sha256": "eb46d31073a6f919337b5be9b2ff5f5e091f0e8f49d8b26b1a9f23cc2ce3926f"
+    },
+    "runs/baseline/config.json": {
+      "size": 734,
+      "sha256": "e6c35a01a1e774db9179435a3df792e0d5fe84e4b74b65b52e5e60d82a3602bc"
+    },
+    "runs/baseline/history.json": {
+      "size": 4346,
+      "sha256": "14c12a8f351baa88e163189719c19edb79e6892311606818c037047fb3f045cb"
+    },
+    "runs/baseline/splits.json": {
+      "size": 718696,
+      "sha256": "4700b8422160db5241c449760a89ecadfaea53557a27481653f35fa328fa2a51"
+    },
+    "runs/baseline/train.log": {
+      "size": 20545,
+      "sha256": "ed9911dd6ac9c3ad36a1e37f7b9d55e1dc65ebd69778e5c99bbb225853929726"
+    },
+    "selection.json": {
+      "size": 4976,
+      "sha256": "3473aec39529587e6375d7507ac7a4675d12f54b0f733ef02e3cb41a3f57e151"
+    },
+    "splits/folds.json": {
+      "size": 27535,
+      "sha256": "613d9ef39664a4b867c873a5513598f84bcdf7995716c1fc81912165af69fc41"
+    },
+    "tested.json": {
+      "size": 357,
+      "sha256": "2d6a9900cdba1147d0f4d35716adab0800cd047bc62f57cf1f004ff43da915be"
+    },
+    "trained.json": {
+      "size": 2272,
+      "sha256": "bcef5a130a95c8e3e8277c0222e024e95824f72fbf1c9e03afbad3d0c3df2b24"
+    },
+    "validation_predictions/baseline.json": {
+      "size": 274703,
+      "sha256": "735eb06a61e46d9a9de30317af66004c6ed1c4644d7931bcc5997756ef61af3f"
+    }
+  },
+  "destination": "nlp-project-DimABSA/01_teleai_baseline/qwen2-5-7b_all_st1_train_only_seed42_mb8"
+}

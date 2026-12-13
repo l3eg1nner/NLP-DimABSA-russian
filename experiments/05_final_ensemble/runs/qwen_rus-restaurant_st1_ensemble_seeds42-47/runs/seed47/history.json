@@ -1,0 +1,58 @@
+[
+  {
+    "epoch": 1,
+    "loss": 0.4430802929419313,
+    "global_step": 874,
+    "examples": 27947,
+    "tokens": 1329386,
+    "seconds": 744.3323058880051
+  },
+  {
+    "epoch": 2,
+    "loss": 0.24983567754650823,
+    "global_step": 1748,
+    "examples": 27947,
+    "tokens": 1329386,
+    "seconds": 746.5499474080061
+  },
+  {
+    "epoch": 3,
+    "loss": 0.19496863132464198,
+    "global_step": 2622,
+    "examples": 27947,
+    "tokens": 1329386,
+    "seconds": 746.1630436289997
+  },
+  {
+    "epoch": 4,
+    "loss": 0.15534819409677234,
+    "global_step": 3496,
+    "examples": 27947,
+    "tokens": 1329386,
+    "seconds": 746.1319122390123
+  },
+  {
+    "epoch": 5,
+    "loss": 0.11987167711027083,
+    "global_step": 4370,
+    "examples": 27947,
+    "tokens": 1329386,
+    "seconds": 748.0799348779983
+  },
+  {
+    "epoch": 6,
+    "loss": 0.0902522766282359,
+    "global_step": 5244,
+    "examples": 27947,
+    "tokens": 1329386,
+    "seconds": 747.8349256259971
+  },
+  {
+    "epoch": 7,
+    "loss": 0.06819661766656969,
+    "global_step": 6118,
+    "examples": 27947,
+    "tokens": 1329386,
+    "seconds": 747.5916913499968
+  }
+]

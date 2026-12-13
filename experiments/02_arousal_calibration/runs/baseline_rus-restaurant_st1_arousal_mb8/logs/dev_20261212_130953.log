@@ -1,0 +1,5 @@
+dev baseline rus_restaurant raw: 1.2323
+dev baseline rus_restaurant linear: 1.1978
+dev baseline rus_restaurant shift: 1.0680
+dev baseline rus_restaurant selected: 1.0680
+dev baseline rus_restaurant sinkhorn: 1.2272

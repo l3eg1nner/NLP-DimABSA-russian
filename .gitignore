@@ -34,3 +34,7 @@ wandb/
 .pytest_cache/
 .rclone.conf
 rclone.conf
+
+# Архивы результатов из Colab: содержимое распаковано в runs/
+/experiments/*/*_results.zip
+/experiments/*/runs/*_results.zip

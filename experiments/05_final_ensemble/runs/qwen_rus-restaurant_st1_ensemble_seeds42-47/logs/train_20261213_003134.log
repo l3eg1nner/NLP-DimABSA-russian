@@ -1,0 +1,66 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797121911.218092  171899 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1797121911.291763  171899 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797121914.565126  171899 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1797121914.565778  171899 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+`torch_dtype` is deprecated! Use `dtype` instead!
+
+Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]
+Loading checkpoint shards: 100%|██████████| 5/5 [00:00<00:00, 108.05it/s]
+You're using a Qwen2TokenizerFast tokenizer. Please note that with a fast tokenizer, using the `__call__` method is faster than using a method to encode the text followed by a call to the `pad` method to get a padded encoding.
+Epoch 1/7 | batches 1/874 | optimizer steps 1
+Epoch 1/7 | batches 25/874 | optimizer steps 25
+Epoch 1/7 | batches 50/874 | optimizer steps 50
+Epoch 1/7 | batches 75/874 | optimizer steps 75
+Epoch 1/7 | batches 100/874 | optimizer steps 100
+Epoch 1/7 | batches 125/874 | optimizer steps 125
+Epoch 1/7 | batches 150/874 | optimizer steps 150
+Epoch 1/7 | batches 175/874 | optimizer steps 175
+Epoch 1/7 | batches 200/874 | optimizer steps 200
+Epoch 1/7 | batches 225/874 | optimizer steps 225
+Epoch 1/7 | batches 250/874 | optimizer steps 250
+Epoch 1/7 | batches 275/874 | optimizer steps 275
+Epoch 1/7 | batches 300/874 | optimizer steps 300
+Epoch 1/7 | batches 325/874 | optimizer steps 325
+Epoch 1/7 | batches 350/874 | optimizer steps 350
+Epoch 1/7 | batches 375/874 | optimizer steps 375
+Epoch 1/7 | batches 400/874 | optimizer steps 400
+Epoch 1/7 | batches 425/874 | optimizer steps 425
+Epoch 1/7 | batches 450/874 | optimizer steps 450
+Epoch 1/7 | batches 475/874 | optimizer steps 475
+Epoch 1/7 | batches 500/874 | optimizer steps 500
+Epoch 1/7 | batches 525/874 | optimizer steps 525
+Epoch 1/7 | batches 550/874 | optimizer steps 550
+Epoch 1/7 | batches 575/874 | optimizer steps 575
+Epoch 1/7 | batches 600/874 | optimizer steps 600
+Epoch 1/7 | batches 625/874 | optimizer steps 625
+Epoch 1/7 | batches 650/874 | optimizer steps 650
+Epoch 1/7 | batches 675/874 | optimizer steps 675
+Epoch 1/7 | batches 700/874 | optimizer steps 700
+Epoch 1/7 | batches 725/874 | optimizer steps 725
+Epoch 1/7 | batches 750/874 | optimizer steps 750
+Epoch 1/7 | batches 775/874 | optimizer steps 775
+Epoch 1/7 | batches 800/874 | optimizer steps 800
+Epoch 1/7 | batches 825/874 | optimizer steps 825
+Epoch 1/7 | batches 850/874 | optimizer steps 850
+{'epoch': 1, 'loss': 0.4618262302774425, 'global_step': 874, 'examples': 27947, 'tokens': 1329386, 'seconds': 747.1092474750039}
+Checkpoint verified | epochs complete 1 | batches in next epoch 0 | optimizer steps 874
+Epoch 2/7 | batches 1/874 | optimizer steps 875
+Epoch 2/7 | batches 25/874 | optimizer steps 899
+Epoch 2/7 | batches 50/874 | optimizer steps 924
+Epoch 2/7 | batches 75/874 | optimizer steps 949
+Epoch 2/7 | batches 100/874 | optimizer steps 974
+Epoch 2/7 | batches 125/874 | optimizer steps 999
+Epoch 2/7 | batches 150/874 | optimizer steps 1024
+Epoch 2/7 | batches 175/874 | optimizer steps 1049
+Epoch 2/7 | batches 200/874 | optimizer steps 1074
+Epoch 2/7 | batches 225/874 | optimizer steps 1099
+Epoch 2/7 | batches 250/874 | optimizer steps 1124
+Epoch 2/7 | batches 275/874 | optimizer steps 1149
+Epoch 2/7 | batches 300/874 | optimizer steps 1174
+Epoch 2/7 | batches 325/874 | optimizer steps 1199
+Epoch 2/7 | batches 350/874 | optimizer steps 1224
+Epoch 2/7 | batches 375/874 | optimizer steps 1249
+Epoch 2/7 | batches 400/874 | optimizer steps 1274

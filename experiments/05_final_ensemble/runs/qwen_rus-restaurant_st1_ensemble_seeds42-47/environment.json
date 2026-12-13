@@ -1,0 +1,22 @@
+{
+  "python": "3.13.18",
+  "versions": {
+    "numpy": "2.4.3",
+    "scipy": "1.17.1",
+    "scikit-learn": "1.7.2",
+    "transformers": "4.57.6",
+    "peft": "0.18.1",
+    "torch": "2.14.1+cu130"
+  },
+  "profile": "a100",
+  "disk_free_bytes": 207323521024,
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "vram_bytes": 85094825984,
+  "vram_free_bytes": 84646100992,
+  "cuda": "13.0",
+  "compute_capability": [
+    8,
+    0
+  ],
+  "precision": "BF16 LoRA"
+}

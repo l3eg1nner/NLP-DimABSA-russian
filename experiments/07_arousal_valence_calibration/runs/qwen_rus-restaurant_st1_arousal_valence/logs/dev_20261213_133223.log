@@ -1,0 +1,56 @@
+dev seed42 arousal: bias +0.667, SE 0.091, применяется
+dev seed42 valence: bias +0.199, SE 0.051, применяется
+dev seed42 rus_restaurant raw: 1.1984
+dev seed42 rus_restaurant arousal: 0.9972
+dev seed42 rus_restaurant valence: 1.1982
+dev seed42 rus_restaurant arousal_valence: 0.9970
+dev seed42 rus_restaurant selected: 0.9970
+dev seed43 arousal: bias +0.687, SE 0.087, применяется
+dev seed43 valence: bias +0.229, SE 0.058, применяется
+dev seed43 rus_restaurant raw: 1.1818
+dev seed43 rus_restaurant arousal: 0.9601
+dev seed43 rus_restaurant valence: 1.1792
+dev seed43 rus_restaurant arousal_valence: 0.9569
+dev seed43 rus_restaurant selected: 0.9569
+dev seed44 arousal: bias +0.659, SE 0.081, применяется
+dev seed44 valence: bias +0.205, SE 0.054, применяется
+dev seed44 rus_restaurant raw: 1.1577
+dev seed44 rus_restaurant arousal: 0.9694
+dev seed44 rus_restaurant valence: 1.1598
+dev seed44 rus_restaurant arousal_valence: 0.9718
+dev seed44 rus_restaurant selected: 0.9718
+dev seed45 arousal: bias +0.661, SE 0.093, применяется
+dev seed45 valence: bias +0.233, SE 0.067, применяется
+dev seed45 rus_restaurant raw: 1.1877
+dev seed45 rus_restaurant arousal: 1.0005
+dev seed45 rus_restaurant valence: 1.1949
+dev seed45 rus_restaurant arousal_valence: 1.0089
+dev seed45 rus_restaurant selected: 1.0089
+dev seed46 arousal: bias +0.698, SE 0.087, применяется
+dev seed46 valence: bias +0.220, SE 0.058, применяется
+dev seed46 rus_restaurant raw: 1.2000
+dev seed46 rus_restaurant arousal: 0.9914
+dev seed46 rus_restaurant valence: 1.2019
+dev seed46 rus_restaurant arousal_valence: 0.9938
+dev seed46 rus_restaurant selected: 0.9938
+dev seed47 arousal: bias +0.666, SE 0.098, применяется
+dev seed47 valence: bias +0.194, SE 0.056, применяется
+dev seed47 rus_restaurant raw: 1.1949
+dev seed47 rus_restaurant arousal: 0.9708
+dev seed47 rus_restaurant valence: 1.1912
+dev seed47 rus_restaurant arousal_valence: 0.9662
+dev seed47 rus_restaurant selected: 0.9662
+dev ensemble_a arousal: bias +0.671, SE 0.085, применяется
+dev ensemble_a valence: bias +0.211, SE 0.052, применяется
+dev ensemble_a rus_restaurant raw: 1.1547
+dev ensemble_a rus_restaurant arousal: 0.9460
+dev ensemble_a rus_restaurant valence: 1.1547
+dev ensemble_a rus_restaurant arousal_valence: 0.9461
+dev ensemble_a rus_restaurant selected: 0.9461
+dev ensemble_b arousal: bias +0.675, SE 0.092, применяется
+dev ensemble_b valence: bias +0.216, SE 0.059, применяется
+dev ensemble_b rus_restaurant raw: 1.1775
+dev ensemble_b rus_restaurant arousal: 0.9677
+dev ensemble_b rus_restaurant valence: 1.1789
+dev ensemble_b rus_restaurant arousal_valence: 0.9693
+dev ensemble_b rus_restaurant selected: 0.9693

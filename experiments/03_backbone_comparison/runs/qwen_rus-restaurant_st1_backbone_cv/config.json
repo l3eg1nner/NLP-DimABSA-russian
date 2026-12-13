@@ -1,0 +1,42 @@
+{
+  "options": {
+    "models": [
+      "Qwen/Qwen2.5-7B",
+      "Qwen/Qwen3-8B"
+    ],
+    "model_revisions": {
+      "Qwen/Qwen2.5-7B": "d149729398750b98c0af14eb82c78cfe92750796",
+      "Qwen/Qwen3-8B": "b968826d9c46dd6066d109eabc6255188de91218"
+    },
+    "corpora": [
+      "eng_laptop",
+      "eng_restaurant",
+      "jpn_finance",
+      "jpn_hotel",
+      "rus_restaurant",
+      "ukr_restaurant",
+      "tat_restaurant",
+      "zho_finance",
+      "zho_laptop",
+      "zho_restaurant"
+    ],
+    "epochs": 10,
+    "profile": "a100",
+    "device": "cuda",
+    "effective_batch": 32,
+    "max_length": 128,
+    "checkpointing": false,
+    "checkpoint_interval_seconds": 1200,
+    "aggregate": "mean",
+    "reference": false,
+    "phase2": false,
+    "rdrop": false,
+    "pgd": false,
+    "mode": "full",
+    "microbatch": 32,
+    "eval_batch": 256
+  },
+  "dependencies": {},
+  "dataset_revision": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
+  "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763"
+}
