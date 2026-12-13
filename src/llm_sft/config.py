@@ -7,7 +7,9 @@ REPO = Path(__file__).resolve().parents[2]
 STAGES = {
     1: "01_teleai_baseline", 2: "02_arousal_calibration", 3: "03_backbone_comparison",
     4: "04_data_composition", 5: "05_final_ensemble", 6: "06_regression_vs_generation",
+    7: "07_arousal_valence_calibration",
 }
+CPU_STAGES = {2, 7}  # Post-processing of stored predictions. No training and no GPU.
 
 
 def definition(stage):

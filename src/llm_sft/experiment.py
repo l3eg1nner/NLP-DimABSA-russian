@@ -14,7 +14,7 @@ import time
 import numpy as np
 
 from dimabsa import shift as cal
-from .config import STAGES, definition
+from .config import CPU_STAGES, STAGES, definition
 from dimabsa.data import (CORPORA, DATA_REVISION, TRANSLATIONS, audit, digest,
                    exclude_heldout_train, fold_manifest, load, source, split_train)
 from dimabsa.evaluate import official, scores, write_json, write_predictions
@@ -26,6 +26,14 @@ TELEAI = dict(zip(CORPORA, [1.2425, 1.2139, .6581, .5561, 1.2456, 1.3234,
                            1.7662, .4866, .6103, .9265], strict=True))
 PAI = dict(zip(TRANSLATIONS, [1.2190, 1.1888, 1.5294], strict=True))
 RUS = TRANSLATIONS[:1]
+# Stage 07 variants: which of the two DEV constants each one subtracts.
+VA_SHIFTS = {"raw": (), "arousal": ("arousal",), "valence": ("valence",),
+             "arousal_valence": ("arousal", "valence")}
+
+
+def apply_va_shift(raw, policy, dimensions):
+    bias = {name: policy[name]["bias"] if name in dimensions else 0. for name in ("arousal", "valence")}
+    return cal.shift(raw, bias["arousal"], bias["valence"])
 
 
 def git(path, *args):
@@ -99,6 +107,12 @@ def paired_difference(raw, alternative, gold):
 
     draws = cal.grouped_bootstrap(errors, [x.group for x in gold.inputs], contrast)
     return {"delta_rmse": float(contrast(errors)), "ci95": np.quantile(draws, [.025, .975]).tolist()}
+
+
+def rmse_interval(pred, gold):
+    errors = ((pred - gold.labels) ** 2).sum(1)
+    draws = cal.grouped_bootstrap(errors, [x.group for x in gold.inputs], lambda x: np.sqrt(x.mean()))
+    return np.quantile(draws, [.025, .975]).tolist()
 
 
 def load_dependency(output, storage, stage, run_id):
@@ -286,7 +300,8 @@ class Experiment:
         print(f"{split} {section} {corpus} {variant}: {result['RMSE_VA']:.4f}", flush=True)
         return record
 
-    def fit_shift(self, section, predict_dev):
+    def dev_pairs(self, predict_dev):
+        """Both rus DEV sets: per-set gold and predictions, then unique pairs with averaged labels."""
         gold = {s: load(self.root, RUS, s) for s in ("dev", "dev2")}
         pred = {s: predict_dev(s, data.inputs) for s, data in gold.items()}
         unique, labels = {}, defaultdict(list)
@@ -296,9 +311,14 @@ class Experiment:
                     raise ValueError(f"Conflicting DEV texts for {x.key}")
                 unique[x.key] = (x, p)
                 labels[x.key].append(va)
-        policy = cal.fit_shift(np.array([p for _, p in unique.values()]),
-                               np.array([np.mean(labels[key], axis=0) for key in unique]),
-                               [x.group for x, _ in unique.values()])
+        pooled = (np.array([p for _, p in unique.values()]),
+                  np.array([np.mean(labels[key], axis=0) for key in unique]),
+                  [x.group for x, _ in unique.values()])
+        return gold, pred, pooled, sum(len(a) > 1 for a in labels.values())
+
+    def fit_shift(self, section, predict_dev):
+        gold, pred, pooled, overlapping = self.dev_pairs(predict_dev)
+        policy = cal.fit_shift(*pooled)
         transfers = {}
         for a, b in (("dev", "dev2"), ("dev2", "dev")):
             fit = cal.fit_shift(pred[a], gold[a].labels, [x.group for x in gold[a].inputs])
@@ -308,8 +328,30 @@ class Experiment:
                 "raw": scores(pred[b][mask], gold[b].labels[mask]) if mask.any() else None,
                 "shift": scores(cal.shift(pred[b][mask], fit["bias"]), gold[b].labels[mask])
                 if mask.any() else None}
-        policy |= {"fit_split": "rus DEV ST1 and ST2", "overlapping_pairs": sum(len(a) > 1 for a in labels.values()),
+        policy |= {"fit_split": "rus DEV ST1 and ST2", "overlapping_pairs": overlapping,
                    "transfer": transfers, "small_bias": abs(policy["bias"]) < .2}
+        write_json(self.path / "calibration" / f"{section}.json", policy)
+        return policy
+
+    def fit_va_shift(self, section, predict_dev):
+        """Independent DEV constants for valence and arousal. Each has its own 3 SE rule."""
+        gold, pred, pooled, overlapping = self.dev_pairs(predict_dev)
+
+        def fit(prediction, labels, groups):
+            return {name: cal.fit_shift(prediction, labels, groups, axis=axis)
+                    for axis, name in enumerate(("valence", "arousal"))}
+
+        policy = fit(*pooled)
+        transfers = {}
+        for a, b in (("dev", "dev2"), ("dev2", "dev")):
+            constants = fit(pred[a], gold[a].labels, [x.group for x in gold[a].inputs])
+            fit_groups = {x.group for x in gold[a].inputs}
+            mask = np.array([x.group not in fit_groups for x in gold[b].inputs])
+            transfers[f"{a}_to_{b}"] = {"fit": constants, "excluded": int((~mask).sum())} | {
+                variant: scores(apply_va_shift(pred[b][mask], constants, dimensions), gold[b].labels[mask])
+                if mask.any() else None for variant, dimensions in VA_SHIFTS.items()}
+        policy |= {"selected": [name for name in ("arousal", "valence") if policy[name]["apply"]],
+                   "fit_split": "rus DEV ST1 and ST2", "overlapping_pairs": overlapping, "transfer": transfers}
         write_json(self.path / "calibration" / f"{section}.json", policy)
         return policy
 
@@ -351,12 +393,12 @@ class Experiment:
             else:
                 upload_file(self.store, self.path / "config.json", f"{self.relative}/config.json")
         write_json(self.path / "environment.json", preflight(
-            self.root, self.options["profile"], self.stage != 2 and self.options["device"] == "cuda", self.stage))
+            self.root, self.options["profile"], self.stage not in CPU_STAGES and self.options["device"] == "cuda", self.stage))
         write_json(self.path / "data_audit.json", audit(self.root))
         folds = fold_manifest(self.root)
         write_json(self.path / "splits" / "folds.json", {"folds": folds, "sha256": digest(folds)})
-        if self.stage == 2:
-            dependency = self.dependency(1)
+        if self.stage in CPU_STAGES:
+            dependency = self.dependency({2: 1, 7: 5}[self.stage])
             self.artifact(dependency, "selection.json")
             write_json(self.path / "trained.json", {"identity": digest(self.identity)})
             return
@@ -378,6 +420,9 @@ class Experiment:
             raise ValueError("DEV configuration differs from the training run")
         if self.stage == 2:
             self.prepare_calibration()
+            return
+        if self.stage == 7:
+            self.prepare_va_calibration()
             return
         selection, groups, corpora = (trained[key] for key in ("selection", "groups", "corpora"))
         records, policies = [], {}
@@ -439,6 +484,77 @@ class Experiment:
                    {"baseline": str(dependency[1]), "policies": {name: policy},
                     "reason": "Arousal shift gated by predeclared grouped bootstrap rule",
                     "identity": digest(self.identity)})
+
+    def prepare_va_calibration(self):
+        dependency = self.dependency(5)
+        source_run = load_json(self.artifact(dependency, "selection.json"))
+        ensembles = {name: [member["id"] for member in members]
+                     for name, members in source_run["groups"].items()}
+        # Single models first, then the ensembles of stage 05 with the same members.
+        systems = {seed: [seed] for members in ensembles.values() for seed in members} | ensembles
+        policies, records = {}, []
+        for name, members in systems.items():
+            policy = self.fit_va_shift(name, lambda split, _: self.system_predictions(dependency, members, split))
+            # The arousal constant of an ensemble must be the one stage 05 already used.
+            if name in ensembles and not np.isclose(policy["arousal"]["bias"],
+                                                    source_run["policies"][name]["bias"], atol=1e-9):
+                raise ValueError(f"{name}: arousal shift differs from stage 05")
+            policies[name] = policy
+            for dimension in ("arousal", "valence"):
+                fit = policy[dimension]
+                print(f"dev {name} {dimension}: bias {fit['bias']:+.3f}, SE {fit['se']:.3f}, "
+                      f"{'применяется' if fit['apply'] else 'не применяется'}", flush=True)
+            raw = self.system_predictions(dependency, members, "dev")
+            records += self.evaluate_va_shifts(name, "dev", raw, policy)
+        self.store_metrics("dev", records)
+        write_json(self.path / "selection.json",
+                   {"source": str(dependency[1]), "systems": systems, "policies": policies,
+                    "reason": "Valence and arousal shifts, each gated by |bias| > 3 SE on both rus DEV sets",
+                    "identity": digest(self.identity)})
+
+    def system_predictions(self, dependency, members, split):
+        inputs = load(self.root, RUS, split, labels=False)
+        return np.mean([predictions_from(self.artifact(
+            dependency, f"predictions/individual/{member}/{RUS[0]}/{split}_raw.full.json"), inputs)
+            for member in members], axis=0)
+
+    def evaluate_va_shifts(self, name, split, raw, policy):
+        variants = VA_SHIFTS | {"selected": tuple(policy["selected"])}
+        return [self.evaluate(name, split, RUS[0], variant, apply_va_shift(raw, policy, dimensions))
+                for variant, dimensions in variants.items()]
+
+    def test_va_shifts(self, selected):
+        dependency = self.dependency(5)
+        gold = load(self.root, RUS, "test")
+        records, intervals = [], {}
+        for name, members in selected["systems"].items():
+            policy = selected["policies"][name]
+            raw = self.system_predictions(dependency, members, "test")
+            records += self.evaluate_va_shifts(name, "test", raw, policy)
+            pred = {variant: apply_va_shift(raw, policy, dimensions) for variant, dimensions in
+                    (VA_SHIFTS | {"selected": tuple(policy["selected"])}).items()}
+            intervals[name] = {
+                "selected_rmse_ci95": rmse_interval(pred["selected"], gold),
+                "contrasts": {f"{b} minus {a}": paired_difference(pred[a], pred[b], gold) for a, b in (
+                    ("arousal", "arousal_valence"), ("raw", "arousal_valence"),
+                    ("raw", "arousal"), ("raw", "valence"))}}
+            main = intervals[name]["contrasts"]["arousal_valence minus arousal"]
+            print(f"test {name}: arousal_valence − arousal = {main['delta_rmse']:+.4f} "
+                  f"[{main['ci95'][0]:+.4f}; {main['ci95'][1]:+.4f}]; selected RMSE 95% "
+                  f"[{intervals[name]['selected_rmse_ci95'][0]:.4f}; "
+                  f"{intervals[name]['selected_rmse_ci95'][1]:.4f}]", flush=True)
+        write_json(self.path / "metrics" / "va_shift_bootstrap.json",
+                   {"note": "TEST reviews are resampled. DEV constants are fixed.", "systems": intervals})
+        seeds = [name for name, members in selected["systems"].items() if members == [name]]
+        summary = {}
+        for variant in [*VA_SHIFTS, "selected"]:
+            values = [row["RMSE_VA"] for row in records if row["model"] in seeds and row["variant"] == variant]
+            summary[variant] = {"mean": float(np.mean(values)), "sd": float(np.std(values, ddof=1)),
+                                "n": len(values)}
+            print(f"test single models {variant}: {summary[variant]['mean']:.4f} "
+                  f"± {summary[variant]['sd']:.4f} (n={len(values)})", flush=True)
+        write_json(self.path / "metrics" / "single_seed_summary.json", {RUS[0]: summary})
+        return records
 
     def baseline_predictions(self, dependency, split):
         inputs = load(self.root, RUS, split, labels=False)
@@ -618,6 +734,8 @@ class Experiment:
             paired = {variant: paired_difference(raw, pred, gold) for variant, pred in variants.items()
                       if variant not in {"raw", "selected"}}
             write_json(self.path / "metrics" / "calibration_paired_bootstrap.json", paired)
+        elif self.stage == 7:
+            records = self.test_va_shifts(selected)
         else:
             test_sources = {corpus: load(self.root, (corpus,), "test", labels=False)
                             for corpus in selected["corpora"]}

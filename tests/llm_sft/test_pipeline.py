@@ -62,6 +62,11 @@ def test_calibrations_and_key_alignment(tmp_path):
     summary = fit_shift(predictions, gold, ["r1", "r1", "r2", "r3"])
     assert summary["apply"] and summary["bias"] == pytest.approx(.7)
     assert shift(predictions, summary["bias"]) == pytest.approx(gold)
+    both = gold + [.4, .7]
+    valence = fit_shift(both, gold, ["r1", "r1", "r2", "r3"], axis=0)
+    assert valence["apply"] and valence["bias"] == pytest.approx(.4)
+    assert shift(both, .7, valence["bias"]) == pytest.approx(gold)
+    assert shift(both, 0., 9.)[:, 0] == pytest.approx(np.ones(4))
     assert linear(predictions, fit_linear(predictions, gold)) == pytest.approx(gold)
     assert sinkhorn(predictions, gold).mean(0) == pytest.approx(gold.mean(0), abs=1e-7)
     path = tmp_path / "pred.jsonl"
@@ -326,6 +331,26 @@ def test_cv_composition_ensemble_and_generation_on_synthetic_data(synthetic_work
     assert all(len(members) == 3 for members in selection["groups"].values())
     ensemble.test()
     assert load_json(ensemble.path / "metrics" / "single_seed_summary.json")[TRANSLATIONS[0]]["n"] == 6
+
+    shifts = protocol.Experiment(7, "tiny-shifts", options, {"5": "tiny-ensemble"}, None, output, fake_root)
+    shifts.prepare()
+    assert not (shifts.path / "metrics" / "test.json").exists()
+    frozen = load_json(shifts.path / "selection.json")
+    assert list(frozen["systems"]) == [f"seed{seed}" for seed in range(42, 48)] + ["ensemble_a", "ensemble_b"]
+    shifts.test()
+    assert shifts.completed()
+    rows = {(row["model"], row["variant"]): row for row in load_json(shifts.path / "metrics" / "test.json")}
+    assert len(rows) == 8 * 5
+    before = {(row["model"], row["variant"]): row for row in load_json(ensemble.path / "metrics" / "test.json")
+              if row["corpus"] == TRANSLATIONS[0]}
+    for name in ("ensemble_a", "ensemble_b"):
+        assert rows[name, "raw"]["RMSE_VA"] == pytest.approx(before[name, "raw"]["RMSE_VA"], abs=1e-9)
+        assert rows[name, "arousal"]["RMSE_VA"] == pytest.approx(before[name, "shift"]["RMSE_VA"], abs=1e-9)
+    for name, policy in frozen["policies"].items():
+        raw, both = rows[name, "raw"]["full_precision"], rows[name, "arousal_valence"]["full_precision"]
+        for axis, dimension in (("V", "valence"), ("A", "arousal")):
+            assert both[f"bias_{axis}"] == pytest.approx(raw[f"bias_{axis}"] - policy[dimension]["bias"], abs=1e-9)
+        assert policy["selected"] == [d for d in ("arousal", "valence") if policy[d]["apply"]]
 
     methods = protocol.Experiment(6, "tiny-methods", options, {"4": "tiny-composition"},
                                    None, output, fake_root)

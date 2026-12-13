@@ -2,6 +2,8 @@
 from pathlib import Path
 import shutil
 
+from .config import CPU_STAGES
+
 GIB = 1024 ** 3
 PROFILES = {
     "a100": (36, (8, 0), "BF16 LoRA"),
@@ -11,9 +13,9 @@ PROFILES = {
 
 
 def resolve_profile(requested, stage):
-    if stage == 2:
+    if stage in CPU_STAGES:
         if requested not in {"auto", "cpu"}:
-            raise ValueError("Этап 02 обрабатывает сохранённые предсказания на CPU.")
+            raise ValueError(f"Этап {stage:02d} обрабатывает сохранённые предсказания на CPU.")
         return "cpu"
     if requested in PROFILES or requested == "cpu":
         return requested

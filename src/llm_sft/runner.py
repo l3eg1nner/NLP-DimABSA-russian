@@ -151,7 +151,7 @@ def run_stage(python, src_dir, phase, cfg, token, store):
 def check_disk_early(cfgs, stores):
     for cfg, store in zip(cfgs, stores, strict=True):
         names = {item["name"] for item in store.listdir()}
-        need = 0 if "COMPLETED.json" in names else {2: 250_000_000, 3: 20_000_000_000}.get(
+        need = 0 if "COMPLETED.json" in names else {2: 250_000_000, 3: 20_000_000_000, 7: 250_000_000}.get(
             cfg.stage, 6_000_000_000)
         info = store.self_check(need_bytes=need)
         print(f"Яндекс Диск: свободно {info['free'] / 1e9:.1f} ГБ, запуску нужно до {need / 1e9:.1f} ГБ")

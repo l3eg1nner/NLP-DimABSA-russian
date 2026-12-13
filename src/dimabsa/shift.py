@@ -17,16 +17,18 @@ def grouped_bootstrap(values, groups, statistic, seed=2026, samples=2000):
                      for draw in rng.integers(len(blocks), size=(samples, len(blocks)))])
 
 
-def fit_shift(prediction, gold, groups, seed=2026):
-    errors = prediction[:, 1] - gold[:, 1]
+def fit_shift(prediction, gold, groups, seed=2026, axis=1):
+    """Mean error of arousal (axis=1) or valence (axis=0) with the 3 SE rule."""
+    errors = prediction[:, axis] - gold[:, axis]
     draws = grouped_bootstrap(errors, groups, np.mean, seed)
     bias, se = float(errors.mean()), float(draws.std(ddof=1))
     return {"bias": bias, "se": se, "ci95": np.quantile(draws, [.025, .975]).tolist(),
             "apply": abs(bias) > 3 * se, "n": len(errors), "seed": seed}
 
 
-def shift(prediction, bias):
-    return np.clip(prediction - [0, bias], 1, 9)
+def shift(prediction, bias, valence=0.):
+    """Subtract the arousal bias and, if given, the valence bias."""
+    return np.clip(prediction - [valence, bias], 1, 9)
 
 
 def fit_linear(prediction, gold):

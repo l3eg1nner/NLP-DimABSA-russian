@@ -9,7 +9,7 @@ from dimabsa.evaluate import write_json
 from yadisk_store import YaDiskStore
 
 from .checkpoint import fetch_optional, load_json, upload_file
-from .config import DEFAULTS, PROFILES, STAGES, definition
+from .config import CPU_STAGES, DEFAULTS, PROFILES, STAGES, definition
 from .experiment import Experiment, dependency_artifact, load_dependency, preflight
 from .hardware import resolve_profile
 
@@ -49,12 +49,12 @@ def main():
     if min(options["microbatch"], options["effective_batch"], options["eval_batch"], options["epochs"]) < 1:
         parser.error("Batch sizes and epochs must be positive")
     if args.phase == "preflight":
-        print(preflight(args.data, profile, args.stage != 2 and options["device"] == "cuda", args.stage),
+        print(preflight(args.data, profile, args.stage not in CPU_STAGES and options["device"] == "cuda", args.stage),
               flush=True)
         if not args.storage_checked:
             storage.self_check(need_bytes=0)
         return
-    if args.stage != 2:
+    if args.stage not in CPU_STAGES:
         # Persist resolved revisions before training. Resuming cannot silently follow a moving ref.
         local = args.output / STAGES[args.stage] / args.run_id / "model_revisions.json"
         relative = f"{STAGES[args.stage]}/{args.run_id}/model_revisions.json"
