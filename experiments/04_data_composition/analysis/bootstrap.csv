@@ -1,0 +1,7 @@
+contrast,axis,delta_rmse,ci_low,ci_high
+selected shift − raw,V,0,0,0
+selected shift − raw,A,-0.160178065208,-0.200857750154,-0.120750000952
+selected shift − raw,VA,-0.12219045989,-0.154921050438,-0.0913046201355
+selected selected − raw,V,0,0,0
+selected selected − raw,A,-0.160178065208,-0.200857750154,-0.120750000952
+selected selected − raw,VA,-0.12219045989,-0.154921050438,-0.0913046201355
