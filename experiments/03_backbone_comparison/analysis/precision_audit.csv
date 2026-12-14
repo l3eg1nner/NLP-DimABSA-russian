@@ -1,0 +1,7 @@
+split,system,variant,official_RMSE_VA,archived_full_RMSE_VA,official_n,archived_full_n
+DEV,selected,raw,1.29502800389,1.29457081142,81,81
+DEV,selected,shift,1.05511160255,1.05468532152,81,81
+DEV,selected,selected,1.05511160255,1.05468532152,81,81
+TEST,selected,raw,1.41734848422,1.41282154232,1637,1636
+TEST,selected,shift,1.26831366308,1.26423197203,1637,1636
+TEST,selected,selected,1.26831366308,1.26423197203,1637,1636
