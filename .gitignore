@@ -1,31 +1,40 @@
+# Python
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.pytest_cache/
 .DS_Store
 
+# Environments and secrets
 venv/
-.venv/
+.venv*/
 .env
 
+# Local artifacts
 data/
 results/
 checkpoints/
 outputs/
 wandb/
 
+# Model weights: not stored in git
 *.pt
 *.pth
 *.safetensors
 
-# Официальный репозиторий с данными и оценщиком: клонируется отдельно, см. research/directions/00_common.md
-/external/
+# Official data and scorer: cloned separately, see README.md. No trailing slash, so that a symlink is ignored too
+/external
 
-# PDF статей: ссылки в research/sources.md
-/research/papers/
-
-# Рабочие материалы этапа ресёрча
-/research/reviews/
-/research/archive/
-/research/leaderboard_raw.md
-/research/scripts/
+# Local notes
 /CLAUDE.md
+
+# LaTeX build files (the compiled report is report/report.pdf)
+/report/main.pdf
+/report/*.aux
+/report/*.bbl
+/report/*.blg
+/report/*.fdb_latexmk
+/report/*.fls
+/report/*.log
+/report/*.out
+/report/*.synctex.gz
