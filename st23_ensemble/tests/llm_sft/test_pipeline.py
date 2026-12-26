@@ -104,7 +104,7 @@ def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
     assert ("longest train" in out) is cfg.smoke_longest
     assert meta["identity"].get("smoke_longest", False) is cfg.smoke_longest and "peak GPU memory 0.0 GiB (reserved 0.0 GiB)" in out
     # The dev loss exists only if dev is not used for training; the number after the first epoch comes from the checkpoint.
-    assert [v["step"] for v in meta["val_history"]] == ([2, 4] if gemma else []) and ("Dev loss is computed on dev" in out) == gemma
+    assert [v["step"] for v in meta["val_history"]] == ([2, 4] if gemma else []) and ("mean dev loss" in out) == gemma
     T.main([str(cfg.run_dir / "config.json")])
     assert "Training is already finished" in capsys.readouterr().out
 
