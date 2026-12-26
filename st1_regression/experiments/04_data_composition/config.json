@@ -1,0 +1,17 @@
+{
+  "title": "Training data composition",
+  "intro": "Two training folds, equal number of pairs per epoch.",
+  "run_id": "qwen_rus-restaurant_st1_composition_cv",
+  "dependencies": {
+    "3": "qwen_rus-restaurant_st1_backbone_cv"
+  },
+  "options": {
+    "seeds": [
+      42
+    ],
+    "folds": [
+      0,
+      1
+    ]
+  }
+}

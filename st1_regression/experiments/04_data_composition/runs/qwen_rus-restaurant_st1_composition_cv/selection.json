@@ -1,0 +1,182 @@
+{
+  "selected_model": "Qwen/Qwen3-8B",
+  "selected_corpora": [
+    "eng_laptop",
+    "eng_restaurant",
+    "jpn_finance",
+    "jpn_hotel",
+    "rus_restaurant",
+    "ukr_restaurant",
+    "tat_restaurant",
+    "zho_finance",
+    "zho_laptop",
+    "zho_restaurant"
+  ],
+  "epochs": 7,
+  "reason": "Exploratory composition screen: translated must win both matched-budget folds",
+  "differences": [
+    {
+      "fold": 0,
+      "mean": 0.12315776706188641
+    },
+    {
+      "fold": 1,
+      "mean": 0.02807955931017636
+    }
+  ],
+  "cv_summary": {
+    "all": {
+      "mean": 0.998588876315877,
+      "sd": 0.08666245193280939
+    },
+    "translated": {
+      "mean": 1.0742075395019084,
+      "sd": 0.01943200648851184
+    }
+  },
+  "selected_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "groups": {
+    "selected": [
+      {
+        "config": {
+          "profile": "a100",
+          "device": "cuda",
+          "microbatch": 32,
+          "effective_batch": 32,
+          "eval_batch": 256,
+          "max_length": 128,
+          "checkpointing": false,
+          "rdrop": false,
+          "pgd": false,
+          "model": "Qwen/Qwen3-8B",
+          "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "method": "regression",
+          "seed": 42,
+          "epochs": 7,
+          "examples_per_epoch": null,
+          "code_revision": "8c8fce808e4a1a51b5df86cea9cde4c81d7e2763",
+          "recipe": {
+            "lora_rank": 16,
+            "lora_alpha": 32,
+            "lora_dropout": 0.05,
+            "lora_lr": 0.0001,
+            "head_lr": 0.001,
+            "head_dropout": 0.1,
+            "weight_decay": 0.01,
+            "warmup_fraction": 0.1,
+            "max_gradient_norm": 1.0,
+            "huber_beta": 0.5
+          },
+          "checkpoint_interval_seconds": 1200
+        },
+        "checkpoint": "runs/selected/checkpoints/step-006118/best",
+        "metrics": {
+          "epoch": 7,
+          "loss": 0.07382693328943095,
+          "global_step": 6118,
+          "examples": 27947,
+          "tokens": 1329386,
+          "seconds": 746.5859451509968,
+          "fallback": [
+            6.006771964620145,
+            6.276671659109796
+          ],
+          "trainable_parameters": 15343618
+        },
+        "id": "selected"
+      }
+    ]
+  },
+  "corpora": [
+    "rus_restaurant",
+    "ukr_restaurant",
+    "tat_restaurant"
+  ],
+  "policies": {
+    "selected": {
+      "bias": 0.66727843059193,
+      "se": 0.09112248097710353,
+      "ci95": [
+        0.47703291497101596,
+        0.8341175413605078
+      ],
+      "apply": true,
+      "n": 165,
+      "seed": 2026,
+      "fit_split": "rus DEV ST1 and ST2",
+      "overlapping_pairs": 0,
+      "transfer": {
+        "dev_to_dev2": {
+          "fit": {
+            "bias": 0.6653821639072748,
+            "se": 0.11252751532504535,
+            "ci95": [
+              0.4444532511512562,
+              0.8896549602620503
+            ],
+            "apply": true,
+            "n": 81,
+            "seed": 2026
+          },
+          "excluded": 15,
+          "raw": {
+            "RMSE_VA": 1.35469885573861,
+            "n": 69,
+            "RMSE_V": 0.6936649276075212,
+            "bias_V": 0.3135999414655898,
+            "PCC_V": 0.9360626621966356,
+            "RMSE_A": 1.1636313668626983,
+            "bias_A": 0.6396470445826434,
+            "PCC_A": 0.43159329618220105
+          },
+          "shift": {
+            "RMSE_VA": 1.1944550826476656,
+            "n": 69,
+            "RMSE_V": 0.6936649276075212,
+            "bias_V": 0.3135999414655898,
+            "PCC_V": 0.9360626621966356,
+            "RMSE_A": 0.9723949365716043,
+            "bias_A": -0.025735119324631166,
+            "PCC_A": 0.43159329618220116
+          }
+        },
+        "dev2_to_dev": {
+          "fit": {
+            "bias": 0.669106973466419,
+            "se": 0.14255668238818783,
+            "ci95": [
+              0.35137614053495636,
+              0.9140713386978587
+            ],
+            "apply": true,
+            "n": 84,
+            "seed": 2026
+          },
+          "excluded": 15,
+          "raw": {
+            "RMSE_VA": 1.2308084080071877,
+            "n": 66,
+            "RMSE_V": 0.5304798689960794,
+            "bias_V": 0.11899424451770205,
+            "PCC_V": 0.9562287558395771,
+            "RMSE_A": 1.1106216483623443,
+            "bias_A": 0.7224860159556071,
+            "PCC_A": 0.6081066395265677
+          },
+          "shift": {
+            "RMSE_VA": 0.9978740482379753,
+            "n": 66,
+            "RMSE_V": 0.5304798689960794,
+            "bias_V": 0.11899424451770205,
+            "PCC_V": 0.9562287558395771,
+            "RMSE_A": 0.8451885734773913,
+            "bias_A": 0.05337904248918833,
+            "PCC_A": 0.6081066395265677
+          }
+        }
+      },
+      "small_bias": false
+    }
+  },
+  "identity": "65346ce09e52e150bfbe49ea1f16e7df9c4aead3c76db55d6bc819cdb977a3e6"
+}

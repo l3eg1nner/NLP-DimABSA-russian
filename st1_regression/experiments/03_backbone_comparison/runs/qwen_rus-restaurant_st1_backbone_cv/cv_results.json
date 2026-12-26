@@ -1,0 +1,142 @@
+[
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 0,
+    "seed": 42,
+    "score": 1.0548580756847041,
+    "epoch": 10
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 0,
+    "seed": 43,
+    "score": 1.0360578894598453,
+    "epoch": 9
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 0,
+    "seed": 42,
+    "score": 1.0604670359418207,
+    "epoch": 8
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 0,
+    "seed": 43,
+    "score": 0.9510042296547336,
+    "epoch": 7
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 1,
+    "seed": 42,
+    "score": 1.1920320836793865,
+    "epoch": 9
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 1,
+    "seed": 43,
+    "score": 1.1883160287334973,
+    "epoch": 7
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 1,
+    "seed": 42,
+    "score": 1.087948043061996,
+    "epoch": 10
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 1,
+    "seed": 43,
+    "score": 1.107663817344035,
+    "epoch": 6
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 2,
+    "seed": 42,
+    "score": 1.295060691101377,
+    "epoch": 8
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 2,
+    "seed": 43,
+    "score": 1.2081049214760748,
+    "epoch": 10
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 2,
+    "seed": 42,
+    "score": 1.1997215322921053,
+    "epoch": 6
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 2,
+    "seed": 43,
+    "score": 1.151270637707064,
+    "epoch": 4
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 3,
+    "seed": 42,
+    "score": 1.0783552431032517,
+    "epoch": 9
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 3,
+    "seed": 43,
+    "score": 0.9944145595963264,
+    "epoch": 10
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 3,
+    "seed": 42,
+    "score": 0.9181964785910174,
+    "epoch": 9
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 3,
+    "seed": 43,
+    "score": 0.9605812816793614,
+    "epoch": 8
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 4,
+    "seed": 42,
+    "score": 0.9137971101726376,
+    "epoch": 10
+  },
+  {
+    "candidate": "Qwen/Qwen2.5-7B",
+    "fold": 4,
+    "seed": 43,
+    "score": 0.984799661498075,
+    "epoch": 7
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 4,
+    "seed": 42,
+    "score": 0.8953515914891929,
+    "epoch": 8
+  },
+  {
+    "candidate": "Qwen/Qwen3-8B",
+    "fold": 4,
+    "seed": 43,
+    "score": 0.8745150760763726,
+    "epoch": 9
+  }
+]

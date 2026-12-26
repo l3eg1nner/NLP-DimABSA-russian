@@ -1,0 +1,12 @@
+{
+  "title": "Qwen2.5-7B vs. Qwen3-8B",
+  "intro": "Two seeds on each of five common training folds.",
+  "run_id": "qwen_rus-restaurant_st1_backbone_cv",
+  "dependencies": {},
+  "options": {
+    "seeds": [
+      42,
+      43
+    ]
+  }
+}
