@@ -39,7 +39,7 @@ Intervals are percentile intervals over 4,000 resamples of reviews with fixed mo
 Limitations:
 
 - Without the shift the ensembles score about 1.33, worse than both published systems. The advantage depends on the bias of the models being similar on dev and test.
-- The arousal constant hurts negative aspects, the valence constant helps them. For gold valence below 4 (291 pairs), RMSE_VA of ensemble A is 1.537 without a shift, 1.746 with the arousal shift and 1.679 with both. For valence of 6 and above (1,244 pairs) both shifts lower it from 1.113 to 0.918.
+- The arousal constant hurts negative aspects, the valence constant helps them. For gold valence below 4 (291 pairs), RMSE_VA of ensemble A is 1.537 without a shift, 1.746 with the arousal shift and 1.679 with both. For valence of 6 and above (1,244 pairs) the two shifts together lower it from 1.113 to 0.918.
 - The predictions of PAI are not public, so a paired comparison is not possible.
 - The gain is specific to Russian. On the Ukrainian and Tatar translations the ensembles, without a shift, score 1.38/1.37 and 1.68/1.66 (A/B). PAI reports 1.189 and 1.529.
 - Every variant listed here was scored on the test set. The intervals do not account for this.
