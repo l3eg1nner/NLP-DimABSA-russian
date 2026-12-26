@@ -2,7 +2,7 @@
   "lang": "rus",
   "domain": "restaurant",
   "subtask": 3,
-  "official_repo": "external/DimABSA2026",
+  "official_repo": "../external/DimABSA2026",
   "official_commit": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
   "n_sentences": {"dev": 48, "test": 630},
   "runs_dir": "experiments/05_mistral_gemma_ensemble_st3/runs",
@@ -43,10 +43,10 @@
   "bootstrap_seed_dev": 2026,
   "bootstrap_seed_test": 2027,
   "references_percent": {
-    "PAI, лидер соревнования на rus ST3": 55.99,
-    "PALI, второе место на rus ST3": 54.96,
-    "Опубликованная Mistral-24B, 15 ответов, обучение на train+dev": 52.87,
-    "Опубликованная Gemma-27B, 15 ответов, обучение на train+dev": 50.96
+    "PAI, best published result on Russian ST3": 55.99,
+    "PALI, second place on Russian ST3": 54.96,
+    "Published Mistral-24B, 15 answers, trained on train+dev": 52.87,
+    "Published Gemma-27B, 15 answers, trained on train+dev": 50.96
   },
   "target_percent": 55.99,
   "second_place_percent": 54.96

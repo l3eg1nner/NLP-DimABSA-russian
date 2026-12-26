@@ -1,10 +1,10 @@
-"""Эксперимент 09: одна Mistral вместо восьми моделей эксперимента 07, rus ST2 и ST3, без GPU. Правила — в plan.md.
+"""Experiment 09: a single Mistral instead of the eight models of experiment 07, ST2 and ST3. No GPU needed.
 
-run.py dev   читает ответы только на dev, считает обе константы сдвига, пишет decisions.json.
-run.py test  применяет готовый decisions.json к test, пишет metrics.json, predictions/ и report.md.
+run.py dev   reads answers on dev only, computes both shift constants, writes decisions.json.
+run.py test  applies the existing decisions.json to test, writes metrics.json, predictions/ and report.md.
 
-Чтение запусков и голосование — из run.py эксперимента 06 (e6), сдвиги — из 07 (e7), бутстрэп и таблицы — из 05 (e5).
-Входы, сиды бутстрэпа и порог в три стандартные ошибки — из config.json эксперимента 06.
+Reading of runs and voting come from run.py of experiment 06 (e6), shifts from 07 (e7), bootstrap and tables from 05 (e5).
+The inputs, bootstrap seeds and the threshold of three standard errors come from config.json of experiment 06.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 _spec = importlib.util.spec_from_file_location("exp07_for_09", ROOT / "experiments/07_valence_and_arousal_shift_st2_st3/run.py")
 e7 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(e7)  # он же добавляет src в sys.path
+_spec.loader.exec_module(e7)  # this also adds src to sys.path
 e5, e6 = e7.e5, e7.e6
 
 from dimabsa.bootstrap import review_counts, review_weights  # noqa: E402
@@ -37,13 +37,13 @@ class Experiment(e6.Experiment):
         raw06 = (ROOT / cfg["exp06"] / "config.json").read_bytes()
         raw07 = {k: (ROOT / cfg["exp07"] / f"{k}.json").read_bytes() for k in ("decisions", "metrics")}
         super().__init__({**json.loads(raw06), "groups": cfg["groups"], "comparisons": cfg["comparisons"]})
-        # decisions.json экспериментов 04 и 05 лежат рядом с их metrics.json.
+        # decisions.json of experiments 04 and 05 is next to their metrics.json.
         raw = {t: (ROOT / self.cfg["sources"][str(t)]["metrics"]).with_name("decisions.json").read_bytes() for t in e6.SUBTASKS}
         self.cfg09 = cfg
         self.n_answers = {n: cfg["groups"][g]["n_answers"] for g, names in self.groups.items() for n in names}
         self.exp07_systems = [n for g in cfg["exp07_groups"] for n in self.groups[g]]
         self.old07 = {k: json.loads(x) for k, x in raw07.items()}
-        # Одиночная Mistral → подзадача и имя той же модели в экспериментах 04 и 05.
+        # Single Mistral → subtask and name of the same model in experiments 04 and 05.
         self.old_single = {n: (self.subtask[n], role) for g in cfg["main_groups"] for n in self.groups[g]
                            for role, m in self.cfg["sources"][str(self.subtask[n])]["models"].items() if [m] == self.members[n]}
         self.old_decisions = {t: json.loads(x)["arousal_shift"] for t, x in raw.items()}
@@ -53,7 +53,7 @@ class Experiment(e6.Experiment):
             self.inputs["previous"][f"st{t}"]["decisions_sha256"] = e5.sha(x)
 
     def load(self, split: str) -> tuple[dict, dict, dict]:
-        """То же, что в 06, но число первых ответов каждой модели у системы своё."""
+        """Same as in 06, but each system has its own number of first answers per model."""
         preds = {}
         for k in sorted(set(self.n_answers.values())):
             part = copy.copy(self)
@@ -64,7 +64,7 @@ class Experiment(e6.Experiment):
         return records, gold, {n: preds[n] for n in self.members}
 
     def decide(self, preds: dict, gold: dict) -> dict:
-        """Константы каждой системы по dev её подзадачи и cF1 на dev, где константы для каждого отзыва оценены без него."""
+        """Constants of each system on dev of its subtask and cF1 on dev, where the constants for each review are estimated without it."""
         c, out = self.cfg, {}
         for n, p in preds.items():
             t, x = self.subtask[n], {}
@@ -74,12 +74,12 @@ class Experiment(e6.Experiment):
             if n in self.old_single:
                 s, role = self.old_single[n]
                 if not e5.same(e5.rounded(x["arousal"]), self.old_decisions[s][role]):
-                    raise SystemExit(f"{n}: сдвиг arousal не тот, что у {role} в decisions.json прежнего эксперимента (ST{s})")
+                    raise SystemExit(f"{n}: the arousal shift differs from that of {role} in decisions.json of the earlier experiment (ST{s})")
             out[n] = {**x, "dev_cF1": {v: fast_cf1(e7.loo_shifted(p, gold[t], t, e7.used(x, v)), gold[t]) for v in VARIANTS}}
         return e5.rounded(out)
 
     def own(self, preds: dict) -> dict:
-        """Системы этого эксперимента: все, кроме 07, у которой решения уже есть."""
+        """The systems of this experiment: all except 07, whose decisions already exist."""
         return {n: p for n, p in preds.items() if n not in self.exp07_systems}
 
     def dev(self) -> dict:
@@ -90,20 +90,20 @@ class Experiment(e6.Experiment):
         return {"inputs": self.inputs, "systems": self.decide(preds, gold)}
 
     def test(self, decisions: dict) -> tuple[dict, dict[str, tuple[int, dict]]]:
-        """Метрики и предсказания. Решения берутся из decisions; по dev они только сверяются."""
+        """Metrics and predictions. Decisions are taken from decisions; on dev they are only verified."""
         c = self.cfg
         if decisions.get("inputs") != self.inputs:
-            raise SystemExit("decisions.json получен по другим входным файлам или с другим config.json:\n"
+            raise SystemExit("decisions.json was computed from other input files or with another config.json:\n"
                              + "\n".join(e5.changed(decisions.get("inputs", {}), self.inputs)))
         _, dev_gold, dev_preds = self.load("dev")
         decided = self.decide(dev_preds, dev_gold)
         if not e5.same(decisions.get("systems"), self.own(decided)):
-            raise SystemExit("decisions.json не совпадает с расчётом по тем же ответам dev: файл правили руками "
-                             "или после шага dev изменился код")
+            raise SystemExit("decisions.json does not match the computation on the same dev answers: the file was edited by hand "
+                             "or the code changed after the dev step")
         for n in self.exp07_systems:
             old = self.old07["decisions"]["systems"][n]
             if not all(e5.same(decided[n][k], old[k]) for k in e7.FIELDS):
-                raise SystemExit(f"{n}: константы сдвига не те, что в decisions.json эксперимента 07")
+                raise SystemExit(f"{n}: the shift constants differ from decisions.json of experiment 07")
         decided |= decisions["systems"] | {n: self.old07["decisions"]["systems"][n] for n in self.exp07_systems}
 
         records, gold, raw = self.load("test")
@@ -111,16 +111,16 @@ class Experiment(e6.Experiment):
         official = {v: {n: self.official_score(n, p, records, gold) for n, p in ps.items()} for v, ps in preds.items()}
         for (n, v), want in self.expected().items():
             if abs(official[v][n]["cF1"] - want) > 1e-7:
-                raise SystemExit(f"{n}, {v}: cF1 {100 * official[v][n]['cF1']:.4f} разошлась с прежним экспериментом: {100 * want:.4f}")
+                raise SystemExit(f"{n}, {v}: cF1 {100 * official[v][n]['cF1']:.4f} differs from the earlier experiment: {100 * want:.4f}")
 
         w = review_weights(len(set(map(review_id, gold[2]))), c["n_boot"], c["bootstrap_seed_test"])
         boot: dict[str, dict] = {v: {} for v in VARIANTS}
         for n, p in raw.items():
             t = self.subtask[n]
             b = np.column_stack([bootstrap_shift(dev_preds[n], dev_gold[t], t, f, n_boot=c["n_boot"], seed=c["bootstrap_seed_dev"])
-                                 for f in e7.FIELDS.values()])  # обе константы i-й строки — по одной выборке отзывов dev
+                                 for f in e7.FIELDS.values()])  # both constants of row i come from the same resample of reviews from dev
             if len(b) != c["n_boot"]:
-                raise SystemExit(f"{n}: в части выборок dev нет совпавших пар, погрешность сдвига не оценить")
+                raise SystemExit(f"{n}: some dev resamples have no matched pairs, the error of the shift cannot be estimated")
             for v in VARIANTS:
                 mask = [k in e7.used(decided[n], v) for k in e7.FIELDS]
                 boot[v][n] = e7.boot_cf1_shifted(p, gold[t], w, b * mask) if any(mask) else e5.boot_cf1(review_counts(p, gold[t]), w)
@@ -138,13 +138,13 @@ class Experiment(e6.Experiment):
         return metrics, {f"test_{n}_va_shifted": (self.subtask[n], preds["both"][n]) for n in mains}
 
     def expected(self) -> dict[tuple[str, str], float]:
-        """Известные cF1 на test: система 07 и одиночные Mistral без сдвига из 04 и 05."""
+        """Known cF1 on test: the system of 07 and single Mistral without shift from 04 and 05."""
         out = {(n, v): self.old07["metrics"]["test"]["systems"][n][v]["cF1"] for n in self.exp07_systems for v in VARIANTS}
         return out | {(n, "without_shift"): self.source[t]["test"]["systems"][role]["without_shift"]["cF1"]
                       for n, (t, role) in self.old_single.items()}
 
 
-# ---------- Отчёт ----------
+# ---------- Report ----------
 def title(exp: Experiment, g: str) -> str:
     t = exp.cfg09["groups"][g]["title"]
     return f"**{t}**" if g in exp.cfg09["main_groups"] else t
@@ -158,60 +158,53 @@ def dev_table(exp: Experiment, d: dict) -> list[str]:
             rows.append([f"{exp.cfg09['groups'][g]['title']} ({'+'.join(exp.members[n])})", f"{votes} / {votes // 2 + 1}", x["valence"]["n_pairs"],
                          *(y for k in e7.FIELDS for y in (f"{x[k]['b']:+.3f}", f"{x[k]['se']:.3f}", e5.shift_cell(x[k]))),
                          *(e5.pct(x["dev_cF1"][v]) for v in VARIANTS)])
-    return e5.table(["Система", "Голосов / порог", "Пар", "b_v", "SE", "Сдвиг valence", "b_a", "SE", "Сдвиг arousal", "cF1 без сдвига",
-                     "cF1 с двумя сдвигами"], rows) + [
-        "cF1 на dev: константы для каждого отзыва оценены по остальным отзывам; на test идут константы по всему dev.", ""]
+    return e5.table(["System", "Votes / threshold", "Pairs", "b_v", "SE", "Valence shift", "b_a", "SE", "Arousal shift", "cF1 without shift",
+                     "cF1 with both shifts"], rows) + [
+        "cF1 on dev: the constants for each review are estimated on the other reviews; test uses the constants from the whole dev set.", ""]
 
 
 def build_report(exp: Experiment, m: dict) -> str:
     c, t = exp.cfg, m["test"]
 
-    def above(r):
-        return f"{e5.dif(r)}, {'выше нуля' if r['ci_low'] > 0 else 'ниже нуля' if r['ci_high'] < 0 else 'включает ноль'}"
-
     def prec_rec(r):
         return f"{e5.pct(r['cPrecision'])} / {e5.pct(r['cRecall'])}"
-    L = ["# 09. Одна Mistral вместо восьми моделей, rus ST2 и ST3", "",
-         "Файл создаёт `run.py test`, руками не править. Правила: `plan.md`, решения по dev: `decisions.json`, все числа: `metrics.json`.",
-         f"cF1 в процентах, официальный оценщик. Интервалы 95%, бутстрэп по отзывам, {c['n_boot']} выборок, с погрешностью обеих констант; "
-         "разброс между обучениями не учтён. M — Mistral, G — Gemma, 0 и 1 — сиды, `t` — модели ST3.", "", "## Результаты, test", ""]
+    L = ["# 09. Single Mistral instead of eight models, ST2 and ST3: result tables", "",
+         "Generated by `run.py test`. Decisions on dev: `decisions.json`; all numbers: `metrics.json`.",
+         f"cF1 × 100, official evaluator. 95% intervals: bootstrap over reviews, {c['n_boot']} resamples, including the error of both constants, "
+         "but not the variation between training runs. M: Mistral, G: Gemma, 0 and 1: training seeds, `t`: models trained for ST3.", "",
+         "## Results, test", ""]
     rows = []
     for g, names in exp.groups.items():
-        for label, x in [(title(exp, g) + (", среднее двух сидов" if len(names) > 1 else ""), t["groups"][g]),
+        for label, x in [(title(exp, g) + (", mean of two seeds" if len(names) > 1 else ""), t["groups"][g]),
                          *((f"— {'+'.join(exp.members[n])}", t["systems"][n]) for n in names if len(names) > 1)]:
             rows.append([label, e5.val(x["without_shift"]), f"**{e5.val(x['both'])}**", prec_rec(x["without_shift"]), prec_rec(x["both"])])
-    L += e5.table(["Система", "Без сдвига [95%]", "**Два сдвига [95%]**", "cPrec / cRec без сдвига", "cPrec / cRec с двумя сдвигами"], rows)
-    L += ["## Главный вопрос: не ниже PAI", ""]
-    pai = {g: (t["groups"][g]["both"]["cF1"], c["references_percent"][ref]) for g, ref in exp.cfg09["main_groups"].items()}
-    L += e5.table(["Система", "cF1 с двумя сдвигами", "PAI", "Не ниже"],
-                  [[title(exp, g), e5.pct(x), f"{y:.2f}", "да" if 100 * x >= y else "нет"] for g, (x, y) in pai.items()])
-    L += [f"Успех по плану (не ниже на обеих подзадачах): **{'да' if all(100 * x >= y for x, y in pai.values()) else 'нет'}**. "
-          "Предсказаний PAI нет, значимость не проверить.", "", "## Сравнения, test", ""]
-    L += e5.table(["Вопрос", "Сравнение", "**Обе с двумя сдвигами**", "Справка: обе без сдвига"],
-                  [[x["question"], f"{title(exp, x['new'])} − {title(exp, x['base'])}", f"**{above(x['both'])}**", above(x["without_shift"])]
+    L += e5.table(["System", "Without shift [95%]", "**Both shifts [95%]**", "cPrec / cRec without shift", "cPrec / cRec with both shifts"], rows)
+    L += ["Published results: " + ", ".join(f"{k} {v:.2f}" for k, v in c["references_percent"].items()) + ".", "", "## Comparisons, test", ""]
+    L += e5.table(["Question", "Comparison", "**Both with two shifts**", "Both without shift"],
+                  [[x["question"], f"{title(exp, x['new'])} − {title(exp, x['base'])}", f"**{e5.dif(x['both'])}**", e5.dif(x["without_shift"])]
                    for x in t["comparisons"]])
-    return "\n".join([*L, "## Решения по dev", "", *dev_table(exp, m["decisions"])])
+    return "\n".join([*L, "## Dev: constants", "", *dev_table(exp, m["decisions"])])
 
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=("dev", "test"))
     parser.add_argument("--config", type=Path, default=HERE / "config.json")
-    parser.add_argument("--out", type=Path, default=HERE, help="куда писать результаты")
+    parser.add_argument("--out", type=Path, default=HERE, help="where to write the results")
     args = parser.parse_args(argv)
     path = args.out / "decisions.json"
     if args.step == "test" and not path.is_file():
-        raise SystemExit(f"Нет {path}: сначала выполните run.py dev. Без решений по dev test не считаем")
+        raise SystemExit(f"{path} not found: run `run.py dev` first. Test is not scored without decisions made on dev")
     exp = Experiment(json.loads(args.config.read_text(encoding="utf-8")))
     if args.step == "dev":
         text = e5.dump(exp.dev())
         if path.is_file() and not e5.same(json.loads(path.read_text(encoding="utf-8")), json.loads(text)):
-            raise SystemExit(f"{path} уже есть и отличается от нового расчёта, не перезаписываю: решения фиксируются один раз")
+            raise SystemExit(f"{path} exists and differs from the new computation, not overwriting it")
         args.out.mkdir(parents=True, exist_ok=True)
         if not path.is_file():
             path.write_text(text, encoding="utf-8")
         print("\n".join(dev_table(exp, json.loads(text)["systems"])))
-        print(f"Решения: {path}. Закоммитьте файл до шага test")
+        print(f"Decisions: {path}")
         return
     metrics, preds = exp.test(json.loads(path.read_text(encoding="utf-8")))
     report = build_report(exp, metrics)

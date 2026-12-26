@@ -2,9 +2,9 @@
   "lang": "rus",
   "domain": "restaurant",
   "subtasks": [2, 3],
-  "official_repo": "external/DimABSA2026",
+  "official_repo": "../external/DimABSA2026",
   "official_commit": "bdc93be1",
-  "nchellwig_repo": "external/nchellwig-dimabsa",
+  "nchellwig_repo": "../external/nchellwig-dimabsa",
   "nchellwig_commit": "069f626",
   "models": {
     "mistral": "unsloth_Mistral-Small-3.2-24B-Instruct-2506-bnb-4bit",
@@ -28,6 +28,5 @@
     "test_gemma_10": {"3": 50.83},
     "dev_gemma_15": {"2": 59.28, "3": 52.56}
   },
-  "leader_percent": {"2": 57.93, "3": 55.99},
-  "expected_shift": {"2": 0.68, "3": 0.87}
+  "leader_percent": {"2": 57.93, "3": 55.99}
 }

@@ -8,7 +8,7 @@
      "subtask": 2,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST2, главная: одна Mistral",
+     "title": "ST2, main: single Mistral",
      "systems": [
       [
        "M0"
@@ -22,7 +22,7 @@
      "subtask": 2,
      "vote": "pair",
      "n_answers": 5,
-     "title": "ST2, одна Mistral, 5 ответов",
+     "title": "ST2, single Mistral, 5 answers",
      "systems": [
       [
        "M0"
@@ -36,7 +36,7 @@
      "subtask": 2,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST2, одна Mistral, четыре адаптера",
+     "title": "ST2, single Mistral, four adapters",
      "systems": [
       [
        "M0",
@@ -50,7 +50,7 @@
      "subtask": 2,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST2, эксперимент 07",
+     "title": "ST2, experiment 07",
      "systems": [
       [
        "M0",
@@ -68,7 +68,7 @@
      "subtask": 3,
      "vote": "tuple",
      "n_answers": 15,
-     "title": "ST3, главная: одна Mistral",
+     "title": "ST3, main: single Mistral",
      "systems": [
       [
        "M0t"
@@ -82,7 +82,7 @@
      "subtask": 3,
      "vote": "tuple",
      "n_answers": 5,
-     "title": "ST3, одна Mistral, 5 ответов",
+     "title": "ST3, single Mistral, 5 answers",
      "systems": [
       [
        "M0t"
@@ -96,7 +96,7 @@
      "subtask": 3,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST3, одна Mistral, четыре адаптера",
+     "title": "ST3, single Mistral, four adapters",
      "systems": [
       [
        "M0t",
@@ -110,7 +110,7 @@
      "subtask": 3,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST3, эксперимент 07",
+     "title": "ST3, experiment 07",
      "systems": [
       [
        "M0",
@@ -126,8 +126,8 @@
     }
    },
    "main_groups": {
-    "st2_single": "PAI, rus ST2",
-    "st3_single": "PAI, rus ST3"
+    "st2_single": "PAI, Russian ST2",
+    "st3_single": "PAI, Russian ST3"
    },
    "exp07_groups": [
     "st2_all",
@@ -135,32 +135,32 @@
    ],
    "comparisons": [
     {
-     "question": "Цена отказа от ансамбля, ST2",
+     "question": "Cost of dropping the ensemble, ST2",
      "new": "st2_single",
      "base": "st2_all"
     },
     {
-     "question": "Цена отказа от ансамбля, ST3",
+     "question": "Cost of dropping the ensemble, ST3",
      "new": "st3_single",
      "base": "st3_all"
     },
     {
-     "question": "Можно ли обойтись пятью ответами, ST2",
+     "question": "Five answers instead of fifteen, ST2",
      "new": "st2_five",
      "base": "st2_single"
     },
     {
-     "question": "Можно ли обойтись пятью ответами, ST3",
+     "question": "Five answers instead of fifteen, ST3",
      "new": "st3_five",
      "base": "st3_single"
     },
     {
-     "question": "Помогают ли ещё три адаптера, ST2",
+     "question": "Three more adapters, ST2",
      "new": "st2_four",
      "base": "st2_single"
     },
     {
-     "question": "Помогают ли ещё три адаптера, ST3",
+     "question": "Three more adapters, ST3",
      "new": "st3_four",
      "base": "st3_single"
     }
@@ -169,7 +169,7 @@
   "exp06": {
    "lang": "rus",
    "domain": "restaurant",
-   "official_repo": "external/DimABSA2026",
+   "official_repo": "../external/DimABSA2026",
    "official_commit": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
    "n_sentences": {
     "dev": 48,
@@ -207,7 +207,7 @@
      "subtask": 2,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST2, главная: одна Mistral",
+     "title": "ST2, main: single Mistral",
      "systems": [
       [
        "M0"
@@ -221,7 +221,7 @@
      "subtask": 2,
      "vote": "pair",
      "n_answers": 5,
-     "title": "ST2, одна Mistral, 5 ответов",
+     "title": "ST2, single Mistral, 5 answers",
      "systems": [
       [
        "M0"
@@ -235,7 +235,7 @@
      "subtask": 2,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST2, одна Mistral, четыре адаптера",
+     "title": "ST2, single Mistral, four adapters",
      "systems": [
       [
        "M0",
@@ -249,7 +249,7 @@
      "subtask": 2,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST2, эксперимент 07",
+     "title": "ST2, experiment 07",
      "systems": [
       [
        "M0",
@@ -267,7 +267,7 @@
      "subtask": 3,
      "vote": "tuple",
      "n_answers": 15,
-     "title": "ST3, главная: одна Mistral",
+     "title": "ST3, main: single Mistral",
      "systems": [
       [
        "M0t"
@@ -281,7 +281,7 @@
      "subtask": 3,
      "vote": "tuple",
      "n_answers": 5,
-     "title": "ST3, одна Mistral, 5 ответов",
+     "title": "ST3, single Mistral, 5 answers",
      "systems": [
       [
        "M0t"
@@ -295,7 +295,7 @@
      "subtask": 3,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST3, одна Mistral, четыре адаптера",
+     "title": "ST3, single Mistral, four adapters",
      "systems": [
       [
        "M0t",
@@ -309,7 +309,7 @@
      "subtask": 3,
      "vote": "pair",
      "n_answers": 15,
-     "title": "ST3, эксперимент 07",
+     "title": "ST3, experiment 07",
      "systems": [
       [
        "M0",
@@ -326,32 +326,32 @@
    },
    "comparisons": [
     {
-     "question": "Цена отказа от ансамбля, ST2",
+     "question": "Cost of dropping the ensemble, ST2",
      "new": "st2_single",
      "base": "st2_all"
     },
     {
-     "question": "Цена отказа от ансамбля, ST3",
+     "question": "Cost of dropping the ensemble, ST3",
      "new": "st3_single",
      "base": "st3_all"
     },
     {
-     "question": "Можно ли обойтись пятью ответами, ST2",
+     "question": "Five answers instead of fifteen, ST2",
      "new": "st2_five",
      "base": "st2_single"
     },
     {
-     "question": "Можно ли обойтись пятью ответами, ST3",
+     "question": "Five answers instead of fifteen, ST3",
      "new": "st3_five",
      "base": "st3_single"
     },
     {
-     "question": "Помогают ли ещё три адаптера, ST2",
+     "question": "Three more adapters, ST2",
      "new": "st2_four",
      "base": "st2_single"
     },
     {
-     "question": "Помогают ли ещё три адаптера, ST3",
+     "question": "Three more adapters, ST3",
      "new": "st3_four",
      "base": "st3_single"
     }
@@ -361,14 +361,14 @@
    "bootstrap_seed_dev": 2026,
    "bootstrap_seed_test": 2027,
    "references_percent": {
-    "PAI, rus ST2": 57.93,
-    "PAI, rus ST3": 55.99,
-    "PALI, rus ST3": 54.96
+    "PAI, Russian ST2": 57.93,
+    "PAI, Russian ST3": 55.99,
+    "PALI, Russian ST3": 54.96
    }
   }
  },
  "inputs": {
-  "config_sha256": "23a9d258ecf820d2bcb86fe388d8ec2f26536b3419b5b55992f1d6eb191d5b82",
+  "config_sha256": "91f94cd43d35aa5951baf178f8a662bb337df1b0cd69ff0688c157ff4f0d8817",
   "official_commit": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
   "runs": {
    "M0": {
@@ -378,7 +378,7 @@
     "gen_seed": 100,
     "sha256": {
      "config.json": "69d1c2db7c09004981e9702208a772bef80f8231791ed52037369dac0a723797",
-     "train_meta.json": "bcfdbaf145a7c5eeac8a83c1e2830e10aaeb0dd870edc2557a0db50ac2ec480d",
+     "train_meta.json": "1ae5f71b14f63d28d038a906a4eb0ca47198dbf23369c915d4833526da886e3a",
      "parsed_answers_dev.jsonl": "a2041ae21f121a8a9e5d4303647800fdb96e24ebd4e1bff9111fef6d0d6f8201",
      "parsed_answers_test.jsonl": "48d86bd0372506beac238265b788791f64be48abdf3e2123bf322a3e12ddb703"
     }
@@ -390,7 +390,7 @@
     "gen_seed": 101,
     "sha256": {
      "config.json": "5e848d7234c98223f7f170d7613c8cde3f2bf8dba10080449a659bd68a62c55e",
-     "train_meta.json": "00a1d9d0865b404aac459c6d65bfe56af4b1bb4ca2924659157b040c1f404e12",
+     "train_meta.json": "5b23169fa55cbd2b341402eee068ee3015cf2f47b3ba3246368f1c4553070532",
      "parsed_answers_dev.jsonl": "84a387ed3699e2cb1fd74e6be6dd0ef969a7ea058820ba864589af3a4b60330f",
      "parsed_answers_test.jsonl": "4e9eb16bb090adc87236d9af1354d7a99048465331cb7e3f3d854ea8eb295a37"
     }
@@ -402,7 +402,7 @@
     "gen_seed": 200,
     "sha256": {
      "config.json": "0f75f1001cf03b434a11757b6540dffa0bb51cd42fd691fd1573a8baeb7fcaa5",
-     "train_meta.json": "63f5024801a7bd67f16180be1e428295d609bfbbfb687e908966edda6e7617d0",
+     "train_meta.json": "52907d4d90d269b2b88f26443849a5648ea5321a9d30f50b244a69b8aa6ea597",
      "parsed_answers_dev.jsonl": "14ada5425493f67a1ccf0a91a28d5fc6fff183d91725be82e15e60b1d14ad885",
      "parsed_answers_test.jsonl": "2a5aad880b93de83ef859a75c95f56feec5e1ec44c2ebe5e8afda3a55880c547"
     }
@@ -414,7 +414,7 @@
     "gen_seed": 201,
     "sha256": {
      "config.json": "beb196223a03699eee671ddf9ceb93f32f1ee0ca19411b56ae01e58aee884d92",
-     "train_meta.json": "9df98d3027317bc02d7812dbc5ea49480afec3f313e677b87607541a7da7fbe4",
+     "train_meta.json": "72c52d4fd3f0a95013dbe1d5f91f2d7f13f3de6e32bf3b2237cd5e09d22296ae",
      "parsed_answers_dev.jsonl": "640abb0dfca3fb59c79ff5a1cb3b11ab5b3f947820e44a7b3df954fd075ca4f9",
      "parsed_answers_test.jsonl": "fc8625a12795426f548ffa29340f3eebeac5d11b6200cd63bea172e1c33ecb3e"
     }
@@ -426,7 +426,7 @@
     "gen_seed": 300,
     "sha256": {
      "config.json": "35998f1fcb862e0f03f525a4bd5cb9e36f7855cdb611cf2e0196458d3dd9383f",
-     "train_meta.json": "47dd3ca4b9a7d43c8fd9ff5ef4b932780e2a104dfdc1c7218901ee4786cd4a77",
+     "train_meta.json": "62ea8084d57885edc8ed1d462e0875d9a1f17ecb721910fd93383f4a2612feb3",
      "parsed_answers_dev.jsonl": "c52ad11b9ec852722183b50e4d9ee2cbddec4ed2ae1a9927b0d91a164d78fcda",
      "parsed_answers_test.jsonl": "73e0605948e2ae9a5e9bf3fafd94c7bd70ccfc8504c5c2f544c9b9de749eacfc"
     }
@@ -438,7 +438,7 @@
     "gen_seed": 301,
     "sha256": {
      "config.json": "4f5b3622d0e65cae3fa6444fe18ddad57338cf0c3421cffc80590fdf2b09e7cf",
-     "train_meta.json": "d63dbf7fe6bb827e3d50912d3fc4077e4e7a5b6c607841dced0b14b12b0cb8af",
+     "train_meta.json": "566cd82dbc7c26a07b0c8c7538859714782be0e298d457ce2a76e61c4f67a728",
      "parsed_answers_dev.jsonl": "2c54a28067191e44cd2622ff53cfe2472ee8058573eb5c7c6793a6a4d9dc3b6b",
      "parsed_answers_test.jsonl": "2da6c764f4d41eca1537371bcc8dee36b9911557d594e06275d0d6c872082169"
     }
@@ -450,7 +450,7 @@
     "gen_seed": 400,
     "sha256": {
      "config.json": "9f98ec64a83ac03243d575f5a17670b277260cfa6a1008c6c80e4c71c2b30f62",
-     "train_meta.json": "5472bd4ca56201aa7f820380a5f8ce862189a98305dbed5384e9eccbb914e825",
+     "train_meta.json": "5e694581b1dd807c6c32761c3d6b99bb2c4da74c0d7ca26eb1c0b77b15a78e4f",
      "parsed_answers_dev.jsonl": "898cdaf42b49d4fbd6226ec1c755512337e39257fd3b614edfcdc30712f4a642",
      "parsed_answers_test.jsonl": "5275e8e43d6bb67383a6d8d68534d75720e5759740c23236dc68483874871b12"
     }
@@ -462,7 +462,7 @@
     "gen_seed": 401,
     "sha256": {
      "config.json": "be73f3d87f6ce504d938507abc992ccb5c4e720614f5677c45141944af9101b5",
-     "train_meta.json": "19ca1f2e14f183b76778ca7702c9c6da20546fff7849d2610949fa572d6c02bf",
+     "train_meta.json": "0cef2c750e27e90734bf8df86b6c4415741c1b07bd99758f81eeb0d4dcfa6494",
      "parsed_answers_dev.jsonl": "8d0df9ff94e7165c83ef0f8eb75df2aceac483b63f8ad5a1a9914c98d6506ab9",
      "parsed_answers_test.jsonl": "119d2a92096ca25afefc5aa5bd5013a6f4aaf3b3758852b47540b4c7e49fb573"
     }
@@ -470,22 +470,22 @@
   },
   "previous": {
    "st2": {
-    "config_sha256": "ccdc3ed6fefac2d7cfb0ef2aed00d300d19401e1cfd70cecb649806693377d55",
-    "metrics_sha256": "5288953e8a454dbe96be0841d100c6a4e3ba56adef501ad91baef549f0013c2a",
-    "decisions_sha256": "682890bec5f7a7696610ca9496cc5b79c524477b94196c1a578dd4fb3fb71032"
+    "config_sha256": "34d1d86fbc2523edfa482150e0b80f28582378e041e2587932d665fd06f3af3e",
+    "metrics_sha256": "fc0985d0c561e457fdc6f04e41478dfad6cbab1ffdbe7f8f541416c848b719a5",
+    "decisions_sha256": "4c847d4154c76f07c7af62e3756d459274058712d50f92bee5b6311ab6e85911"
    },
    "st3": {
-    "config_sha256": "75aacb4e4bc04cb5c1b5c370f9b657c088641c08d6e4abee497ba0387290c05d",
-    "metrics_sha256": "f71894de01cb4cb313b41801de6c203448b9c7a0aab04495c67de3aec7dc4f85",
-    "decisions_sha256": "a6616ab2abc7097f3a9e8769565b199392bc2957127c1dbb07e62e97175c59a8"
+    "config_sha256": "5ee1be7cf524d446d592377849a6b1d35674b6c58f31df13c728f097881ea49d",
+    "metrics_sha256": "f96f983110afa2cb1afc525c8cb88de7bb4f80de723ec5fc7ce2888a66c7342b",
+    "decisions_sha256": "654b46cf2d1f00055fa607bcea932d4b0d65fef060cfde3f9187706c775b0960"
    }
   },
   "exp06": {
-   "config_sha256": "99131a6d57fdede616a759272cbafcd2c90a45d5d8e2b39b777ddb86b2bbc897"
+   "config_sha256": "9461b059137121012c44a9b8f8a751cbc3ee8a86845b61f483151461a63f940b"
   },
   "exp07": {
-   "decisions_sha256": "3c6d20a41bfde26bc689137583fae97f51abdf7078eb47508001c8b4aed16a5a",
-   "metrics_sha256": "f2fc621940459c5676178b88a2a4587d383c61e9f3540365dfbc5bd3cdd7258f"
+   "decisions_sha256": "2ecd3a1b0fa5d24f17a7671cc63593760d01b2473b4a73cbba2ef8222870f66d",
+   "metrics_sha256": "3c34268ef9687c3c9a765d4145c09da0c86215ea978c0556214533285ea2cbe2"
   }
  },
  "decisions": {
@@ -1087,7 +1087,7 @@
   },
   "comparisons": [
    {
-    "question": "Цена отказа от ансамбля, ST2",
+    "question": "Cost of dropping the ensemble, ST2",
     "new": "st2_single",
     "base": "st2_all",
     "without_shift": {
@@ -1106,7 +1106,7 @@
     }
    },
    {
-    "question": "Цена отказа от ансамбля, ST3",
+    "question": "Cost of dropping the ensemble, ST3",
     "new": "st3_single",
     "base": "st3_all",
     "without_shift": {
@@ -1125,7 +1125,7 @@
     }
    },
    {
-    "question": "Можно ли обойтись пятью ответами, ST2",
+    "question": "Five answers instead of fifteen, ST2",
     "new": "st2_five",
     "base": "st2_single",
     "without_shift": {
@@ -1144,7 +1144,7 @@
     }
    },
    {
-    "question": "Можно ли обойтись пятью ответами, ST3",
+    "question": "Five answers instead of fifteen, ST3",
     "new": "st3_five",
     "base": "st3_single",
     "without_shift": {
@@ -1163,7 +1163,7 @@
     }
    },
    {
-    "question": "Помогают ли ещё три адаптера, ST2",
+    "question": "Three more adapters, ST2",
     "new": "st2_four",
     "base": "st2_single",
     "without_shift": {
@@ -1182,7 +1182,7 @@
     }
    },
    {
-    "question": "Помогают ли ещё три адаптера, ST3",
+    "question": "Three more adapters, ST3",
     "new": "st3_four",
     "base": "st3_single",
     "without_shift": {

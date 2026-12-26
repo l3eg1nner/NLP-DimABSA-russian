@@ -2,10 +2,10 @@
   "lang": "rus",
   "domain": "restaurant",
   "subtask": 2,
-  "official_repo": "external/DimABSA2026",
+  "official_repo": "../external/DimABSA2026",
   "official_commit": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
   "n_sentences": {"dev": 48, "test": 630},
-  "runs_dir": "experiments/03_mistral_gemma_train_only_st2",
+  "runs_dir": "experiments/03_mistral_gemma_train_only_st2/runs",
   "runs": {
     "M0": {"model_key": "mistral-small-3.2-24b", "seed": 0, "n_samples": 30},
     "M1": {"model_key": "mistral-small-3.2-24b", "seed": 1, "n_samples": 30},
@@ -43,9 +43,9 @@
   "bootstrap_seed_dev": 2026,
   "bootstrap_seed_test": 2027,
   "references_percent": {
-    "PAI, лидер соревнования на rus ST2": 57.93,
-    "Опубликованная Mistral-24B, 15 ответов, обучение на train+dev": 57.45,
-    "Наш эксперимент 02: Mistral-24B, 15 ответов, обучение на train+dev": 56.82
+    "PAI, best published result on Russian ST2": 57.93,
+    "Published Mistral-24B, 15 answers, trained on train+dev": 57.45,
+    "Experiment 02: Mistral-24B, 15 answers, trained on train+dev": 56.82
   },
   "target_percent": 57.93
 }

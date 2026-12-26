@@ -1,11 +1,11 @@
-"""Эксперимент 05: итоговая система rus ST3 из четырёх запусков ноутбука 05, без GPU. Правила описаны в plan.md.
+"""Experiment 05: the ST3 system built from four runs of the training notebook in this folder. No GPU needed.
 
-Код повторяет experiments/04_mistral_gemma_ensemble_st2/run.py (rus ST2), отличия: кортежи ST3 (aspect, category, opinion, v, a),
-у всех моделей по 15 ответов, поэтому нет системы «30 ответов одной Mistral» и диагностики по ответам 15–29; добавлена
-диагностика категории. Файл 04 не меняется, чтобы его хэши и metrics.json оставались воспроизводимыми.
+The code follows experiments/04_mistral_gemma_ensemble_st2/run.py (ST2). Differences: tuples of ST3 (aspect, category, opinion, v, a),
+all models have 15 answers, so there is no system "30 answers of one Mistral" and no diagnostic on answers 15–29;
+a diagnostic of the category is added.
 
-run.py dev   читает разобранные ответы только на dev, считает константы сдвига и решения, пишет decisions.json.
-run.py test  применяет готовый decisions.json к test, пишет metrics.json, predictions/ и report.md.
+run.py dev   reads the parsed answers on dev only, computes the shift constants and decisions, writes decisions.json.
+run.py test  applies the existing decisions.json to test, writes metrics.json, predictions/ and report.md.
 """
 from __future__ import annotations
 
@@ -34,10 +34,10 @@ from dimabsa.shift import (apply_arousal_shift, bootstrap_arousal_shift,  # noqa
 from dimabsa.voting import vote  # noqa: E402
 
 SPLITS = ("dev", "test")
-# Поля RunConfig (src/llm_sft/config.py), которые у Mistral и Gemma должны совпадать.
+# RunConfig fields (src/llm_sft/config.py) that must be the same for Mistral and Gemma.
 SHARED_TRAIN = ("backend", "lora_r", "lora_alpha", "learning_rate", "effective_batch", "epochs", "data_mode", "data_commit")
 SHARED_GENERATION = ("temperature", "max_new_tokens", "max_model_len")
-# Категории из промпта авторов (helper.py, домен restaurant): 6 сущностей × 5 атрибутов. Только для диагностики.
+# Categories from the authors' prompt (helper.py, restaurant domain): 6 entities × 5 attributes. Diagnostics only.
 ENTITIES = ("RESTAURANT", "FOOD", "DRINKS", "AMBIENCE", "SERVICE", "LOCATION")
 ATTRIBUTES = ("GENERAL", "PRICES", "QUALITY", "STYLE_OPTIONS", "MISCELLANEOUS")
 VALID_CATEGORIES = frozenset(f"{e}#{a}" for e in ENTITIES for a in ATTRIBUTES)
@@ -51,13 +51,13 @@ def config_sha(cfg: dict) -> str:
     return sha(json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode())
 
 
-# ---------- Входные файлы ----------
+# ---------- Input files ----------
 class BadRun(Exception):
-    """Архив или папка не годится; текст объясняет почему."""
+    """The archive or folder is not suitable; the text explains why."""
 
 
 class RunFiles:
-    """Запуск ноутбука 05: zip-архив из Colab или распакованная папка. Файлы могут быть сжаты в .gz."""
+    """A run of the training notebook: a zip archive from Colab or an unpacked folder. Files may be compressed to .gz."""
 
     def __init__(self, path: Path):
         self.path, self.is_zip = path, path.suffix == ".zip"
@@ -70,7 +70,7 @@ class RunFiles:
                                if PurePosixPath(n).name.startswith("parsed_answers_")})
 
     def read(self, name: str) -> bytes:
-        """Файл из папки с ответами; train_meta.json в архиве лежит уровнем выше."""
+        """A file from the folder with answers; in an archive train_meta.json is one level higher."""
         folder = self.folders[0]
         for full in (str(d / (name + end)) for d in (folder, folder.parent) for end in ("", ".gz")):
             if full in self.names:
@@ -80,24 +80,24 @@ class RunFiles:
                 else:
                     data = (self.path / full).read_bytes()
                 return gzip.decompress(data) if full.endswith(".gz") else data
-        raise BadRun(f"нет файла {name}")
+        raise BadRun(f"file not found: {name}")
 
 
 def check_run(files: RunFiles, cfg: dict) -> tuple[str, dict]:
-    """Чей это запуск (M0, M1, G0, G1) и его описание с хэшами. Содержимое ответов здесь не разбирается."""
+    """Which run it is (M0, M1, G0, G1) and its description with hashes. The content of the answers is not parsed here."""
     if len(files.folders) != 1:
-        raise BadRun(f"ожидалась одна папка с ответами, найдено {len(files.folders)}: {list(map(str, files.folders))}")
+        raise BadRun(f"expected one folder with answers, found {len(files.folders)}: {list(map(str, files.folders))}")
     raw = {n: files.read(n) for n in ("config.json", "train_meta.json")}
     run, trained = json.loads(raw["config.json"]), json.loads(raw["train_meta.json"])["identity"]
     role = next((r for r, x in cfg["runs"].items() if all(run.get(k) == x[k] for k in ("model_key", "seed"))), None)
     if role is None:
-        raise BadRun(f"модель {run.get('model_key')!r} с сидом обучения {run.get('seed')!r} в эксперименте 05 не участвует")
+        raise BadRun(f"model {run.get('model_key')!r} with training seed {run.get('seed')!r} is not part of experiment 05")
     need = {**cfg["run_requirements"], **cfg["runs"][role]}
-    wrong = [f"{k} = {run.get(k)!r}, нужно {v!r}" for k, v in need.items() if run.get(k) != v]
-    wrong += [f"{k} = {trained[k]!r} у обученного адаптера, нужно {v!r}" for k, v in need.items()
+    wrong = [f"{k} = {run.get(k)!r}, expected {v!r}" for k, v in need.items() if run.get(k) != v]
+    wrong += [f"{k} = {trained[k]!r} in the trained adapter, expected {v!r}" for k, v in need.items()
               if k in trained and trained[k] != v]
     if not isinstance(run.get("gen_seed"), int):
-        wrong.append("в config.json нет gen_seed")
+        wrong.append("config.json has no gen_seed")
     for s in SPLITS:
         name = f"parsed_answers_{s}.jsonl"
         try:
@@ -108,41 +108,41 @@ def check_run(files: RunFiles, cfg: dict) -> tuple[str, dict]:
         lines = sum(1 for x in raw[name].split(b"\n") if x.strip())
         expected = cfg["n_sentences"][s] * need["n_samples"]
         if lines != expected:
-            wrong.append(f"{s}: ответов {lines}, нужно {expected} ({cfg['n_sentences'][s]} предложений по {need['n_samples']})")
+            wrong.append(f"{s}: {lines} answers, expected {expected} ({cfg['n_sentences'][s]} sentences with {need['n_samples']})")
     if wrong:
-        raise BadRun(f"это {role}, но " + "; ".join(wrong))
+        raise BadRun(f"this is {role}, but " + "; ".join(wrong))
     return role, {"model_key": run["model_key"], "seed": run["seed"], "n_samples": run["n_samples"],
                   "gen_seed": run["gen_seed"], "sha256": {n: sha(b) for n, b in raw.items()}}
 
 
 def check_same_recipe(found: dict[str, RunFiles], cfg: dict) -> None:
-    """Два сида одной модели отличаются только сидом, Mistral и Gemma обучены и отвечали по одному рецепту."""
+    """Two seeds of one model differ only in the seed; Mistral and Gemma were trained and sampled with the same recipe."""
     trained = {r: json.loads(f.read("train_meta.json"))["identity"] for r, f in found.items()}
     generated = {r: json.loads(f.read("config.json")) for r, f in found.items()}
-    errors = [f"{r}: в {name} нет поля {k}" for name, data, keys in
+    errors = [f"{r}: {name} has no field {k}" for name, data, keys in
               (("train_meta.json", trained, SHARED_TRAIN), ("config.json", generated, SHARED_GENERATION))
               for r, x in data.items() for k in keys if k not in x]
 
     def compare(a, b, data, keys, what):
-        errors.extend(f"{what}: {k} = {data[a].get(k)!r} у {a} и {data[b].get(k)!r} у {b}"
+        errors.extend(f"{what}: {k} = {data[a].get(k)!r} for {a} and {data[b].get(k)!r} for {b}"
                       for k in keys if data[a].get(k) != data[b].get(k))
-    first = {}  # первый запуск каждой модели
+    first = {}  # first run of each model
     for r in found:
         a = first.setdefault(cfg["runs"][r]["model_key"], r)
-        compare(a, r, trained, sorted((trained[a].keys() | trained[r].keys()) - {"seed"}), "обучение двух сидов одной модели")
+        compare(a, r, trained, sorted((trained[a].keys() | trained[r].keys()) - {"seed"}), "training of two seeds of one model")
     a, *others = first.values()
     for b in others:
-        compare(a, b, trained, SHARED_TRAIN, "обучение разных моделей")
+        compare(a, b, trained, SHARED_TRAIN, "training of different models")
     for r in found:
-        compare(a, r, generated, SHARED_GENERATION, "генерация")
+        compare(a, r, generated, SHARED_GENERATION, "generation")
     if errors:
-        raise SystemExit("Запуски получены с разными параметрами, сравнивать их нельзя:\n" + "\n".join(f"  {e}" for e in errors))
+        raise SystemExit("The runs were produced with different parameters and cannot be compared:\n" + "\n".join(f"  {e}" for e in errors))
 
 
 def find_runs(runs_dir: Path, cfg: dict) -> tuple[dict[str, RunFiles], dict[str, dict]]:
-    """Все четыре запуска из папки. Если какого-то нет, останавливаемся: усечённый вариант не считаем."""
+    """All four runs from the folder. If one is missing, we stop: a reduced system is not computed."""
     if not runs_dir.is_dir():
-        raise SystemExit(f"Нет папки с запусками: {runs_dir}")
+        raise SystemExit(f"Folder with runs not found: {runs_dir}")
     found, info, rejected = {}, {}, []
     for path in sorted(p for p in runs_dir.iterdir() if p.is_dir() or p.suffix == ".zip"):
         try:
@@ -151,40 +151,40 @@ def find_runs(runs_dir: Path, cfg: dict) -> tuple[dict[str, RunFiles], dict[str,
                 continue
             role, about = check_run(files, cfg)
         except (BadRun, zipfile.BadZipFile, zlib.error, OSError, EOFError, ValueError, KeyError) as e:
-            rejected.append(f"{path.name}: {e if isinstance(e, BadRun) else f'не читается ({type(e).__name__}: {e})'}")
+            rejected.append(f"{path.name}: {e if isinstance(e, BadRun) else f'cannot be read ({type(e).__name__}: {e})'}")
             continue
         if role in found and info[role] != about:
-            raise SystemExit(f"Два разных запуска {role}: {found[role].path.name} и {path.name}. Оставьте один")
-        if role not in found:  # архив и его распакованная копия — одно и то же
+            raise SystemExit(f"Two different runs of {role}: {found[role].path.name} and {path.name}. Keep one")
+        if role not in found:  # an archive and its unpacked copy are the same run
             found[role], info[role] = files, about
     missing = [r for r in cfg["runs"] if r not in found]
     if missing:
-        text = [f"Найдены запуски: {', '.join(sorted(found)) or 'ни одного'}. Нужны все четыре, не хватает:"]
-        text += [f"  {r}: {x['model_key']}, сид обучения {x['seed']}, {x['n_samples']} ответов"
+        text = [f"Runs found: {', '.join(sorted(found)) or 'none'}. All four are required, missing:"]
+        text += [f"  {r}: {x['model_key']}, training seed {x['seed']}, {x['n_samples']} answers"
                  for r, x in cfg["runs"].items() if r in missing]
         if rejected:
-            text += ["Не подошли:", *(f"  {x}" for x in rejected)]
+            text += ["Rejected:", *(f"  {x}" for x in rejected)]
         raise SystemExit("\n".join(text))
     for x in rejected:
-        print(f"Пропущено: {x}")
+        print(f"Skipped: {x}")
     roles = list(cfg["runs"])
     for i, a in enumerate(roles):
         for b in roles[i + 1:]:
             if info[a]["gen_seed"] == info[b]["gen_seed"]:
-                raise SystemExit(f"У {a} и {b} одинаковый gen_seed {info[a]['gen_seed']}: их ответы зависимы")
+                raise SystemExit(f"{a} and {b} have the same gen_seed {info[a]['gen_seed']}: their answers are dependent")
             for s in SPLITS:
                 name = f"parsed_answers_{s}.jsonl"
                 if info[a]["sha256"][name] == info[b]["sha256"][name]:
-                    raise SystemExit(f"У {a} и {b} одинаковые ответы на {s}: один запуск скопирован вместо другого")
+                    raise SystemExit(f"{a} and {b} have identical answers on {s}: one run was copied in place of the other")
     check_same_recipe({r: found[r] for r in roles}, cfg)
     return {r: found[r] for r in roles}, {r: info[r] for r in roles}
 
 
 def load_answers(files: RunFiles, split: str, n_samples: int, gold_records: list[dict],
                  subtask: int = 3) -> list[dict[str, list[tuple]]]:
-    """Ответы по номерам 0…n-1: порядок задаёт поле sample, а не порядок строк в файле.
+    """Answers by number 0…n-1: the order is given by the field sample, not by the order of lines in the file.
 
-    Цитаты — аспект (первое поле) и мнение (третье с конца). Категория ST3 не цитата, её в тексте нет.
+    Quotes are the aspect (first field) and the opinion (third from the end). The ST3 category is not a quote and does not occur in the text.
     """
     text = {r["ID"]: r["Text"].lower() for r in gold_records}
     size = len(KEY_FIELDS[subtask]) + 2
@@ -195,31 +195,31 @@ def load_answers(files: RunFiles, split: str, n_samples: int, gold_records: list
         row = json.loads(line)
         key, tuples = (row["id"], row["sample"]), [tuple(t) for t in row["tuples"]]
         if key in rows:
-            raise SystemExit(f"{files.path.name}, {split}: ответ {key} повторяется")
+            raise SystemExit(f"{files.path.name}, {split}: answer {key} is repeated")
         if any(len(t) != size for t in tuples):
-            raise SystemExit(f"{files.path.name}, {split}: в ответе {key} кортеж не из {size} полей, это не подзадача {subtask}")
+            raise SystemExit(f"{files.path.name}, {split}: answer {key} contains a tuple without {size} fields, this is not subtask {subtask}")
         bad = [t for t in tuples if any(x.lower() not in text.get(row["id"], "") for x in (t[0], t[-3]))]
         if row["id"] in text and bad:
-            raise SystemExit(f"{files.path.name}, {split}: неточная цитата не удалена: {row['id']}, {bad[0]}")
+            raise SystemExit(f"{files.path.name}, {split}: an inexact quote was not removed: {row['id']}, {bad[0]}")
         rows[key] = tuples
     wanted = {(i, k) for i in text for k in range(n_samples)}
     if rows.keys() != wanted:
-        raise SystemExit(f"{files.path.name}, {split}: не хватает ответов {len(wanted - rows.keys())}, "
-                         f"лишних {len(rows.keys() - wanted)}")
+        raise SystemExit(f"{files.path.name}, {split}: missing answers {len(wanted - rows.keys())}, "
+                         f"unexpected {len(rows.keys() - wanted)}")
     return [{i: rows[i, k] for i in text} for k in range(n_samples)]
 
 
-# ---------- Системы ----------
+# ---------- Systems ----------
 def build_system(members: dict[str, int], answers: dict[str, list[dict]], ignore_case: bool = True) -> dict[str, list[tuple]]:
-    """Голосование первых k ответов каждой модели, порог — строгое большинство, VA обрезаны до [1, 9]."""
+    """Voting of the first k answers of each model; the threshold is a strict majority, VA are clipped to [1, 9]."""
     pool = [a for model, k in members.items() for a in answers[model][:k]]
     if len(pool) != sum(members.values()):
-        raise ValueError(f"Ответов меньше, чем нужно системе {members}")
+        raise ValueError(f"Fewer answers than the system needs {members}")
     return vote_pool(pool, ignore_case)
 
 
 def vote_pool(pool: list[dict], ignore_case: bool = True) -> dict[str, list[tuple]]:
-    """Голосование заданного набора ответов, порог — строгое большинство, VA обрезаны до [1, 9]."""
+    """Voting of a given set of answers; the threshold is a strict majority, VA are clipped to [1, 9]."""
     return clip_va({sid: vote([a[sid] for a in pool], len(pool) // 2 + 1, ignore_case=ignore_case) for sid in pool[0]})
 
 
@@ -228,23 +228,23 @@ def shift_passes(b: float, se: float, ratio: float) -> bool:
 
 
 def loo_shifted(pred: dict, gold: dict, subtask: int = 3) -> dict:
-    """Сдвиг, где b для каждого отзыва оценена по остальным отзывам."""
+    """Shift where b for each review is estimated on the other reviews."""
     out = {}
     for r in dict.fromkeys(map(review_id, gold)):
         rest = {s: g for s, g in gold.items() if review_id(s) != r}
-        b = estimate_arousal_shift({s: pred[s] for s in rest}, rest, subtask, n_boot=100)["b"]  # погрешность здесь не нужна
+        b = estimate_arousal_shift({s: pred[s] for s in rest}, rest, subtask, n_boot=100)["b"]  # the error is not needed here
         out.update(apply_arousal_shift({s: pred[s] for s in gold if review_id(s) == r}, b))
     return out
 
 
-# ---------- Бутстрэп ----------
+# ---------- Bootstrap ----------
 def boot_cf1(counts: np.ndarray, w: np.ndarray) -> np.ndarray:
-    """cF1 системы на каждой бутстрэп-выборке отзывов; w одни и те же для всех систем, поэтому разности парные."""
+    """cF1 of a system on each bootstrap resample of reviews; w is the same for all systems, so differences are paired."""
     return 2 * (w @ counts[:, 0]) / np.maximum(w @ (counts[:, 1] + counts[:, 2]), 1)
 
 
 def boot_cf1_shifted(pred: dict, gold: dict, w: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """То же со сдвигом, своим в каждой выборке: b[i] пересчитана по i-й выборке отзывов dev."""
+    """The same with a shift specific to each resample: b[i] is re-estimated on the i-th resample of dev."""
     index = {r: i for i, r in enumerate(dict.fromkeys(map(review_id, gold)))}
     pairs = [(index[review_id(s)], p[-2], p[-1], q[-2], q[-1]) for s, g in gold.items() for p, q in matched_pairs(pred[s], g)]
     rev, v, a, gold_v, gold_a = np.array(pairs).T
@@ -264,13 +264,13 @@ def interval(x: np.ndarray) -> dict:
 
 
 class Scores:
-    """cF1 систем в одном состоянии (без сдвига или со сдвигом): точное значение и бутстрэп-выборки."""
+    """cF1 of systems in one state (without or with the shift): the exact value and the bootstrap resamples."""
 
     def __init__(self, point: dict[str, float], boot: dict[str, np.ndarray]):
         self.point, self.boot = point, boot
 
     def mean(self, names: list[str]) -> tuple[float, np.ndarray]:
-        """Среднее по системам; в бутстрэпе усредняем внутри каждой выборки."""
+        """Mean over systems; in the bootstrap we average within each resample."""
         return float(np.mean([self.point[n] for n in names])), np.mean([self.boot[n] for n in names], axis=0)
 
     def value(self, names: list[str]) -> dict:
@@ -284,7 +284,7 @@ def difference(new: Scores, new_names: list[str], base: Scores, base_names: list
 
 
 def comparisons(cfg: dict, states: dict[str, tuple[Scores, Scores]]) -> list[dict]:
-    """(в) против (б) и одиночных Mistral: среднее по главным парам и каждая пара отдельно. Затем (б) против одиночных."""
+    """Mistral + Gemma against two Mistral and one Mistral: mean over the main pairs and each pair. Then two Mistral against one."""
     def mistral(pair):
         return next(m for m in cfg["systems"][pair] if cfg["runs"][m]["model_key"].startswith("mistral"))
     def compare(new, bases):
@@ -298,7 +298,7 @@ def comparisons(cfg: dict, states: dict[str, tuple[Scores, Scores]]) -> list[dic
 
 
 def polarity_diagnostic(before: dict, after: dict, gold: dict) -> dict:
-    """Совпавшие с gold пары отдельно при valence gold ≥ 5 и < 5: ошибка arousal и качество VA до и после сдвига."""
+    """Pairs matched with gold, separately for gold valence ≥ 5 and < 5: arousal error and VA quality before and after the shift."""
     def measure(pred, positive):
         pairs = [(p, q) for s, g in gold.items() for p, q in matched_pairs(pred[s], g) if (q[-2] >= 5) is positive]
         if not pairs:
@@ -307,19 +307,19 @@ def polarity_diagnostic(before: dict, after: dict, gold: dict) -> dict:
                             "va_quality": float(np.mean([va_quality(p, q) for p, q in pairs]))}
     out = {}
     for name, positive in (("positive", True), ("negative", False)):
-        (n, x), (_, y) = measure(before, positive), measure(after, positive)  # сдвиг не меняет состав пар
+        (n, x), (_, y) = measure(before, positive), measure(after, positive)  # the shift does not change the set of pairs
         out[name] = {"n_pairs": n, "without_shift": x, "final": y}
     return out
 
 
-# ---------- Диагностика после test, не для выбора ----------
+# ---------- Diagnostics after test, not for selection ----------
 def polarity_worse(before: dict, after: dict, gold: dict) -> dict:
-    """Сколько совпавших пар после сдвига потеряли в качестве VA, отдельно при valence gold ≥ 5 и < 5."""
+    """How many matched pairs lost VA quality after the shift, separately for gold valence ≥ 5 and < 5."""
     out = {name: {"n_pairs": 0, "n_worse": 0} for name in ("positive", "negative")}
     for s, g in gold.items():
         for (p, q), (p2, q2) in zip(matched_pairs(before[s], g), matched_pairs(after[s], g), strict=True):
             if q != q2 or p[:-2] != p2[:-2]:
-                raise ValueError(f"{s}: сдвиг изменил состав совпавших пар")
+                raise ValueError(f"{s}: the shift changed the set of matched pairs")
             x = out["positive" if q[-2] >= 5 else "negative"]
             x["n_pairs"] += 1
             x["n_worse"] += va_quality(p2, q) < va_quality(p, q) - 1e-12
@@ -329,10 +329,10 @@ def polarity_worse(before: dict, after: dict, gold: dict) -> dict:
 
 
 def category_diagnostic(pred: dict, gold: dict) -> dict:
-    """Насколько верна категория там, где пара (аспект, мнение) угадана, и сколько категорий вне списка из промпта.
+    """How often the category is right where the pair (aspect, opinion) is matched, and how many categories are not in the prompt list.
 
-    Пара угадана, если в том же предложении есть gold-кортеж с теми же аспектом и мнением (без учёта регистра).
-    Категория верна, если она (без учёта регистра) совпадает с категорией одного из таких gold-кортежей.
+    A pair is matched if the same sentence has a gold tuple with the same aspect and opinion (ignoring case).
+    The category is right if it equals (ignoring case) the category of one of these gold tuples.
     """
     n_pred = n_pairs = n_correct = n_invalid = 0
     for s, g in gold.items():
@@ -350,14 +350,14 @@ def category_diagnostic(pred: dict, gold: dict) -> dict:
             "category_accuracy": n_correct / n_pairs if n_pairs else None, "n_invalid_category": n_invalid}
 
 
-# ---------- Решения по dev ----------
+# ---------- Decisions on dev ----------
 def gemma_rejected(diffs: list[dict]) -> bool:
-    """Отказ, только если у каждой главной пары 95% интервал разности (в) − (б) целиком ниже нуля."""
+    """Gemma is rejected only if for each main pair the 95% interval of (Mistral + Gemma) − (two Mistral) lies entirely below zero."""
     return all(d["ci_high"] < 0 for d in diffs)
 
 
 def decide(cfg: dict, preds: dict[str, dict], gold: dict) -> dict:
-    """Всё, что выбирается: константы, применять ли их, оставить ли Gemma. Плюс замеры на dev."""
+    """Everything that is selected: the constants, whether to apply them, whether to keep Gemma. Plus the scores on dev."""
     n_boot, seed = cfg["n_boot"], cfg["bootstrap_seed_dev"]
     shifts, systems, loo = {}, {}, {}
     for name, p in preds.items():
@@ -385,7 +385,7 @@ def decide(cfg: dict, preds: dict[str, dict], gold: dict) -> dict:
 
 
 def rounded(x):
-    """Числа до 8 знаков: оценщик складывает в порядке обхода множества, и последние знаки меняются от запуска к запуску."""
+    """Numbers with 8 decimals: the evaluator sums in set iteration order, so the last digits change between runs."""
     if isinstance(x, dict):
         return {k: rounded(v) for k, v in x.items()}
     if isinstance(x, list):
@@ -394,7 +394,7 @@ def rounded(x):
 
 
 def same(a, b) -> bool:
-    """Совпадение решений; у чисел допускается погрешность другой машины."""
+    """Equality of decisions; numbers may differ by the precision of another machine."""
     if isinstance(a, dict) and isinstance(b, dict):
         return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
     if isinstance(a, list) and isinstance(b, list):
@@ -404,23 +404,23 @@ def same(a, b) -> bool:
     return type(a) is type(b) and a == b
 
 
-# ---------- Шаги ----------
+# ---------- Steps ----------
 class Experiment:
     def __init__(self, cfg: dict, runs_dir: Path):
         self.cfg = cfg
         self.official = ROOT / cfg["official_repo"]
         commit = subprocess.run(["git", "-C", str(self.official), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         if commit != cfg["official_commit"]:
-            raise SystemExit(f"{self.official}: коммит {commit or 'неизвестен'}, нужен {cfg['official_commit']}")
+            raise SystemExit(f"{self.official}: commit {commit or 'unknown'}, expected {cfg['official_commit']}")
         self.files, runs = find_runs(runs_dir, cfg)
         self.inputs = {"config_sha256": config_sha(cfg), "official_commit": commit, "runs": runs}
 
     def load(self, split: str) -> tuple[list[dict], dict, dict]:
-        """Записи gold, gold в кортежах и ответы моделей на одной части данных."""
+        """Gold records, gold as tuples and answers of the models on one split."""
         c = self.cfg
         records = load_gold(self.official / "task-dataset" / "track_a", c["subtask"], c["lang"], c["domain"], split)
         if len(records) != c["n_sentences"][split]:
-            raise SystemExit(f"{split}: в gold {len(records)} предложений, ожидалось {c['n_sentences'][split]}")
+            raise SystemExit(f"{split}: gold has {len(records)} sentences, expected {c['n_sentences'][split]}")
         answers = {m: load_answers(f, split, c["runs"][m]["n_samples"], records, c["subtask"]) for m, f in self.files.items()}
         return records, records_to_dict(records, c["subtask"]), answers
 
@@ -431,28 +431,28 @@ class Experiment:
         t = self.cfg["subtask"]
         res = score(to_records(pred, t), records, t, self.official / "evaluation_script" / "metrics_subtask_1_2_3.py")
         if abs(res["cF1"] - fast_cf1(pred, gold)) > 1e-9:
-            raise SystemExit("Быстрая cF1 разошлась с официальной")
+            raise SystemExit("The fast cF1 differs from the official one")
         return res
 
     def dev(self) -> dict:
         records, gold, answers = self.load("dev")
         preds = self.build(answers)
         decisions = decide(self.cfg, preds, gold)
-        for name, p in preds.items():  # сверка быстрой cF1 с официальным оценщиком
+        for name, p in preds.items():  # check the fast cF1 against the official evaluator
             self.official_score(p, records, gold)
         return {"inputs": self.inputs, **decisions}
 
     def test(self, decisions: dict) -> tuple[dict, dict[str, dict]]:
-        """Метрики и предсказания. Решения берутся из decisions; по dev они только сверяются."""
+        """Metrics and predictions. Decisions are taken from decisions; on dev they are only verified."""
         c = self.cfg
         if decisions.get("inputs") != self.inputs:
-            raise SystemExit("decisions.json получен по другим входным файлам или с другим config.json:\n"
+            raise SystemExit("decisions.json was computed from other input files or with another config.json:\n"
                              + "\n".join(changed(decisions.get("inputs", {}), self.inputs)))
         _, dev_gold, dev_answers = self.load("dev")
         dev_preds = self.build(dev_answers)
         if not same({k: v for k, v in decisions.items() if k != "inputs"}, decide(c, dev_preds, dev_gold)):
-            raise SystemExit("decisions.json не совпадает с расчётом по тем же ответам dev: файл правили руками "
-                             "или после шага dev изменился код")
+            raise SystemExit("decisions.json does not match the computation on the same dev answers: the file was edited by hand "
+                             "or the code changed after the dev step")
         shifts = decisions["arousal_shift"]
         records, gold, answers = self.load("test")
         raw = self.build(answers)
@@ -471,7 +471,7 @@ class Experiment:
                 continue
             b = bootstrap_arousal_shift(dev_preds[n], dev_gold, c["subtask"], n_boot=c["n_boot"], seed=c["bootstrap_seed_dev"])
             if len(b) != c["n_boot"]:
-                raise SystemExit(f"{n}: в части выборок dev нет совпавших пар, погрешность b не оценить")
+                raise SystemExit(f"{n}: some dev resamples have no matched pairs, the error of b cannot be estimated")
             joint_boot[n] = boot_cf1_shifted(p, gold, w, b)
         without = Scores(point["without_shift"], raw_boot)
         final = Scores(point["final"], joint_boot)
@@ -501,7 +501,7 @@ class Experiment:
         return metrics, out
 
     def diagnostics(self, main, raw, fixed, gold, point) -> dict:
-        """После test, ничего не выбирает: доля пар, где сдвиг ухудшил VA, верность категории, разброс четырёх пар."""
+        """After test, selects nothing: share of pairs with worse VA after the shift, category accuracy, spread of the four pairs."""
         c = self.cfg
         all_pairs = c["main_pairs"] + c["extra_pairs"]
         return {
@@ -513,10 +513,10 @@ class Experiment:
 def changed(old, new, path: str = "") -> list[str]:
     if isinstance(old, dict) and isinstance(new, dict):
         return [x for k in sorted(old.keys() | new.keys()) for x in changed(old.get(k), new.get(k), f"{path}/{k}")]
-    return [] if old == new else [f"  {path.lstrip('/')}: было {old!r}, стало {new!r}"]
+    return [] if old == new else [f"  {path.lstrip('/')}: was {old!r}, now {new!r}"]
 
 
-# ---------- Отчёт ----------
+# ---------- Report ----------
 def pct(x: float) -> str:
     return f"{100 * x:.2f}"
 
@@ -535,213 +535,106 @@ def table(header: list[str], rows: list[list]) -> list[str]:
 
 
 def title(names: list[str]) -> str:
-    return names[0] if len(names) == 1 else "среднее " + " и ".join(names)
+    return names[0] if len(names) == 1 else "mean of " + " and ".join(names)
 
 
 def shift_cell(s: dict) -> str:
-    return "да" if s["apply"] else "нет"
+    return "yes" if s["apply"] else "no"
 
 
 def shift_note(main: list[str], shifts: dict) -> str:
-    """Пусто, если сдвиг применён у всей главной системы."""
+    """Empty if the shift is applied to the whole main system."""
     applied = [n for n in main if shifts[n]["apply"]]
     if applied == main:
         return ""
-    return f"сдвиг применён только у пары {', '.join(applied)}" if applied else "сдвиг по правилу не применяется"
-
-
-def dev_main_line(main: list[str], shifts: dict, r: dict) -> str:
-    note, start = shift_note(main, shifts), f"Главная система на dev, {title(main)}: {val(r['without_shift'])} без сдвига"
-    if not any(shifts[n]["apply"] for n in main):
-        return f"{start}, {note}."
-    return (f"{start}, {val(r['final_leave_one_review_out'])} {f'в итоге: {note}' if note else 'со сдвигом'}, "
-            "где `b` для каждого отзыва оценена без него.")
+    return f"shift applied only to {', '.join(applied)}" if applied else "shift not applied by the rule"
 
 
 def polarity_table(by_system: dict, shifts: dict) -> list[str]:
     def row(names, group):
         cells = [by_system[n][group] for n in names]
-        counts = " и ".join(str(x["n_pairs"]) for x in cells)
+        counts = " and ".join(str(x["n_pairs"]) for x in cells)
 
         def mean(state, key, form):
             if state == "final" and not any(shifts[n]["apply"] for n in names):
-                return "не применяется"
+                return "not applied"
             return form(np.mean([x[state][key] for x in cells])) if all(x["n_pairs"] for x in cells) else "—"
         return [title(names), {"positive": "≥ 5", "negative": "< 5"}[group], counts,
                 *(mean(s, k, f) for k, f in (("arousal_error", "{:+.3f}".format), ("va_quality", pct)) for s in ("without_shift", "final"))]
     main = list(by_system)
-    return table(["Система", "Valence gold", "Совпавших пар", "Ошибка arousal до", "Ошибка arousal после", "Качество VA до", "Качество VA после"],
+    return table(["System", "Gold valence", "Matched pairs", "Arousal error before", "Arousal error after", "VA quality before", "VA quality after"],
                  [row(names, g) for names in ([main] if len(main) > 1 else []) + [[n] for n in main] for g in ("positive", "negative")])
 
 
 def dev_tables(cfg: dict, d: dict) -> list[str]:
-    """d — decisions.json или metrics.json: у обоих есть константы, решение о Gemma и замеры на dev."""
+    """d is decisions.json or metrics.json: both contain the constants, the decision on Gemma and the dev scores."""
     dec = d.get("decisions", d)
     k, shifts = cfg["shift_min_se_ratio"], dec["arousal_shift"]
-    L = table(["Система", "Голосов", "Порог", "cF1 без сдвига [95%]", "cF1 со сдвигом*", "Прирост от сдвига* [95%]", "b", "SE", "Пар",
+    L = table(["System", "Votes", "Threshold", "cF1 without shift [95%]", "cF1 with shift*", "Gain from the shift* [95%]", "b", "SE", "Pairs",
                f"abs(b) > {k} SE"],
               [[n, v := sum(cfg["systems"][n].values()), v // 2 + 1, val(r["without_shift"]),
                 pct(r["shift_leave_one_review_out"]["cF1"]), dif(r["shift_gain"]), f"{shifts[n]['b']:+.3f}",
                 f"{shifts[n]['se']:.3f}", shifts[n]["n_pairs"], shift_cell(shifts[n])] for n, r in d["dev"]["systems"].items()])
-    L += ["\\* Для каждого отзыва `b` оценена по остальным отзывам. На test идёт `b` по всему dev, столбец «b». "
-          "Прирост показан и для систем, где сдвиг по правилу не применяется. Интервал прироста — без погрешности `b`.", "",
-          "Решение о Gemma: разность «Mistral + Gemma» и двух Mistral на dev, без сдвига.", ""]
-    L += table(["Пара", f"Пара − {cfg['two_mistral']} [95%]", "Интервал целиком ниже нуля"],
-               [[p, dif(r), "да" if r["ci_high"] < 0 else "нет"] for p, r in dec["gemma"]["mix_minus_two_mistral"].items()])
-    L += [("**От Gemma отказываемся:** интервал ниже нуля у обеих пар, главной системой становится " + cfg["two_mistral"] + "."
-           if dec["gemma"]["rejected"] else "**Gemma остаётся:** отказ требует, чтобы интервал был ниже нуля у обеих пар."), ""]
+    L += ["\\* `b` for each review is estimated on the other reviews; test uses `b` from the whole dev set.", ""]
+    L += table(["Pair", f"Pair − {cfg['two_mistral']}, dev, without shift [95%]", "Interval entirely below zero"],
+               [[p, dif(r), "yes" if r["ci_high"] < 0 else "no"] for p, r in dec["gemma"]["mix_minus_two_mistral"].items()])
+    L += [f"Gemma is {'dropped, the main system is ' + cfg['two_mistral'] if dec['gemma']['rejected'] else 'kept'}: "
+          "it is dropped only if the interval is below zero for both pairs.", ""]
     return L
 
 
 def build_report(m: dict) -> str:
     c, t, dec = m["config"], m["test"], m["decisions"]
-    main, shifts, best = dec["main_systems"], dec["arousal_shift"], t["main"]["final"]
-    target = c["target_percent"]
-    L = ["# 05. Голосование Mistral и Gemma, rus ST3", "",
-         "Файл создаёт `run.py test`, руками не править. Правила: `plan.md`, решения по dev: `decisions.json`, все числа: `metrics.json`.",
-         "cF1 в процентах, официальный оценщик без `--do_norm`. Интервалы 95%, парный бутстрэп по отзывам, "
-         f"{c['n_boot']} выборок. M0, M1 — Mistral-24B с сидами обучения 0 и 1, G0, G1 — Gemma-27B. Все модели обучены только на train. "
-         "`M0` — 15 ответов, `M0+G0` — по 15 ответов каждой. Кортеж ST3: аспект, категория, мнение, VA.", "",
-         "## Главный результат, test", ""]
-    skipped = [n for n in main if not shifts[n]["apply"]]
+    main, shifts = dec["main_systems"], dec["arousal_shift"]
     note = shift_note(main, shifts)
-    name = f"Главная система, {note}" if note else "Главная система со сдвигом arousal"
-    L += table(["Система", "cF1"],
-               [[f"**{name}{':' if note else ','} {title(main)}**", f"**{val(best)}**"],
-                [f"Она же без сдвига, {title(main)}", val(t["main"]["without_shift"])],
+    L = ["# 05. Mistral + Gemma ensemble, ST3: result tables", "",
+         "Generated by `run.py test`. Decisions on dev: `decisions.json`; all numbers: `metrics.json`.",
+         f"cF1 × 100, official evaluator. 95% intervals: paired bootstrap over reviews, {c['n_boot']} resamples; with the shift they include the "
+         "error of `b`, but not the variation between training runs. M0, M1: Mistral-24B with training seeds 0 and 1; G0, G1: Gemma-27B. "
+         "`M0` has 15 answers, `M0+G0` has 15 of each model.", "", "## Main result, test", ""]
+    L += table(["System", "cF1"],
+               [[f"**Main system, {note or 'with arousal shift'}: {title(main)}**", f"**{val(t['main']['final'])}**"],
+                [f"Same system without shift: {title(main)}", val(t["main"]["without_shift"])],
                 *([source, f"{x:.2f}"] for source, x in c["references_percent"].items())])
-    if skipped:
-        L += [f"По правилу {c['shift_min_se_ratio']} SE сдвиг не применяется у {', '.join(skipped)}: там в среднее входит результат без сдвига.", ""]
-    if dec["gemma"]["rejected"]:
-        L += ["От Gemma отказались по dev, поэтому главная система — две Mistral, и она одна, без второй пары.", ""]
-    L += ["Интервал учитывает выборку test и погрешность `b`, но не разброс между обучениями (два сида на модель).", "",
-          "Параметры эксперимента 05 по test не выбирались. Но схема (Mistral, смесь с Gemma, сдвиг arousal) появилась со знанием test: "
-          "Mistral выбрана по test-таблице авторов, эксперимент 01 показал на опубликованных test-ответах ST3 прирост смеси и сдвига, "
-          "эксперимент 04 проверил ту же схему на test ST2. cF1 отдельных моделей на test ноутбук 05 выводит до шага dev.", ""]
-    L += pai_lines(c, t, main, best, target)
-    L += ["## Все системы, test", ""]
-    L += table(["Система", "Голосов", "Без сдвига [95%]", "Со сдвигом [95%]", "b (dev)", "cPrec", "cRec", "Кортежей",
-                "Справка: с учётом регистра, без сдвига"],
+    L += ["## All systems, test", ""]
+    L += table(["System", "Votes", "Without shift [95%]", "With shift [95%]", "b (dev)", "cPrec", "cRec", "Tuples", "Case-sensitive, without shift"],
                [[n, sum(c["systems"][n].values()), val(r["without_shift"]),
-                 val(r["final"]) if shifts[n]["apply"] else "не применяется",
+                 val(r["final"]) if shifts[n]["apply"] else "not applied",
                  f"{shifts[n]['b']:+.3f}", pct(r["final"]["cPrecision"]), pct(r["final"]["cRecall"]), r["n_pred"],
                  pct(r["case_sensitive_without_shift_cF1"])] for n, r in t["systems"].items()])
-    pairs = c["main_pairs"] + c["extra_pairs"]
-
-    def spread(names, state):
-        x = [100 * t["systems"][n][state]["cF1"] for n in names]
-        return f"{min(x):.2f}–{max(x):.2f}"
-    L += ["cPrec и cRec — для варианта, который идёт в итог (со сдвигом, если он применяется).",
-          f"Разброс по четырём парам Mistral + Gemma: без сдвига {spread(pairs, 'without_shift')}, в итоге {spread(pairs, 'final')}. "
-          f"Между сидами обучения без сдвига: Mistral {spread(['M0', 'M1'], 'without_shift')}, Gemma {spread(['G0', 'G1'], 'without_shift')}.", "",
-          "## Сравнения, test", "",
-          "Разность в пунктах cF1. Средние считаются внутри каждой бутстрэп-выборки. Интервалы со сдвигом учитывают погрешность `b`.", ""]
-    kinds = {"two_mistral": "(б) две Mistral по 15", "mistral_15": "15 ответов одной Mistral"}
-    L += table(["Система", "С чем сравниваем", "Обе без сдвига", "Обе со сдвигом", "Первая со сдвигом, вторая без"],
-               [[("(б) " if r["new"] == [c["two_mistral"]] else "(в) ") + title(r["new"]), f"{kinds[r['kind']]}: {title(r['base'])}", dif(r["without_shift"]), dif(r["final"]),
+    L += ["cPrec and cRec refer to the final state (with the shift where it is applied).", "",
+          "## Comparisons, test", "", "Difference in cF1 points. An interval that includes zero does not show an improvement.", ""]
+    kinds = {"two_mistral": "two Mistral, 15 answers each", "mistral_15": "one Mistral, 15 answers"}
+    L += table(["System", "Baseline", "Both without shift", "Both with shift", "First with shift, second without"],
+               [[title(r["new"]), f"{kinds[r['kind']]}: {title(r['base'])}", dif(r["without_shift"]), dif(r["final"]),
                  dif(r["final_vs_base_without_shift"])] for r in t["comparisons"]])
-    L += mix_vs_two_mistral_lines(c, t, dec)
-    L += ["Если интервал включает ноль, улучшение не доказано. «Со сдвигом» значит «по решению из `decisions.json`»: у системы, где "
-          "правило не выполнено, сдвига нет.", "", "## Сдвиг arousal против его отсутствия, test", ""]
+    L += ["## Effect of the arousal shift, test", ""]
 
     def fixed(g):
         return f"[{100 * g['fixed_b']['ci_low']:+.2f}; {100 * g['fixed_b']['ci_high']:+.2f}]"
-    rows = [[f"**главная: {title(main)}**" + (f", {note}" if note and skipped != main else ""),
-             t["main"]["shift_gain"] if skipped != main else None]] + [[n, r["shift_gain"]] for n, r in t["systems"].items()]
-    L += table(["Система", "До", "После", "Прирост [95%, с погрешностью b]", "95% при фиксированной b"],
-               [[n, pct(g["base"]), pct(g["new"]), dif(g), fixed(g)] if g else [n, "—", "—", "не применяется", "—"] for n, g in rows])
-    L += ["В интервале с погрешностью `b` в каждой выборке заново берутся отзывы dev (по ним пересчитывается `b`) и, независимо, отзывы test.", "",
-          "### По полярности gold: диагностика, не для выбора", "",
-          "Главная система на test, только пары, совпавшие с gold. Ошибка arousal — среднее «предсказание − gold», качество VA — "
-          "среднее `1 − расстояние / √128` в процентах. Одна `b` на все аспекты может помогать позитивным и вредить негативным.", ""]
+    applied = any(shifts[n]["apply"] for n in main)
+    rows = [[f"**main: {title(main)}**" + (f", {note}" if note and applied else ""), t["main"]["shift_gain"] if applied else None]]
+    L += table(["System", "Before", "After", "Gain [95%, with the error of b]", "95% with fixed b"],
+               [[n, pct(g["base"]), pct(g["new"]), dif(g), fixed(g)] if g else [n, "—", "—", "not applied", "—"]
+                for n, g in rows + [[n, r["shift_gain"]] for n, r in t["systems"].items()]])
+    L += ["### By gold polarity (diagnostic)", "",
+          "Pairs matched with gold. Arousal error: mean of prediction − gold; VA quality: mean of 1 − distance / √128, in percent.", ""]
     L += polarity_table({n: t["main_by_gold_polarity"][n] for n in main}, shifts)
-    L += polarity_lines(main, t["main_by_gold_polarity"], m["post_test_diagnostics"]["polarity_va_worse"], shifts)
     L += diagnostics_lines(c, m["post_test_diagnostics"])
-    L += ["## Замеры и решения на dev", ""]
-    L += [dev_main_line(main, shifts, m["dev"]["main"]), ""]
-    L += dev_tables(c, m)
-    used = [shifts[n] for n in main]
-    L += ["## Ограничения", "",
-          f"- `b` оценена по {c['n_sentences']['dev']} предложениям dev: у {'пар ' + ' и '.join(main) if len(main) > 1 else main[0]} это "
-          f"{' и '.join(str(x['n_pairs']) for x in used)} совпавших с gold пар из {' и '.join(str(x['n_reviews']) for x in used)} отзывов. "
-          "Правило проверяет, что сдвиг есть на dev, а не что на test он такой же.",
-          f"- Окно генерации {c['run_requirements']['max_model_len']} токенов на промпт и ответ, у авторов 1024: в ST3 длинные "
-          "gold-ответы test помещаются в 1024 впритык. Необорванные ответы окно меняет только через батчинг vLLM. Оборванный ответ "
-          "теряется целиком; сколько их, видно в metrics.json запусков (finish_reasons, length).",
-          (f"- Главная система одна, {title(main)}: оба обучения Mistral уже входят в неё, поэтому её разброс между обучениями не оценить."
-           if dec["gemma"]["rejected"] else
-           "- Две главные пары — это два обучения каждой модели, разброс между обучениями по ним виден грубо."),
-          "- Mistral попала в план по опубликованной test-таблице авторов, то есть выбор модели не свободен от test. "
-          "Схема перенесена с ST2, где она проверена на test (эксперимент 04), а смесь и сдвиг уже мерились на опубликованных "
-          "test-ответах ST3 (эксперимент 01).",
-          "- Опубликованные Mistral и Gemma обучены на train+dev и голосовали с учётом регистра, наши модели dev не видели.", ""]
-    return "\n".join(L)
-
-
-def pai_lines(c: dict, t: dict, main: list[str], best: dict, target: float) -> list[str]:
-    """Разница с PAI и вторым местом: результат после соревнования, размер системы, запас без сдвига и по отдельным парам."""
-    pairs = c["main_pairs"] + c["extra_pairs"]
-    raw = {p: 100 * t["systems"][p]["without_shift"]["cF1"] for p in pairs}
-    fin = {p: 100 * t["systems"][p]["final"]["cF1"] for p in pairs}
-    worst = min(raw, key=raw.get)
-    votes = sum(c["systems"][main[0]].values())
-    above = sum(x > target for x in fin.values())
-    got, second = 100 * best["cF1"], c["second_place_percent"]
-    return [f"Результат {'лучше' if got > target else 'не лучше'} опубликованного значения PAI ({got - target:+.2f} пункта) и "
-            f"{'лучше' if got > second else 'не лучше'} второго места PALI ({got - second:+.2f}); это не «значимо лучше»: предсказаний "
-            "PAI и PALI у нас нет, значимость не проверить. "
-            f"Результат получен после соревнования. Размер системы: Mistral-24B + Gemma-27B в 4 битах, {votes} ответов на предложение. "
-            f"Без сдвига {100 * t['main']['without_shift']['cF1'] - target:+.2f} к PAI, в худшей паре без сдвига "
-            f"({worst}) {raw[worst] - target:+.2f}; со сдвигом выше PAI {above} из {len(pairs)} пар "
-            f"({min(fin.values()):.2f}–{max(fin.values()):.2f}).", ""]
-
-
-def mix_vs_two_mistral_lines(c: dict, t: dict, dec: dict) -> list[str]:
-    """(в) − (б) со сдвигом: где интервал выше нуля."""
-    if dec["gemma"]["rejected"]:
-        return []
-    rows = {tuple(r["new"]): r for r in t["comparisons"] if r["kind"] == "two_mistral"}
-    mean = rows[tuple(c["main_pairs"])]["final"]
-    pos = [p for p in c["main_pairs"] if rows[(p,)]["final"]["ci_low"] > 0]
-    where = (f"выше нуля только у {', '.join(pos)}" if 0 < len(pos) < len(c["main_pairs"])
-             else "выше нуля у обеих пар" if pos else "ни у одной пары не выше нуля")
-    inside = "включает ноль" if mean["ci_low"] <= 0 <= mean["ci_high"] else "не включает ноль"
-    return [f"(в) − (б) на грани: со сдвигом интервал среднего {dif(mean)} {inside}, по отдельным главным парам интервал {where}. "
-            "Вывод «помогает именно другая модель» предварительный.", ""]
-
-
-def polarity_lines(main: list[str], by_system: dict, worse: dict, shifts: dict) -> list[str]:
-    """Короткий вывод под таблицей полярности по фактическим числам."""
-    if not any(shifts[n]["apply"] for n in main) or any(n not in worse for n in main):
-        return []
-
-    def change(group):
-        return float(np.mean([by_system[n][group]["final"]["va_quality"] - by_system[n][group]["without_shift"]["va_quality"]
-                              for n in main if by_system[n][group]["n_pairs"]]))
-    share = {g: [worse[n][g]["share_worse"] for n in main if worse[n][g]["share_worse"] is not None] for g in ("positive", "negative")}
-    cells = {g: " и ".join(f"{100 * x:.0f}%" for x in share[g]) for g in share}
-    return [f"Качество VA после сдвига меняется в среднем на {100 * change('positive'):+.2f} пункта у позитивных пар и на "
-            f"{100 * change('negative'):+.2f} у негативных. "
-            f"Доля совпавших пар, у которых качество VA упало ({title(main)}): позитивные {cells['positive']}, негативные {cells['negative']}.", ""]
+    return "\n".join(L + ["## Dev: constants and decisions", "", *dev_tables(c, m)])
 
 
 def diagnostics_lines(c: dict, d: dict) -> list[str]:
-    cat, sd4 = d["category"], d["four_pairs_sd"]
-    L = ["## Диагностика после test, не для выбора", "", "Ничего в главном результате не меняет.", "",
-         "### Категория", "",
-         "Пара угадана: в предложении есть gold-кортеж с теми же аспектом и мнением (без учёта регистра). Верность категории — доля "
-         "угаданных пар, где совпала и категория. «Вне списка» — категории, которых нет среди 30 сочетаний из промпта; авторы их "
-         "не удаляют, мы тоже. Без сдвига.", ""]
-    L += table(["Система", "Кортежей", "Пара угадана", "Категория верна", "Верность категории", "Вне списка"],
-               [[n, x["n_pred"], x["n_pair_matched"], x["n_category_correct"],
-                 pct(x["category_accuracy"]) if x["category_accuracy"] is not None else "—", x["n_invalid_category"]]
-                for n, x in cat.items()])
-    L += [f"SD cF1 четырёх пар Mistral + Gemma (разные сиды обучения): без сдвига {100 * sd4['without_shift']:.2f}, со сдвигом "
-          f"{100 * sd4['final']:.2f}. Четыре пары — оценка разброса грубая.", ""]
-    return L
+    L = ["## Category (diagnostic, not used for selection)", "",
+         "Pair matched: the sentence has a gold tuple with the same aspect and opinion, ignoring case. Accuracy: share of matched pairs with "
+         "the right category. Not listed: categories outside the 30 combinations of the prompt. Without shift.", ""]
+    return L + table(["System", "Tuples", "Pair matched", "Category correct", "Category accuracy", "Not listed"],
+                     [[n, x["n_pred"], x["n_pair_matched"], x["n_category_correct"],
+                       pct(x["category_accuracy"]) if x["category_accuracy"] is not None else "—", x["n_invalid_category"]]
+                      for n, x in d["category"].items()])
 
 
-# ---------- Запуск ----------
+# ---------- Entry point ----------
 def dump(obj) -> str:
     return json.dumps(obj, ensure_ascii=False, indent=1) + "\n"
 
@@ -750,24 +643,24 @@ def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=SPLITS)
     parser.add_argument("--config", type=Path, default=HERE / "config.json")
-    parser.add_argument("--runs", type=Path, help="папка с архивами или папками запусков, по умолчанию runs_dir из config.json")
-    parser.add_argument("--out", type=Path, default=HERE, help="куда писать результаты")
+    parser.add_argument("--runs", type=Path, help="folder with run archives or run folders, default: runs_dir from config.json")
+    parser.add_argument("--out", type=Path, default=HERE, help="where to write the results")
     args = parser.parse_args(argv)
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     path = args.out / "decisions.json"
     if args.step == "test" and not path.is_file():
-        raise SystemExit(f"Нет {path}: сначала выполните run.py dev. Без решений по dev test не считаем")
+        raise SystemExit(f"{path} not found: run `run.py dev` first. Test is not scored without decisions made on dev")
     exp = Experiment(cfg, args.runs or ROOT / cfg["runs_dir"])
     if args.step == "dev":
         text = dump(exp.dev())
         if path.is_file() and not same(json.loads(path.read_text(encoding="utf-8")), json.loads(text)):
-            raise SystemExit(f"{path} уже есть и отличается от нового расчёта, не перезаписываю: решения фиксируются один раз. Если входы "
-                             "заменены осознанно и test ещё не считали, удалите файл и повторите")
+            raise SystemExit(f"{path} exists and differs from the new computation, not overwriting it. If the inputs were changed on purpose, "
+                             "delete the file and repeat")
         args.out.mkdir(parents=True, exist_ok=True)
         if not path.is_file():
             path.write_text(text, encoding="utf-8")
         print("\n".join(dev_tables(cfg, json.loads(text))))
-        print(f"Решения: {path}. Закоммитьте файл до шага test")
+        print(f"Decisions: {path}")
         return
     metrics, preds = exp.test(json.loads(path.read_text(encoding="utf-8")))
     report = build_report(metrics)

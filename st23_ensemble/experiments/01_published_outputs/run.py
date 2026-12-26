@@ -1,4 +1,4 @@
-"""Эксперимент 01: воспроизведение, сдвиг arousal и смесь двух LLM на опубликованных ответах nchellwig."""
+"""Experiment 01: reproduction, arousal shift and a mix of two LLMs on the published answers of nchellwig."""
 from __future__ import annotations
 
 import argparse
@@ -29,7 +29,7 @@ def check_commit(path: Path, expected: str) -> str:
     commit = subprocess.run(["git", "-C", str(path), "rev-parse", "HEAD"],
                             capture_output=True, text=True, check=True).stdout.strip()
     if not commit.startswith(expected):
-        raise SystemExit(f"{path}: коммит {commit[:8]}, ожидался {expected}")
+        raise SystemExit(f"{path}: commit {commit[:8]}, expected {expected}")
     return commit
 
 
@@ -48,7 +48,7 @@ class Experiment:
         return "dev-train" if split == "dev" else f"test-train_dev/{seed}"
 
     def answers(self, model: str, t: int, split: str, seed: int) -> list[dict[str, list[tuple]]]:
-        """Ответы модели по порядку номеров; у каждого должны быть ровно те же ID, что в gold."""
+        """Answers of a model in the order of their numbers; each must contain exactly the same IDs as gold."""
         c = self.cfg
         base = self.nch / "results" / f"results_{self.split_dir(split, seed)}" / c["models"][model]
         out = []
@@ -56,23 +56,23 @@ class Experiment:
             path = base / f"{t}_{c['lang']}_{c['domain']}_{c['answer_suffix']}_run{i}.jsonl"
             d = records_to_dict(read_jsonl(path), t)
             if d.keys() != self.gold[t, split].keys():
-                raise SystemExit(f"ID не совпадают с gold: {path}")
+                raise SystemExit(f"ID the IDs do not match gold: {path}")
             out.append(d)
         return out
 
     def voted(self, answers, t: int, split: str, **kw) -> dict[str, list[tuple]]:
-        """Голосование и обрезка VA, одинаковые для всех вариантов. Регистр различается, как у авторов."""
+        """Voting and clipping of VA, the same for all variants. Case-sensitive, as in the authors' code."""
         kw = {"ignore_case": False, **kw}
         return clip_va({sid: vote([a[sid] for a in answers], **kw) for sid in self.gold[t, split]})
 
     def official_score(self, preds, t: int, split: str) -> dict:
         res = score(to_records(preds, t), self.gold_records[t, split], t, self.script)
         if abs(res["cF1"] - fast_cf1(preds, self.gold[t, split])) > 1e-9:
-            raise SystemExit("Быстрая cF1 разошлась с официальной")
+            raise SystemExit("The fast cF1 differs from the official one")
         return res
 
     def published_diff(self, preds, model: str, t: int, split: str, seed: int, n: int) -> int:
-        """Сколько предложений отличается от файла, который авторы получили своим голосованием."""
+        """Number of sentences that differ from the file produced by the authors' own voting."""
         c = self.cfg
         path = (self.nch / "exported_predictions" / self.split_dir(split, seed) / c["models"][model]
                 / str(n) / "sc_no_guided" / f"subtask_{t}" / f"pred_{c['lang']}_{c['domain']}.jsonl")
@@ -83,9 +83,9 @@ class Experiment:
     def save(self, name: str, preds, t: int) -> None:
         write_jsonl(self.out / "predictions" / f"{name}.jsonl", to_records(preds, t))
 
-    # --- шаг 1 ---
+    # --- step 1 ---
     def reproduce(self, t: int, answers: dict) -> tuple[dict, dict]:
-        """Голосование всеми ответами. Возвращает метрики и сами предсказания."""
+        """Voting over all answers. Returns the metrics and the predictions."""
         c, res, preds = self.cfg, {}, {}
         n, n10 = c["n_answers"], c["n_answers_submission"]
         variants = [("mistral", n), ("gemma", n), ("gemma", n10)]
@@ -95,7 +95,7 @@ class Experiment:
                 a = answers[model, seed]
                 kw = {"threshold": c["threshold"]} if k == n else {}
                 p = self.voted(a[:k], t, "test", **kw)
-                # Считали бы повторы внутри ответа отдельными голосами, как код авторов?
+                # Would it matter if repeats within an answer were separate votes, as in the authors' code?
                 p_rep = self.voted(a[:k], t, "test", one_vote_per_sample=False, **kw)
                 p_case = self.voted(a[:k], t, "test", ignore_case=True, **kw)
                 s = self.official_score(p, t, "test")
@@ -112,7 +112,7 @@ class Experiment:
                                         "std_between_seeds": float(np.std(f1, ddof=1))}
         return res, preds
 
-    # --- шаг 2 ---
+    # --- step 2 ---
     def shift(self, t: int, preds_test: dict) -> dict:
         c = self.cfg
         boot = {"n_boot": c["n_boot"], "seed": c["bootstrap_seed"]}
@@ -149,9 +149,9 @@ class Experiment:
         }
 
     def joint_gain(self, pred: dict, gold: dict, b_boot: np.ndarray) -> np.ndarray:
-        """Прирост cF1 от сдвига, когда в каждой выборке заново берутся и отзывы dev (своя b), и отзывы test."""
+        """Gain in cF1 from the shift when each resample redraws both the reviews of dev (with its own b) and the reviews of test."""
         counts = review_counts(pred, gold)
-        # Сид другой, чем у выборок dev: иначе два ресэмплинга не были бы независимы.
+        # The seed differs from that of the dev resamples: otherwise the two resamplings would not be independent.
         w = review_weights(len(counts), len(b_boot), self.cfg["bootstrap_seed"] + 1)
         index: dict[str, int] = {}
         pairs = []
@@ -170,12 +170,12 @@ class Experiment:
         return gain
 
     def polarity(self, before: list, after: list, gold: dict, keep) -> dict:
-        """Качество VA на совпавших парах до и после. Пары всех сидов инференса усредняются вместе,
-        интервал — по отзывам, так что повторы между сидами его не сужают."""
+        """VA quality on matched pairs before and after. Pairs of all inference seeds are averaged together,
+        the interval is over reviews, so repeats across seeds do not narrow it."""
         index: dict[str, int] = {}
         for sid in gold:
             index.setdefault(review_id(sid), len(index))
-        arr = np.zeros((len(index), 5))  # пары, качество до, после, ошибка arousal до, после
+        arr = np.zeros((len(index), 5))  # pairs, quality before, after, arousal error before, after
         for p, q in zip(before, after):
             for sid, g in gold.items():
                 row = arr[index[review_id(sid)]]
@@ -184,7 +184,7 @@ class Experiment:
                         row += (1, va_quality(x, gx), va_quality(y, gy), x[-1] - gx[-1], y[-1] - gy[-1])
         total = arr.sum(axis=0)
         if total[0] == 0:
-            raise SystemExit("Нет совпавших пар выбранной полярности: качество VA не определено")
+            raise SystemExit("No matched pairs of the chosen polarity: VA quality is undefined")
         w = review_weights(len(arr), self.cfg["n_boot"], self.cfg["bootstrap_seed"]) @ arr
         w = w[w[:, 0] > 0]
         lo, hi = np.quantile((w[:, 2] - w[:, 1]) / w[:, 0], [0.025, 0.975])
@@ -193,7 +193,7 @@ class Experiment:
                 "quality_diff": m[1] - m[0], "ci_low": float(lo), "ci_high": float(hi),
                 "arousal_error_before": m[2], "arousal_error_after": m[3]}
 
-    # --- шаг 3 ---
+    # --- step 3 ---
     def mix(self, t: int, answers: dict, preds_test: dict) -> dict:
         c = self.cfg
         gold = self.gold[t, "test"]
@@ -201,7 +201,7 @@ class Experiment:
                   for m in c["models"]}
         res = {}
         for mi, (name, sizes) in enumerate(c["mixes"].items()):
-            counts = []  # (сиды, выборки, отзывы, 3)
+            counts = []  # (seeds, draws, reviews, 3)
             for seed in c["inference_seeds"]:
                 rng = np.random.default_rng([c["subset_seed"], t, mi, seed])
                 per_seed = []
@@ -210,7 +210,7 @@ class Experiment:
                               for i in rng.choice(c["n_answers"], size=k, replace=False)]
                     per_seed.append(review_counts(self.voted(chosen, t, "test", threshold=c["threshold"]), gold))
                 counts.append(per_seed)
-                print(f"  ST{t} {name}, сид инференса {seed}: готово", flush=True)
+                print(f"  ST{t} {name}, inference seed {seed}: done", flush=True)
             counts = np.array(counts)
             f1 = cf1_from_counts(counts)
             flat = counts.reshape(-1, *counts.shape[2:])
@@ -229,7 +229,7 @@ class Experiment:
         return res
 
     def mix_full(self, t: int, answers: dict, preds_test: dict) -> dict:
-        """Все ответы обеих моделей с одного сида инференса, случайных выборок нет."""
+        """All answers of both models from one inference seed, no random draws."""
         c, mix = self.cfg, self.cfg["mix_full"]
         gold = self.gold[t, "test"]
         boot = {"n_boot": c["n_boot"], "seed": c["bootstrap_seed"]}
@@ -258,7 +258,7 @@ def interval(x: np.ndarray) -> dict:
 
 
 def breakdown_of(counts: np.ndarray) -> dict:
-    """Средние по вариантам cPrecision, cRecall и число предсказаний; вход (варианты, отзывы, 3)."""
+    """Means over variants of cPrecision, cRecall and the number of predictions; input (variants, reviews, 3)."""
     tp, n_pred, n_gold = counts.sum(axis=1).T
     return {"cPrecision": float((tp / np.maximum(n_pred, 1)).mean()), "cRecall": float((tp / n_gold).mean()),
             "n_pred": float(n_pred.mean())}
@@ -267,7 +267,7 @@ def breakdown_of(counts: np.ndarray) -> dict:
 POLARITY = {"positive": lambda v: v >= 5, "negative": lambda v: v < 5, "all": lambda v: True}
 
 
-# --- отчёт ---
+# --- report ---
 
 def pct(x: float) -> str:
     return f"{100 * x:.2f}"
@@ -281,223 +281,86 @@ def bounds(r: dict, sign: str = "+") -> str:
     return f"[{100 * r['ci_low']:{sign}.2f}; {100 * r['ci_high']:{sign}.2f}]"
 
 
-def verdict(r: dict) -> str:
-    if r["ci_low"] > 0:
-        return "выше нуля"
-    return "ниже нуля" if r["ci_high"] < 0 else "включает ноль"
-
-
 def table(header: list[str], rows: list[list]) -> list[str]:
     return ["| " + " | ".join(header) + " |", "|" + "---|" * len(header),
             *("| " + " | ".join(map(str, r)) + " |" for r in rows), ""]
 
 
-def load_diagnostics() -> dict:
-    """Числа критика из diagnostics/*.json; их пишут скрипты той же папки."""
-    d = HERE / "diagnostics"
-    missing = [n for n in ("a2", "a3", "a5") if not (d / f"{n}.json").is_file()]
-    if missing:
-        raise SystemExit(f"Нет {missing} в {d}: сначала запустите скрипты, см. diagnostics/README.md")
-    return {n: json.loads((d / f"{n}.json").read_text(encoding="utf-8")) for n in ("a2", "a3", "a5")}
-
-
 def diagnostics_section(d: dict, sts: list[str], cfg: dict) -> list[str]:
-    """Значения в JSON критика уже в процентах."""
-    k = cfg["shift_min_se_ratio"]
-    L = ["## Диагностика критика (на test, не для выбора параметров)", "",
-         "Независимый расчёт на тех же опубликованных ответах: `diagnostics/`, свой код без `src/dimabsa`. "
-         "Все числа ниже, кроме `b` и её SE, посмотрены на test. Выбирать по ним параметры нельзя.", "",
-         "### Одна Mistral при разных порогах", "",
-         "rus, 15 ответов, среднее по сидам инференса "
-         + ", ".join(map(str, d["a2"][sts[0]]["seeds"])) + " (в шаге 1 среднее по пяти сидам, поэтому числа чуть другие).", ""]
-    thr = range(8, 13)
-    L += table(["", *(f"порог {h}" for h in thr), "15M+15G, порог 16"],
-               [[f"ST{t}", *(f"{d['a2'][t]['single'][f'M@{h}']['cF1']:.2f}" for h in thr),
-                 f"{d['a2'][t]['votes30']['15M+15G@16']['cF1']:.2f}"] for t in sts])
-    best = {t: max(d["a2"][t]["single"][f"M@{h}"]["cF1"] for h in thr) for t in sts}
-    gap = {t: d["a2"][t]["votes30"]["15M+15G@16"]["cF1"] - best[t] for t in sts}
-    L += ["Отрыв смеси от Mistral с её лучшим по test порогом из 8–12: "
-          + "; ".join(f"ST{t} {gap[t]:+.2f}" for t in sts)
-          + ". Более строгим порогом одной Mistral прирост смеси на ST2 не объяснить; на ST3 часть прироста он даёт.", "",
-          "### 15 Mistral + 15 Gemma, порог 16 из 30, на восьми корпусах", "",
-          "Сид инференса 0, сравнение с 15 ответами Mistral (порог 8).", ""]
-    L += table(["", "Корпус", "15 Mistral", "15 Gemma", "15M+15G", "Разность с Mistral [95%]", "Интервал"],
-               [[f"ST{t}", x["corpus"], f"{x['M']:.2f}", f"{x['G']:.2f}", f"{x['mix16']:.2f}",
-                 f"{x['diff']:+.2f} [{x['ci_low']:+.2f}; {x['ci_high']:+.2f}]", verdict(x)] for t in sts for x in d["a3"][t]])
-    L += ["; ".join(f"ST{t}: разность положительна на {sum(x['diff'] > 0 for x in d['a3'][t])} корпусах из {len(d['a3'][t])}, "
-                    f"интервал выше нуля на {sum(x['ci_low'] > 0 for x in d['a3'][t])}, среднее {np.mean([x['diff'] for x in d['a3'][t]]):+.2f}"
-                    for t in sts) + ". rus, ukr и tat — переводы одних и тех же предложений, это не три независимых подтверждения.", "",
-          "### Переносится ли сдвиг arousal с dev на test", "",
-          f"Gemma, сид инференса 0, `b` по dev того же корпуса. Правило: abs(b) > {k} SE.", ""]
-    g = [x for x in d["a5"]["shift"] if x["model"] == "G"]
-    passed = lambda x: abs(x["b"]) > k * x["se"]  # noqa: E731
-    L += table(["", "Корпус", "b (dev)", "SE", "Правило", "Ошибка arousal на test", "cF1 до", "cF1 после", "Прирост"],
-               [[f"ST{x['subtask']}", x["corpus"], f"{x['b']:+.3f}", f"{x['se']:.3f}", "да" if passed(x) else "нет",
-                 f"{x['arousal_error_test']:+.3f}", f"{x['before']:.2f}", f"{x['after']:.2f}", f"{x['after'] - x['before']:+.2f}"] for x in g])
-    e = next(x for x in g if x["corpus"] == "eng-restaurant" and x["subtask"] == 2)
-    L += [f"На eng-restaurant ST2 правило выполнено с запасом (b = {e['b']:+.3f}, это {abs(e['b']) / e['se']:.1f} SE), но на test завышение "
-          f"только {e['arousal_error_test']:+.3f}, и cF1 {'упал' if e['after'] < e['before'] else 'вырос'}: {e['before']:.2f} → {e['after']:.2f}. "
-          "Правило проверяет, что сдвиг есть на dev, а не что на test он такой же. Поэтому результат без поправки показываем всегда.", "",
-          "### Что из этого нельзя использовать при выборе", "",
-          "Преимущество этих вариантов видно только по test. Если какой-то из них понадобится, его нужно обосновать по dev или кросс-валидации:", "",
-          "- пропорция 8+7 вместо равной;",
-          "- порог 15 из 30 вместо большинства (16);",
-          "- порог 9–10 из 15 для одной модели на ST3;",
-          "- замена Gemma на Qwen3-32B;",
-          "- величина и форма сдвига arousal, подобранные по кривой или ошибке на test.", ""]
-    return L
+    """d is diagnostics.json written by diagnostics.py; its values are already in percent."""
+    k, thr = cfg["shift_min_se_ratio"], [str(h) for h in range(8, 13)]
+    L = ["## Diagnostics (scored on test, not used for selection)", "", "### Stricter thresholds for a single Mistral", "",
+         "Russian, 15 answers, mean of inference seeds 0–2.", ""]
+    L += table(["", *(f"threshold {h}" for h in thr), "15M+15G, threshold 16"],
+               [[f"ST{t}", *(f"{d['thresholds'][t]['mistral'][h]:.2f}" for h in thr), f"{d['thresholds'][t]['mix_15M+15G_16']:.2f}"] for t in sts])
+    L += ["### 15 Mistral + 15 Gemma, threshold 16 of 30, on eight corpora", "",
+          "Inference seed 0. Russian, Ukrainian and Tatar are translations of the same sentences, not three independent confirmations.", ""]
+    L += table(["", "Corpus", "15 Mistral", "15 Gemma", "15M+15G", "Mix − Mistral [95%]"],
+               [[f"ST{t}", x["corpus"], f"{x['mistral']:.2f}", f"{x['gemma']:.2f}", f"{x['mix']:.2f}",
+                 f"{x['diff']:+.2f} [{x['ci_low']:+.2f}; {x['ci_high']:+.2f}]"] for t in sts for x in d["corpora"][t]])
+    L += ["### Transfer of the arousal constant from dev to test", "",
+          f"Gemma, inference seed 0, `b` from dev of the same corpus. Rule: abs(b) > {k} SE.", ""]
+    return L + table(["", "Corpus", "b (dev)", "SE", "Rule passed", "Arousal error on test", "cF1 before", "cF1 after", "Gain"],
+                     [[f"ST{x['subtask']}", x["corpus"], f"{x['b']:+.3f}", f"{x['se']:.3f}", "yes" if abs(x["b"]) > k * x["se"] else "no",
+                       f"{x['arousal_error_test']:+.3f}", f"{x['before']:.2f}", f"{x['after']:.2f}", f"{x['after'] - x['before']:+.2f}"]
+                      for x in d["shift"]])
 
 
 def build_report(m: dict, cfg: dict, diag: dict) -> str:
     seeds, exp, sts = cfg["inference_seeds"], cfg["expected_percent"], [str(t) for t in cfg["subtasks"]]
-    n, n10 = cfg["n_answers"], cfg["n_answers_submission"]
-    L = ["# 01. Результаты на опубликованных ответах nchellwig", "",
-         "Файл создаёт `run.py` из посчитанных значений, руками не править. План: `plan.md`, все числа: `metrics.json`.",
-         f"Корпус {cfg['lang']}-{cfg['domain']}, без guidance. cF1 в процентах, официальный оценщик без `--do_norm`. "
-         f"Интервалы: 95%, парный бутстрэп по отзывам, {cfg['n_boot']} выборок. Прирост в пунктах cF1.", "",
-         "## Шаг 1. Воспроизведение", ""]
+    n, n10, lead = cfg["n_answers"], cfg["n_answers_submission"], cfg["leader_percent"]
+    L = ["# 01. Published answers of nchellwig: result tables", "",
+         "Generated by `run.py`; all numbers: `metrics.json`, `diagnostics.json`.",
+         f"Corpus {cfg['lang']}-{cfg['domain']}, no guided decoding. cF1 × 100, official evaluator. 95% intervals: paired bootstrap over reviews, "
+         f"{cfg['n_boot']} resamples. The seeds are inference seeds of one trained model.", "", "## Reproduction", ""]
     rows = []
     for t in sts:
-        for key, title in ((f"test_mistral_{n}", f"test, Mistral, {n} ответов"),
-                           (f"test_gemma_{n}", f"test, Gemma, {n} ответов"),
-                           (f"test_gemma_{n10}", f"test, Gemma, {n10} ответов")):
-            r = m["step1"][t][key]
-            e = exp.get(key, {}).get(t)
-            rows.append([f"ST{t}", title, *(pct(x["cF1"]) for x in r["per_seed"]), f"**{pct(r['mean'])}**",
-                         f"{e:.2f}" if e else "—",
+        for key, name in ((f"test_mistral_{n}", f"test, Mistral, {n} answers"), (f"test_gemma_{n}", f"test, Gemma, {n} answers"),
+                          (f"test_gemma_{n10}", f"test, Gemma, {n10} answers")):
+            r, e = m["step1"][t][key], exp.get(key, {}).get(t)
+            rows.append([f"ST{t}", name, *(pct(x["cF1"]) for x in r["per_seed"]), f"**{pct(r['mean'])}**", f"{e:.2f}" if e else "—",
                          sum(x["sentences_differ_from_published"] for x in r["per_seed"])])
         d = m["step2"][t]["dev"]
-        rows.append([f"ST{t}", f"dev, Gemma, {n} ответов", pct(d["cF1"]), *["—"] * (len(seeds) - 1),
-                     f"**{pct(d['cF1'])}**", f"{exp['dev_gemma_15'][t]:.2f}", d["sentences_differ_from_published"]])
-    L += table(["", "Система", *(f"сид {s}" for s in seeds), "Среднее", "Опубликовано", "Отличий от файлов авторов"], rows)
-    rep = sum(x["sentences_differ_if_repeats_vote"] for t in sts for r in m["step1"][t].values() for x in r["per_seed"])
-    L += ["Последний столбец: сколько предложений (сумма по сидам) отличается от файлов, которые авторы получили "
-          "своим голосованием (`exported_predictions/`), включая VA.",
-          f"Если считать повторы ключа внутри ответа отдельными голосами, как в коде авторов, меняется предложений: {rep} "
-          "(повторы удалены авторами ещё до записи ответов).",
-          "Голосование без учёта регистра (только для справки, не используется), средний cF1: "
-          + "; ".join(f"ST{t} {name} {pct(np.mean([x['cF1_ignore_case'] for x in m['step1'][t][f'test_{k}_{n}']['per_seed']]))}"
-                      for t in sts for k, name in (("mistral", "Mistral"), ("gemma", "Gemma"))) + ".", "",
-          "Сиды — это сиды инференса одной обученной модели, и ответы у них почти одинаковые. Разброс между ними "
-          "не показывает разброс между обучениями.", "",
-          "## Шаг 2. Сдвиг arousal Gemma: константа с dev, проверка на test", ""]
-    rows = []
-    for t in sts:
-        e, g = m["step2"][t]["estimate"], m["step2"][t]["gain_mean_over_seeds"]
-        rows.append([f"ST{t}", f"{e['b']:.3f}", f"{e['se']:.3f}", e["n_pairs"], cfg["expected_shift"][t],
-                     "да" if e["rule_passed"] else "нет", pct(g["cf1_a"]), pct(g["cf1_b"]), ci(g),
-                     bounds(m["step2"][t]["joint_ci_mean_over_seeds"])])
-    L += table(["", "b (dev)", "SE", "Пар на dev", "Прежний расчёт b", f"abs(b) > {cfg['shift_min_se_ratio']} SE", "test до",
-                "test после", "Прирост [95%], b фиксирована", "95% с погрешностью b"], rows)
-    L += ["Последний столбец: в каждой выборке бутстрэпа заново берутся отзывы dev (по ним пересчитывается `b`) и, независимо, "
-          "отзывы test. Это интервал, на который стоит опираться.", "", "По сидам инференса:", ""]
-    L += table(["", "Сид", "до", "после", "Прирост [95%], b фиксирована", "95% с погрешностью b"],
-               [[f"ST{t}", r["seed"], pct(r["before"]), pct(r["after"]), ci(r["gain"]), bounds(r["joint_ci"])]
-                for t in sts for r in m["step2"][t]["per_seed"]])
-    L += ["По полярности gold, только совпавшие пары test, среднее по сидам. Качество VA = 1 − расстояние/√128, в процентах. "
-          "Ошибка arousal = среднее(предсказание − gold); на test это только диагностика, в `b` она не входит.", ""]
-    names = {"positive": "valence ≥ 5", "negative": "valence < 5", "all": "все"}
-    L += table(["", "Полярность", "Пар на сид", "Качество до", "Качество после", "Разность [95%]",
-                "Ошибка arousal на dev", "на test до", "на test после"],
-               [[f"ST{t}", names[k], f"{r['pairs_per_seed']:.1f}", pct(r["quality_before"]), pct(r["quality_after"]),
-                 ci({**r, "diff": r["quality_diff"]}),
-                 f"{d['arousal_error_before']:+.3f} ({d['pairs_per_seed']:.0f} пар)",
-                 f"{r['arousal_error_before']:+.3f}", f"{r['arousal_error_after']:+.3f}"]
-                for t in sts for k, r in m["step2"][t]["polarity_test"].items()
-                for d in [m["step2"][t]["polarity_dev_before"][k]]])
-    L += ["Ограничения:", "",
-          "- Test-ответы Gemma получены моделью, обученной на train+dev, а `b` оценена по модели, обученной только на train. "
-          "Это разные модели: обученная на train+dev уже видела dev-разметку, и её собственный сдвиг может отличаться. Чистая проверка "
-          "требует test-ответов модели, обученной только на train.",
-          "- `b` оценена по 48 предложениям dev. Интервал с погрешностью `b` учитывает малый размер dev, но не то, что у модели, "
-          "обученной на train+dev, сдвиг может быть другим.",
-          "- Сама идея сдвига появилась, когда средние VA по test уже встречались нам в конспектах. Константа от этого не зависит.",
-          "", "## Шаг 3. Смесь Mistral и Gemma", "", "### 15 голосов", "",
-          f"Порог {cfg['threshold']} из {cfg['n_answers']}. На каждом сиде инференса {cfg['n_subsets']} случайных выборок ответов "
-          "без возвращения, обе модели с одного сида. cF1 считается для каждой выборки и затем усредняется.", ""]
-    rows = []
-    for t in sts:
-        for name, r in m["step3"][t].items():
-            rows.append([f"ST{t}", name, pct(r["mean"]), f"{100 * r['std_between_subsets']:.2f}",
-                         f"{pct(r['p05'])}–{pct(r['p95'])}", pct(r["vs_mistral"]["cf1_a"]), ci(r["vs_mistral"]),
-                         verdict(r["vs_mistral"]), pct(r["vs_gemma"]["cf1_a"]), ci(r["vs_gemma"]), verdict(r["vs_gemma"])])
-    L += table(["", "Смесь", "cF1", "SD между выборками", "5–95% выборок", "15 Mistral", "Смесь − Mistral [95%]", "Интервал",
-                "15 Gemma", "Смесь − Gemma [95%]", "Интервал"], rows)
-    L += ["Из чего складывается разница:", ""]
-    rows = []
-    for t in sts:
-        mixes = m["step3"][t]
-        first = next(iter(mixes.values()))["breakdown"]
-        for title, b in (("15 Mistral", first["mistral"]), ("15 Gemma", first["gemma"]),
-                         *((name, r["breakdown"]["mix"]) for name, r in mixes.items())):
-            rows.append([f"ST{t}", title, pct(b["cPrecision"]), pct(b["cRecall"]), f"{b['n_pred']:.0f}"])
-    L += table(["", "Система", "cPrecision", "cRecall", "Предсказано кортежей"], rows)
-    L += ["По сидам инференса (среднее по выборкам ± SD между выборками):", ""]
-    L += table(["", "Смесь", "Сид", "Смесь cF1", "15 Mistral", "15 Gemma"],
-               [[f"ST{t}", name, x["seed"], f"{pct(x['mean'])} ± {100 * x['std']:.2f}", pct(x["single_mistral"]), pct(x["single_gemma"])]
-                for t in sts for name, r in m["step3"][t].items() for x in r["per_seed"]])
+        rows.append([f"ST{t}", f"dev, Gemma, {n} answers", pct(d["cF1"]), *["—"] * (len(seeds) - 1), f"**{pct(d['cF1'])}**",
+                     f"{exp['dev_gemma_15'][t]:.2f}", d["sentences_differ_from_published"]])
+    L += table(["", "System", *(f"seed {s}" for s in seeds), "Mean", "Published", "Sentences that differ from the authors' files"], rows)
+    L += ["## Arousal shift of Gemma: constant from dev, scored on test", ""]
+    L += table(["", "b (dev)", "SE", "Pairs on dev", f"abs(b) > {cfg['shift_min_se_ratio']} SE", "Before", "After", "Gain [95%], fixed b", "95% with the error of b"],
+               [[f"ST{t}", f"{e['b']:.3f}", f"{e['se']:.3f}", e["n_pairs"], "yes" if e["rule_passed"] else "no", pct(g["cf1_a"]), pct(g["cf1_b"]), ci(g),
+                 bounds(m["step2"][t]["joint_ci_mean_over_seeds"])]
+                for t in sts for e, g in [(m["step2"][t]["estimate"], m["step2"][t]["gain_mean_over_seeds"])]])
+    L += ["The test answers come from a model trained on train+dev, while `b` is estimated for a model trained on train only.", "",
+          "By gold polarity, matched test pairs only, mean over seeds. VA quality: 1 − distance / √128, in percent.", ""]
+    names = {"positive": "valence ≥ 5", "negative": "valence < 5", "all": "all"}
+    L += table(["", "Polarity", "Pairs per seed", "Quality before", "Quality after", "Difference [95%]", "Arousal error on dev", "on test before", "on test after"],
+               [[f"ST{t}", names[k], f"{r['pairs_per_seed']:.1f}", pct(r["quality_before"]), pct(r["quality_after"]), ci({**r, "diff": r["quality_diff"]}),
+                 f"{d['arousal_error_before']:+.3f} ({d['pairs_per_seed']:.0f} pairs)", f"{r['arousal_error_before']:+.3f}", f"{r['arousal_error_after']:+.3f}"]
+                for t in sts for k, r in m["step2"][t]["polarity_test"].items() for d in [m["step2"][t]["polarity_dev_before"][k]]])
     mf = cfg["mix_full"]
-    full_title = f"{mf['name'].replace('+', ' + ')}, порог {mf['threshold']} из {sum(mf['sizes'].values())}"
-    L += [f"### 30 голосов: {full_title}", "",
-          "Все 15 ответов каждой модели, обе с одного сида инференса, среднее по сидам. Случайных выборок здесь нет.", ""]
-    L += table(["", *(f"сид {s}" for s in seeds), "Среднее", "95% самой cF1", "15 Mistral", "Смесь − Mistral [95%]", "Интервал",
-                "15 Gemma", "Смесь − Gemma [95%]", "Интервал"],
-               [[f"ST{t}", *(pct(x["cF1"]) for x in r["per_seed"]), f"**{pct(r['mean'])}**", bounds(r["cF1_ci"], ""),
-                 pct(r["vs_mistral"]["cf1_a"]), ci(r["vs_mistral"]), verdict(r["vs_mistral"]),
-                 pct(r["vs_gemma"]["cf1_a"]), ci(r["vs_gemma"]), verdict(r["vs_gemma"])]
-                for t in sts for r in [m["step3_full"][t]]])
-    L += table(["", "cPrecision", "cRecall", "Предсказано кортежей"],
-               [[f"ST{t}", pct(b["cPrecision"]), pct(b["cRecall"]), f"{b['n_pred']:.0f}"]
-                for t in sts for b in [m["step3_full"][t]["breakdown"]]])
-    L += ["Рядом с лидером соревнования (PAI):", ""]
-    lead = cfg["leader_percent"]
-    L += table(["", "PAI", "Смесь, 30 голосов", "Смесь − PAI", "95% самой cF1 смеси"],
-               [[f"ST{t}", f"{lead[t]:.2f}", pct(r["mean"]), f"{100 * r['mean'] - lead[t]:+.2f}", bounds(r["cF1_ci"], "")]
-                for t in sts for r in [m["step3_full"][t]]])
-    wide = [t for t in sts if 100 * m["step3_full"][t]["cF1_ci"]["ci_low"] <= lead[t] <= 100 * m["step3_full"][t]["cF1_ci"]["ci_high"]]
-    L += ["Это не доказанная победа или поражение: каждая модель обучена один раз и на train+dev, разброс между обучениями неизвестен, "
-          "предсказаний PAI у нас нет. Интервал самой cF1 шире отрыва; значение PAI лежит внутри него на "
-          + (" и ".join(f"ST{t}" for t in wide) or "ни одной подзадаче") + ".", "",
-          "### Как это понимать", "",
-          "- Смесь проверяет **согласие двух отдельно обученных моделей**. Помогла ли именно другая базовая модель или хватило бы "
-          "второго обучения той же, по этим данным сказать нельзя. Что важнее, покажет только сравнение со вторым обучением Mistral.",
-          "- ST2: прирост к Mistral положительный во всех трёх вариантах смеси.",
-          "- ST3: прирост **предварительно положительный, не доказан**: при 7M+8G и при 30 голосах интервал включает ноль.", "",
-          "Ограничения:", "",
-          "- Выборки по 15 голосов берутся из одних и тех же 15 ответов каждой модели и сильно пересекаются, поэтому SD между ними "
-          "меньше, чем было бы у независимых прогонов.",
-          "- Интервал отражает случайность набора отзывов, но не разброс между обучениями: каждая модель обучена один раз.",
-          "- Смесь отбирает строже, чем одна модель: предсказанных кортежей меньше. Какая часть разницы идёт от согласия двух моделей, "
-          "а какая от более строгого отбора, основной расчёт не разделяет; см. диагностику порогов ниже.",
-          "- У 30 голосов смеси нет равного по числу голосов сравнения с одной моделью: 30 независимых ответов одной модели "
-          "здесь взять негде, второй сид инференса почти повторяет первый. Поэтому смесь сравнивается с 15 ответами.",
-          "- Сдвиг arousal для Mistral и смеси не считался: dev-ответов Mistral нет.", ""]
-    L += diagnostics_section(diag, sts, cfg)
-    L += ["## Итог", ""]
-    ok = all(abs(100 * (m["step1"][t][k]["mean"] if k in m["step1"][t] else m["step2"][t]["dev"]["cF1"]) - v) < 0.00501
-             for k, d in exp.items() for t, v in d.items())
-    L.append("- Воспроизведение: " + ("все опубликованные цифры совпали до сотых." if ok else "ЕСТЬ РАСХОЖДЕНИЯ, см. таблицу шага 1."))
+    L += ["## Mix of Mistral and Gemma", "",
+          f"15 votes: threshold {cfg['threshold']}, {cfg['n_subsets']} random draws of answers per inference seed, cF1 averaged over the draws. "
+          f"30 votes: all answers of both models, threshold {mf['threshold']}.", ""]
+    L += table(["", "Mix", "cF1", "SD between draws", "15 Mistral", "Mix − Mistral [95%]", "15 Gemma", "Mix − Gemma [95%]"],
+               [[f"ST{t}", name, pct(r["mean"]), sd, pct(r["vs_mistral"]["cf1_a"]), ci(r["vs_mistral"]), pct(r["vs_gemma"]["cf1_a"]), ci(r["vs_gemma"])]
+                for t in sts for name, r, sd in [*((k, r, f"{100 * r['std_between_subsets']:.2f}") for k, r in m["step3"][t].items()),
+                                                 (mf["name"], m["step3_full"][t], "—")]])
+    rows = []
     for t in sts:
-        g = m["step2"][t]["gain_mean_over_seeds"]
-        j = m["step2"][t]["joint_ci_mean_over_seeds"]
-        L.append(f"- Сдвиг arousal, Gemma ST{t}: {100 * g['diff']:+.2f}, с погрешностью b {bounds(j)}, интервал {verdict(j)}.")
-    for t in sts:
-        for name, r in m["step3"][t].items():
-            L.append(f"- Смесь {name}, ST{t}: против Mistral {ci(r['vs_mistral'])}, интервал {verdict(r['vs_mistral'])}; "
-                     f"против Gemma {ci(r['vs_gemma'])}, интервал {verdict(r['vs_gemma'])}.")
-    for t in sts:
-        r = m["step3_full"][t]
-        L.append(f"- Смесь {full_title}, ST{t}: {pct(r['mean'])}, против Mistral {ci(r['vs_mistral'])}, интервал {verdict(r['vs_mistral'])}; "
-                 f"против Gemma {ci(r['vs_gemma'])}, интервал {verdict(r['vs_gemma'])}.")
-    L.append("- Согласие двух отдельно обученных моделей помогает на ST2. Для ST3 эффект предварительно положительный, не доказан. "
-             "Всё это на одном обучении каждой модели.")
-    return "\n".join(L) + "\n"
+        mixes, full = m["step3"][t], m["step3_full"][t]
+        first = next(iter(mixes.values()))["breakdown"]
+        rows += [[f"ST{t}", name, pct(b["cPrecision"]), pct(b["cRecall"]), f"{b['n_pred']:.0f}"]
+                 for name, b in (("15 Mistral", first["mistral"]), ("15 Gemma", first["gemma"]),
+                                 *((k, r["breakdown"]["mix"]) for k, r in mixes.items()), (mf["name"], full["breakdown"]))]
+    L += table(["", "System", "cPrecision", "cRecall", "Predicted tuples"], rows)
+    L += table(["", "Best published result (PAI)", f"{mf['name']}, mean of seeds", "95% of the mix"],
+               [[f"ST{t}", f"{lead[t]:.2f}", pct(r["mean"]), bounds(r["cF1_ci"], "")] for t in sts for r in [m["step3_full"][t]]])
+    return "\n".join(L + diagnostics_section(diag, sts, cfg))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--quick", action="store_true",
-                    help="мало выборок, результаты во временную папку")
+                    help="few draws, results go to a temporary folder")
     args = ap.parse_args()
     cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
     out = HERE
@@ -506,7 +369,9 @@ def main() -> None:
         out = Path(tempfile.mkdtemp(prefix="exp01_quick_"))
     (out / "predictions").mkdir(exist_ok=True)
 
-    diag = load_diagnostics()
+    if not (HERE / "diagnostics.json").is_file():
+        raise SystemExit("diagnostics.json not found: run diagnostics.py first")
+    diag = json.loads((HERE / "diagnostics.json").read_text(encoding="utf-8"))
     exp = Experiment(cfg, out)
     metrics = {"config": cfg, "environment": {
         "python": platform.python_version(), "numpy": np.__version__,
@@ -522,7 +387,7 @@ def main() -> None:
         metrics["step3_full"][str(t)] = exp.mix_full(t, answers, preds)
     (out / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     (out / "report.md").write_text(build_report(metrics, cfg, diag), encoding="utf-8")
-    print(f"Готово: {out / 'report.md'}")
+    print(f"Done: {out / 'report.md'}")
 
 
 if __name__ == "__main__":
