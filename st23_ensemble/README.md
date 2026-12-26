@@ -73,7 +73,7 @@ pip install -r requirements.txt
 python experiments/07_valence_and_arousal_shift_st2_st3/run.py dev    # shift constants, decisions.json
 python experiments/07_valence_and_arousal_shift_st2_st3/run.py test   # final numbers, metrics.json and report.md
 python figures/make_figures.py
-python -m pytest tests                                                  # about 15 minutes
+python -m pytest tests                                                  # 8 to 15 minutes
 ```
 
 Both steps of experiment 07 take under a minute. Experiments 04, 05, 06 and 09 are run in the same way; `run.py test` of 06 is the slowest of them, about 13 minutes.
