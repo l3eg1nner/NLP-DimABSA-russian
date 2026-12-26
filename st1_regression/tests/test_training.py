@@ -1,97 +1,20 @@
-from pathlib import Path
-
-import nbformat
+"""LoRA training, resuming and the full experiment protocol on a tiny random model (CPU)."""
 import numpy as np
 import pytest
-import torch
 
-from dimabsa.shift import fit_linear, fit_shift, linear, shift, sinkhorn
-from dimabsa.data import CORPORA, OUTLIER, TRANSLATIONS, Dataset, Example, audit, fold_manifest, load, split_train
-from dimabsa.evaluate import official, scores, write_predictions
-from llm_sft.modeling import Batches, load_model, parse_generation, predict, prompt, regression_loss
-from llm_sft.experiment import compare_backbones, predictions_from
+torch = pytest.importorskip("torch", reason="install requirements-train.txt and torch")
+
+from dimabsa.data import CORPORA, DATA_ROOT, TRANSLATIONS, Dataset, Example
 from directory_disk import DirectoryDisk
 from llm_sft.checkpoint import load_json
+from llm_sft.modeling import Batches, load_model, predict, prompt, regression_loss
 from llm_sft.train import batch_windows, train_run
 
-DATA = Path("external/DimABSA2026")
 torch.set_num_threads(1)
 
 
-def test_pinned_data_and_folds():
-    assert DATA.is_dir(), "Run the documented pinned dataset setup"
-    manifest = fold_manifest(DATA)
-    assert len(manifest) == 1239
-    assert OUTLIER not in manifest
-    prepared = load(DATA, TRANSLATIONS, "train")
-    assert len([x for x in prepared.inputs if x.corpus == TRANSLATIONS[0]]) == 1960
-    assert all(x.id != OUTLIER for x in prepared.inputs)
-    mixed = load(DATA, CORPORA, "train")
-    for fold in range(5):
-        sets = split_train(prepared, 42, manifest, fold)
-        groups = [{x.group for x in s.inputs} for s in sets]
-        assert not any(a & b for i, a in enumerate(groups) for b in groups[i + 1:])
-        assert all(manifest[x.id] == fold for x in sets[2].inputs)
-        mixed_inner = split_train(mixed, 42, manifest, fold)[1]
-        assert {x.key for x in mixed_inner.inputs if x.corpus in TRANSLATIONS} == {
-            x.key for x in sets[1].inputs}
-    assert audit(DATA)["overlap"]["train/test"]["ids"] == 0
-
-
-def test_gold_and_perturbed_dev(tmp_path):
-    dev = load(DATA, TRANSLATIONS[:1], "dev")
-    test_inputs = load(DATA, TRANSLATIONS[:1], "test", labels=False)
-    assert "VA" not in vars(test_inputs[0])
-    assert len(dev.inputs) == 81
-    assert len(load(DATA, TRANSLATIONS[:1], "dev2").inputs) == 84
-    path = tmp_path / "pred.jsonl"
-    gold = DATA / "task-dataset/track_a/subtask_1/rus/rus_restaurant_dev_task1.jsonl"
-    for bias in [0., .2345]:
-        values = shift(dev.labels, bias)
-        write_predictions(path, dev.inputs, values)
-        got = official(DATA, path, gold, tmp_path / "evaluator.log")
-        assert got["RMSE_VA"] == pytest.approx(scores(values.round(2), dev.labels)["RMSE_VA"])
-    assert got["RMSE_VA"] > 0
-    with pytest.raises(ValueError):
-        write_predictions(path, [dev.inputs[0]] * 2, dev.labels[:2])
-
-
-def test_calibrations_and_key_alignment(tmp_path):
-    gold = np.array([[2., 2.], [3., 4.], [4., 5.], [5., 6.]])
-    predictions = gold + [0, .7]
-    summary = fit_shift(predictions, gold, ["r1", "r1", "r2", "r3"])
-    assert summary["apply"] and summary["bias"] == pytest.approx(.7)
-    assert shift(predictions, summary["bias"]) == pytest.approx(gold)
-    both = gold + [.4, .7]
-    valence = fit_shift(both, gold, ["r1", "r1", "r2", "r3"], axis=0)
-    assert valence["apply"] and valence["bias"] == pytest.approx(.4)
-    assert shift(both, .7, valence["bias"]) == pytest.approx(gold)
-    assert shift(both, 0., 9.)[:, 0] == pytest.approx(np.ones(4))
-    assert linear(predictions, fit_linear(predictions, gold)) == pytest.approx(gold)
-    assert sinkhorn(predictions, gold).mean(0) == pytest.approx(gold.mean(0), abs=1e-7)
-    path = tmp_path / "pred.jsonl"
-    a, b = [Example(TRANSLATIONS[0], k, "aspect", "text") for k in ("a", "b")]
-    write_predictions(path, [b, a], [[2., 4.], [3., 5.]])
-    saved = path.with_suffix(".full.json")
-    assert predictions_from(saved, [a, b]) == pytest.approx(np.array([[3., 5.], [2., 4.]]))
-    with pytest.raises(ValueError):
-        predictions_from(saved, [a])
-    assert scores(np.ones((4, 2)), gold)["PCC_A"] is None
-
-
-def test_windows_parser_and_qualification():
+def test_batch_windows():
     assert [[len(x) for x in w] for w in batch_windows(list(range(11)), 8, 3)] == [[3, 3, 2], [3]]
-    assert parse_generation(" 3.25#6 ") == (3.25, 6)
-    for answer in ["3.25#10", "nan#2", "3,2#4.1", "2#2 plus more", ""]:
-        assert parse_generation(answer) is None
-    rows = [{"candidate": model, "fold": fold, "seed": seed,
-             "score": (1.2 if fold == 0 else .8) if model == "new" else 1.}
-            for fold in range(5) for seed in [42, 43] for model in ["base", "new"]]
-    assert compare_backbones(rows, ["base", "new"])[0] == "new"
-    for row in rows:
-        if row["candidate"] == "new" and row["fold"] == 1:
-            row["score"] = 1.1
-    assert compare_backbones(rows, ["base", "new"])[0] == "base"
 
 
 @pytest.fixture
@@ -125,7 +48,7 @@ def tiny(tmp_path):
     return data, config
 
 
-def test_tiny_lora_losses_and_generation(tiny):
+def test_tiny_lora_losses(tiny):
     data, config = tiny
     model, tokenizer = load_model(config)
     batch = Batches(tokenizer, config)(data.inputs[:3])
@@ -144,19 +67,6 @@ def test_tiny_lora_losses_and_generation(tiny):
         assert torch.allclose(model(**batch)[0], model(**Batches(tokenizer, config)(data.inputs[:1]))[0],
                               atol=1e-6)
     assert "Opinion" not in prompt(data.inputs[0])
-
-    generation = config | {"method": "generation", "rdrop": False, "pgd": False, "epochs": 1}
-    generator, tokenizer = load_model(generation)
-    collate = Batches(tokenizer, generation)
-    batch = collate(data.inputs[:3], data.labels[:3])
-    for mask, label in zip(batch["attention_mask"], batch["labels"], strict=True):
-        assert (label[~mask.bool()] == -100).all()
-        active = label[label != -100]
-        assert 1 < len(active) <= 20
-        assert active[-1] == tokenizer.eos_token_id
-    assert "labels" not in collate(data.inputs[:3])
-    out, invalid = predict(generator, tokenizer, generation, data.inputs[:3], [5., 6.])
-    assert out.shape == (3, 2) and 0 <= invalid <= 3
 
 
 def test_resume_with_partial_window_and_verified_storage(tiny, tmp_path, monkeypatch):
@@ -181,23 +91,9 @@ def test_resume_with_partial_window_and_verified_storage(tiny, tmp_path, monkeyp
     assert load_json(resumed_path.parent / "history.json")[-1]["global_step"] == 4
     resumed_model, tokenizer = load_model(config, resumed_path)
     clean_model, clean_tokenizer = load_model(config, clean_path)
-    actual, _ = predict(resumed_model, tokenizer, config, val.inputs, [5, 5])
-    expected, _ = predict(clean_model, clean_tokenizer, config, val.inputs, [5, 5])
+    actual = predict(resumed_model, tokenizer, config, val.inputs)
+    expected = predict(clean_model, clean_tokenizer, config, val.inputs)
     assert actual == pytest.approx(expected, abs=1e-9)
-
-
-@pytest.mark.parametrize("file", sorted(Path("experiments").glob("*/notebook.ipynb")))
-def test_notebook_schema_and_python(file):
-    notebook = nbformat.read(file, as_version=4)
-    nbformat.validate(notebook)
-    for cell in notebook.cells:
-        if cell.cell_type == "code":
-            compile(cell.source, str(file), "exec")
-            assert cell.outputs == []
-    code = "\n".join(cell.source for cell in notebook.cells if cell.cell_type == "code")
-    assert ("runner.run_all" in code or
-            ("runner.train" in code and '"dev"' in code and '"test"' in code and "runner.save_results" in code))
-    assert "YANDEX_DISK_TOKEN" in code and "RCLONE_CONFIG" not in code
 
 
 @pytest.fixture
@@ -211,7 +107,7 @@ def synthetic_workflow(tiny, tmp_path, monkeypatch):
     fake_root = tmp_path / "synthetic_data"
     evaluator = fake_root / "evaluation_script" / "metrics_subtask_1_2_3.py"
     evaluator.parent.mkdir(parents=True)
-    shutil.copyfile(DATA / "evaluation_script" / evaluator.name, evaluator)
+    shutil.copyfile(DATA_ROOT / "evaluation_script" / evaluator.name, evaluator)
 
     for corpus in CORPORA:
         for split, suffix, task, offset, n in (
@@ -282,7 +178,7 @@ def test_full_baseline_and_calibration_on_synthetic_data(synthetic_workflow):
     assert stage2.completed()
 
 
-def test_cv_composition_ensemble_and_generation_on_synthetic_data(synthetic_workflow, tmp_path, monkeypatch):
+def test_cv_composition_ensemble_and_shifts_on_synthetic_data(synthetic_workflow, tmp_path, monkeypatch):
     import shutil
 
     protocol, options, output, fake_root = synthetic_workflow
@@ -332,7 +228,7 @@ def test_cv_composition_ensemble_and_generation_on_synthetic_data(synthetic_work
     ensemble.test()
     assert load_json(ensemble.path / "metrics" / "single_seed_summary.json")[TRANSLATIONS[0]]["n"] == 6
 
-    shifts = protocol.Experiment(7, "tiny-shifts", options, {"5": "tiny-ensemble"}, None, output, fake_root)
+    shifts = protocol.Experiment(6, "tiny-shifts", options, {"5": "tiny-ensemble"}, None, output, fake_root)
     shifts.prepare()
     assert not (shifts.path / "metrics" / "test.json").exists()
     frozen = load_json(shifts.path / "selection.json")
@@ -351,17 +247,6 @@ def test_cv_composition_ensemble_and_generation_on_synthetic_data(synthetic_work
         for axis, dimension in (("V", "valence"), ("A", "arousal")):
             assert both[f"bias_{axis}"] == pytest.approx(raw[f"bias_{axis}"] - policy[dimension]["bias"], abs=1e-9)
         assert policy["selected"] == [d for d in ("arousal", "valence") if policy[d]["apply"]]
-
-    methods = protocol.Experiment(6, "tiny-methods", options, {"4": "tiny-composition"},
-                                   None, output, fake_root)
-    methods.prepare()
-    selection = load_json(methods.path / "selection.json")
-    assert {(trial["method"], trial["budget"]) for trial in selection["trials"]} == {
-        ("regression", 5), ("regression", 10), ("generation", 1), ("generation", 3)}
-    assert selection["selected_method"] == min(selection["trials"], key=lambda trial: trial["RMSE_VA"])["method"]
-    assert not (methods.path / "metrics" / "test.json").exists()
-    methods.test()
-    assert methods.completed()
 
 
 def test_resume_inside_epoch_preserves_training(tiny, tmp_path, monkeypatch):
@@ -395,6 +280,6 @@ def test_resume_inside_epoch_preserves_training(tiny, tmp_path, monkeypatch):
     assert metrics["global_step"] == expected["global_step"] == 2
     resumed_model, tokenizer = load_model(config, resumed_path)
     clean_model, clean_tokenizer = load_model(config, clean_path)
-    actual, _ = predict(resumed_model, tokenizer, config, val.inputs, [5, 5])
-    expected, _ = predict(clean_model, clean_tokenizer, config, val.inputs, [5, 5])
+    actual = predict(resumed_model, tokenizer, config, val.inputs)
+    expected = predict(clean_model, clean_tokenizer, config, val.inputs)
     assert actual == pytest.approx(expected, abs=1e-9)

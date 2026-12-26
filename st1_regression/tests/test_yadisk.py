@@ -1,4 +1,4 @@
-"""Integration with the team REST client and the reference HTTP fixture."""
+"""YaDiskStore and checkpoint storage against a fake HTTP server."""
 import pytest
 import requests
 

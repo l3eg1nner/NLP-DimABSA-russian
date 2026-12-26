@@ -1,4 +1,4 @@
-"""Поддельный REST API Яндекс Диска на локальном HTTP-сервере, с управляемыми сбоями."""
+"""Fake Yandex Disk REST API on a local HTTP server with controlled failures."""
 import hashlib
 import json
 import socket
@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 TOKEN = "y0_SECRET-token-123"
-# Ответ настоящего Диска на любую загрузку после исчерпания лимита (логи эксперимента 02) и обычная временная блокировка.
+# Verbatim responses of the real Disk: an exhausted upload limit and an ordinary temporary lock.
 LIMIT_423 = {"error": "DiskUploadTrafficLimitExceeded",
              "message": "Загрузка файлов недоступна, можно только просматривать и скачивать. Вы достигли ограничения по загрузке файлов."}
 BUSY_423 = {"error": "DiskResourceLockedError", "message": "Ресурс заблокирован. Возможно, над ним выполняется другая операция."}
@@ -17,9 +17,9 @@ BUSY_423 = {"error": "DiskResourceLockedError", "message": "Ресурс заб�
 class FakeDisk:
     def __init__(self, total=10 ** 10):
         self.files, self.dirs = {}, {""}
-        self.faults = []  # функции (method, path, disk) -> имя сбоя или None
+        self.faults = []  # functions (method, path, disk) -> failure name or None
         self.put_count, self.auth_on_href, self.total = Counter(), [], total
-        self.pending_hash = Counter()  # путь -> сколько раз ещё отдавать метаданные без хэшей
+        self.pending_hash = Counter()  # path -> how many more times to return metadata without hashes
         disk = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -42,7 +42,7 @@ class FakeDisk:
                 body = b""
                 if self.command == "PUT" and url.path.startswith("/up/"):
                     fault = disk.fault(self.command, unquote(url.path[4:]))
-                    if fault == "drop":  # обрыв посреди отправки
+                    if fault == "drop":  # connection dropped while sending
                         self.rfile.read(min(10, int(self.headers["Content-Length"])))
                         self.connection.shutdown(socket.SHUT_RDWR)
                         self.close_connection = True
@@ -71,21 +71,21 @@ class FakeDisk:
                         return
                     return self.reply(200, raw=disk.files[path])
                 if self.headers.get("Authorization") != f"OAuth {TOKEN}":
-                    # Злой сервер возвращает токен в тексте ошибки.
+                    # A hostile server echoes the token in the error text.
                     return self.reply(401, {"message": f"bad {self.headers.get('Authorization')}"})
                 path = q.get("path", "").removeprefix("disk:/").strip("/")
                 fault = disk.fault(self.command + " " + url.path, path)
                 if fault in ("limit", "busy"):
                     return self.reply(423, LIMIT_423 if fault == "limit" else BUSY_423)
                 if fault:
-                    return self.reply(int(fault), {"message": f"сбой {self.headers.get('Authorization')}"})
+                    return self.reply(int(fault), {"message": f"failure {self.headers.get('Authorization')}"})
                 if url.path == "/v1/disk":
                     used = sum(map(len, disk.files.values()))
                     return self.reply(200, {"total_space": disk.total, "used_space": used, "trash_size": 0})
                 host = f"http://{self.headers['Host']}"
                 if url.path.endswith("/upload"):
                     if path.rpartition("/")[0] not in disk.dirs:
-                        return self.reply(409, {"message": "нет родительской папки"})
+                        return self.reply(409, {"message": "no parent folder"})
                     return self.reply(200, {"href": f"{host}/up/{quote(path)}?sign=HREFSECRET"})
                 if url.path.endswith("/download"):
                     if path not in disk.files:
@@ -137,7 +137,7 @@ class FakeDisk:
         return None
 
     def exhaust_limit(self):
-        """С этого момента Диск не выдаёт ссылок на загрузку. Возвращает счётчик таких запросов."""
+        """From now on the Disk issues no upload links. Returns a counter of such requests."""
         asked = Counter()
 
         def rule(method, path, _):

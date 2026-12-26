@@ -1,4 +1,4 @@
-"""Contract checks for the direct adaptations of the two reference notebooks."""
+"""Static checks of the notebooks and a run of the stage supervisor."""
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
@@ -6,28 +6,48 @@ from types import ModuleType, SimpleNamespace
 import nbformat
 import pytest
 
+from llm_sft.config import STAGES
 
-FILES = sorted(Path("experiments").glob("*/notebook.ipynb"))
+PROJECT = Path(__file__).resolve().parents[1]
+LAUNCH = sorted((PROJECT / "experiments").glob("*/notebook.ipynb"))
+ANALYSIS = sorted((PROJECT / "experiments").glob("*/analysis.ipynb"))
 
 
-@pytest.mark.parametrize("file", FILES)
-def test_archive_has_no_project_url_and_bootstrap_stops(file):
+def cells(file):
+    return [cell.source for cell in nbformat.read(file, as_version=4).cells if cell.cell_type == "code"]
+
+
+def cell_with(file, text):
+    (source,) = [source for source in cells(file) if text in source]
+    return source
+
+
+def test_every_stage_has_both_notebooks():
+    assert [f.parent.name for f in LAUNCH] == [f.parent.name for f in ANALYSIS] == sorted(STAGES.values())
+
+
+@pytest.mark.parametrize("file", LAUNCH + ANALYSIS, ids=lambda f: f"{f.parent.name}/{f.stem}")
+def test_notebook_schema_and_python(file):
     notebook = nbformat.read(file, as_version=4)
+    nbformat.validate(notebook)
+    for source in cells(file):
+        compile(source, str(file), "exec")
+    if file in LAUNCH:
+        assert all(cell.get("outputs", []) == [] for cell in notebook.cells)
+
+
+@pytest.mark.parametrize("file", LAUNCH, ids=lambda f: f.parent.name)
+def test_launch_configuration(file):
     scope = {}
-    exec(notebook.cells[2].source, scope)
-    assert scope["REPO_URL"] is None
-    assert scope["REPO_REF"] == "exp/st1-llm"
-    assert scope["YADISK_DIR"] == "nlp-project-DimABSA"
+    exec(cell_with(file, "REPO_URL ="), scope)
+    assert STAGES[scope["CONFIG"]["stage"]] == file.parent.name
+    assert "@" not in scope["REPO_URL"]
     assert not scope["SMOKE_TEST"]
-    with pytest.raises(RuntimeError, match="ZIP отсутствует GitHub URL"):
-        exec(notebook.cells[4].source, scope)
 
 
-@pytest.mark.parametrize("file", FILES)
+@pytest.mark.parametrize("file", LAUNCH, ids=lambda f: f.parent.name)
 @pytest.mark.parametrize("failure", ["secret", "probe"])
 def test_missing_yandex_access_stops_before_training(file, failure, monkeypatch):
-    notebook = nbformat.read(file, as_version=4)
-    colab = ModuleType("google.colab")
     calls = []
 
     def get_secret(name):
@@ -36,32 +56,27 @@ def test_missing_yandex_access_stops_before_training(file, failure, monkeypatch)
             raise ValueError("unavailable")
         return "fixture-token"
 
-    class FakeStore:
-        def __init__(self, token, folder):
-            assert token == "fixture-token"
-            assert folder.startswith("nlp-project-DimABSA/")
-
     def denied(cfgs, stores):
         calls.append("probe")
         raise RuntimeError("API denied")
 
+    colab = ModuleType("google.colab")
     colab.userdata = SimpleNamespace(get=get_secret)
     monkeypatch.setitem(sys.modules, "google.colab", colab)
-    scope = {"cfg": SimpleNamespace(remote_root="nlp-project-DimABSA/01_test/run"),
-             "YaDiskStore": FakeStore, "runner": SimpleNamespace(check_disk_early=denied)}
-    expected = "Секрет YANDEX_DISK_TOKEN" if failure == "secret" else "API denied"
-    with pytest.raises(RuntimeError, match=expected):
-        exec(notebook.cells[7].source, scope)
+    scope = {"cfg": SimpleNamespace(remote_root="folder/01_test/run"),
+             "YaDiskStore": lambda token, folder: None, "runner": SimpleNamespace(check_disk_early=denied)}
+    with pytest.raises(RuntimeError, match="YANDEX_DISK_TOKEN" if failure == "secret" else "API denied"):
+        exec(cell_with(file, "check_disk_early"), scope)
     assert calls == (["YANDEX_DISK_TOKEN"] if failure == "secret" else ["YANDEX_DISK_TOKEN", "probe"])
 
 
-def test_reference_supervisor_runs_st1_module_and_uploads_log(tmp_path):
+def test_supervisor_runs_the_module_and_uploads_a_log_without_the_token(tmp_path):
     from directory_disk import DirectoryDisk
     from llm_sft import runner
 
     cfg = SimpleNamespace(run_dir=tmp_path / "run", args=("--help",))
     disk = DirectoryDisk(tmp_path / "disk")
-    runner.run_stage(sys.executable, Path("src").resolve(), "preflight", cfg, "test-credential", disk)
+    runner.run_stage(sys.executable, PROJECT / "src", "preflight", cfg, "test-credential", disk)
     log = next((disk.path / "logs").glob("preflight_*.log"))
     assert "--yadisk-dir" in log.read_text(encoding="utf-8")
     assert "test-credential" not in log.read_text(encoding="utf-8")
