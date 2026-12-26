@@ -1,0 +1,51 @@
+{
+  "lang": "rus",
+  "domain": "restaurant",
+  "subtask": 2,
+  "official_repo": "../external/DimABSA2026",
+  "official_commit": "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1",
+  "n_sentences": {"dev": 48, "test": 630},
+  "runs_dir": "experiments/03_mistral_gemma_train_only_st2/runs",
+  "runs": {
+    "M0": {"model_key": "mistral-small-3.2-24b", "seed": 0, "n_samples": 30},
+    "M1": {"model_key": "mistral-small-3.2-24b", "seed": 1, "n_samples": 30},
+    "G0": {"model_key": "gemma-3-27b", "seed": 0, "n_samples": 15},
+    "G1": {"model_key": "gemma-3-27b", "seed": 1, "n_samples": 15}
+  },
+  "run_requirements": {
+    "experiment": "03_train_only_st2",
+    "subtask": 2,
+    "lang": "rus",
+    "domain": "restaurant",
+    "data_mode": "train_only",
+    "smoke_test": false,
+    "epochs": 5,
+    "temperature": 0.8
+  },
+  "systems": {
+    "M0": {"M0": 15},
+    "M1": {"M1": 15},
+    "G0": {"G0": 15},
+    "G1": {"G1": 15},
+    "M0x30": {"M0": 30},
+    "M1x30": {"M1": 30},
+    "M0+M1": {"M0": 15, "M1": 15},
+    "M0+G0": {"M0": 15, "G0": 15},
+    "M1+G1": {"M1": 15, "G1": 15},
+    "M0+G1": {"M0": 15, "G1": 15},
+    "M1+G0": {"M1": 15, "G0": 15}
+  },
+  "main_pairs": ["M0+G0", "M1+G1"],
+  "extra_pairs": ["M0+G1", "M1+G0"],
+  "two_mistral": "M0+M1",
+  "shift_min_se_ratio": 3,
+  "n_boot": 10000,
+  "bootstrap_seed_dev": 2026,
+  "bootstrap_seed_test": 2027,
+  "references_percent": {
+    "PAI, best published result on Russian ST2": 57.93,
+    "Published Mistral-24B, 15 answers, trained on train+dev": 57.45,
+    "Experiment 02: Mistral-24B, 15 answers, trained on train+dev": 56.82
+  },
+  "target_percent": 57.93
+}

@@ -1,0 +1,32 @@
+{
+  "lang": "rus",
+  "domain": "restaurant",
+  "subtasks": [2, 3],
+  "official_repo": "../external/DimABSA2026",
+  "official_commit": "bdc93be1",
+  "nchellwig_repo": "../external/nchellwig-dimabsa",
+  "nchellwig_commit": "069f626",
+  "models": {
+    "mistral": "unsloth_Mistral-Small-3.2-24B-Instruct-2506-bnb-4bit",
+    "gemma": "unsloth_gemma-3-27b-it-bnb-4bit"
+  },
+  "answer_suffix": "0_temp0.8_no_guidance",
+  "inference_seeds": [0, 1, 2, 3, 4],
+  "n_answers": 15,
+  "threshold": 8,
+  "n_answers_submission": 10,
+  "mixes": {"8M+7G": {"mistral": 8, "gemma": 7}, "7M+8G": {"mistral": 7, "gemma": 8}},
+  "mix_full": {"name": "15M+15G", "sizes": {"mistral": 15, "gemma": 15}, "threshold": 16},
+  "n_subsets": 200,
+  "subset_seed": 2026,
+  "n_boot": 10000,
+  "bootstrap_seed": 2026,
+  "shift_min_se_ratio": 3,
+  "expected_percent": {
+    "test_mistral_15": {"2": 57.45, "3": 52.87},
+    "test_gemma_15": {"2": 56.40, "3": 50.96},
+    "test_gemma_10": {"3": 50.83},
+    "dev_gemma_15": {"2": 59.28, "3": 52.56}
+  },
+  "leader_percent": {"2": 57.93, "3": 55.99}
+}
