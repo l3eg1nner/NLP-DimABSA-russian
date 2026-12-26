@@ -1,0 +1,4 @@
+# Training of the heads (CUDA, MPS or CPU) on frozen encoder features.
+-r requirements.txt
+# Tokenizer of mDeBERTa, used in experiment 02 only.
+sentencepiece==0.2.1
