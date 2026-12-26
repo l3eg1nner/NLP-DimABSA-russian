@@ -76,9 +76,9 @@ python figures/make_figures.py
 python -m pytest tests
 ```
 
-Both steps of experiment 07 take under a minute. Experiments 04, 05, 06 and 09 are run in the same way; `run.py test` of 06 is the slowest, about 13 minutes.
+Both steps of experiment 07 take under a minute. Experiments 04, 05, 06 and 09 are run in the same way; `run.py test` of 06 is the slowest of them, about 13 minutes.
 
-Experiments 01–03 and some tests also need the published answers of nchellwig (about 2.3 GB); without them these tests are skipped:
+Experiments 01 (`run.py`, about 17 minutes), 02 and 03 (`analysis.py`) and some tests also need the published answers of nchellwig (about 2.3 GB); without them these tests are skipped:
 
 ```bash
 git clone https://github.com/NilsHellwig/nchellwig-dimabsa ../external/nchellwig-dimabsa
