@@ -1,4 +1,4 @@
-"""Весь путь ноутбука на CPU: крошечная модель вместо Mistral-24B или Gemma-27B, поддельные vLLM и Яндекс Диск."""
+"""The whole path of the notebook on CPU: a tiny model instead of Mistral-24B or Gemma-27B, fake vLLM and Yandex Disk."""
 import json
 import sys
 import zipfile
@@ -30,13 +30,13 @@ def cfg(request, tmp_path, official):
           "experiment 05, gemma st3": dict(experiment="05_st3_train_only", model_key="gemma-3-27b", subtask=3, data_mode="train_only",
                                            eval_splits=["dev", "test"], gen_seed=400, max_model_len=1280, smoke_longest=True),
           }[request.param]
-    cfg = RunConfig(**kw, smoke_test=True, optim="adamw_torch", backend="hf", lora_r=4, external_dir=str(ROOT / "external"),
+    cfg = RunConfig(**kw, smoke_test=True, optim="adamw_torch", backend="hf", lora_r=4, external_dir=str(ROOT.parent / "external"),
                     work_dir=str(tmp_path / "runs"), models_dir=str(tmp_path / "models"), smoke_train_examples=20)
     try:
         snapshot_download(cfg.model["repo"], revision=cfg.model["revision"], local_dir=cfg.base_model_dir,
                           allow_patterns=["tokenizer*", "special_tokens_map.json"])
     except Exception as e:
-        pytest.skip(f"Токенизатор не скачан: {type(e).__name__}")
+        pytest.skip(f"Tokenizer not downloaded: {type(e).__name__}")
     return cfg
 
 
@@ -51,7 +51,7 @@ def tiny_base(path):
 
 
 def small_vocab(collate):
-    """Номера токенов по модулю 1000: логиты полного словаря Mistral не помещаются в память ноутбука."""
+    """Token ids modulo 1000: logits over the full Mistral vocabulary do not fit the memory of a laptop."""
     def wrapped(*args):
         batch = collate(*args)
         batch["input_ids"] %= 1000
@@ -94,27 +94,27 @@ def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
 
     runner.train("py", "src", cfg, TOKEN, store)
     out = capsys.readouterr().out
-    assert "Остановлено на шаге 2" in out and "Скачиваю checkpoints/step-000002" in out
-    assert "Продолжаю с шага 2 из 4, физический батч 4" in out and "Адаптер загружен" in out
+    assert "Stopped at step 2" in out and "Downloading checkpoints/step-000002" in out
+    assert "Resuming from step 2 of 4, physical batch 4" in out and "Adapter uploaded" in out
     assert not [f for f in disk.files if "/checkpoints/" in f]
     assert [f for f in disk.files if "/adapter/" in f]
     meta = json.loads((cfg.run_dir / "adapter" / "train_meta.json").read_text(encoding="utf-8"))
     assert meta["steps_per_epoch"] == 2 and len(meta["history"]) == 4
-    # Быстрая проверка на самых длинных примерах — только там, где её включили (ноутбук 05).
-    assert ("самых длинных примерах train" in out) is cfg.smoke_longest
-    assert meta["identity"].get("smoke_longest", False) is cfg.smoke_longest and "пик видеопамяти 0.0 ГиБ (reserved 0.0 ГиБ)" in out
-    # Потери на dev есть, только если dev не участвует в обучении; число после первой эпохи пришло из чекпойнта.
-    assert [v["step"] for v in meta["val_history"]] == ([2, 4] if gemma else []) and ("потери на dev" in out) == gemma
+    # The smoke test on the longest examples runs only where it is enabled (notebook 05).
+    assert ("longest train" in out) is cfg.smoke_longest
+    assert meta["identity"].get("smoke_longest", False) is cfg.smoke_longest and "peak GPU memory 0.0 GiB (reserved 0.0 GiB)" in out
+    # The dev loss exists only if dev is not used for training; the number after the first epoch comes from the checkpoint.
+    assert [v["step"] for v in meta["val_history"]] == ([2, 4] if gemma else []) and ("Dev loss is computed on dev" in out) == gemma
     T.main([str(cfg.run_dir / "config.json")])
-    assert "Обучение уже закончено" in capsys.readouterr().out
+    assert "Training is already finished" in capsys.readouterr().out
 
     monkeypatch.setattr(generate, "make_vllm_generate", lambda c, a: (
-        lambda chunk: pytest.fail("генерация без работающего адаптера"), lambda ids, use: ([5], [{5: -1.0}], "x")))
-    with pytest.raises(RuntimeError, match="адаптер не действует"):  # vLLM отвечает базовой моделью
+        lambda chunk: pytest.fail("generation without an active adapter"), lambda ids, use: ([5], [{5: -1.0}], "x")))
+    with pytest.raises(RuntimeError, match="adapter is not active"):  # vLLM answers as the base model
         runner.run_stage("py", "src", "llm_sft.generate", cfg)
     monkeypatch.setattr(generate, "make_vllm_generate", fake_vllm)
     runner.run_stage("py", "src", "llm_sft.generate", cfg)
-    runner.run_stage("py", "src", "llm_sft.generate", cfg)  # повтор vLLM не запускает
+    runner.run_stage("py", "src", "llm_sft.generate", cfg)  # the repeat does not start vLLM
     assert len(engines) == 1
     runner.run_stage("py", "src", "llm_sft.finalize", cfg)
     m = runner.show_metrics(cfg)
@@ -129,22 +129,22 @@ def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
     assert {"adapter_check.json", "metrics.json", "train_meta.json", "config.json", "environment.txt"} <= names
     assert {f"{kind}_{split}.jsonl" for kind in ("predictions", "raw_answers", "parsed_answers") for split in cfg.eval_splits} <= names
     out = capsys.readouterr().out
-    assert "адаптер: есть" in out and "НЕТ" not in out
+    assert "adapter: present" in out and "MISSING" not in out
     assert not any(TOKEN.encode() in data for data in disk.files.values())
 
 
 def test_run_stage_hides_token_and_reports_errors(tmp_path, store, disk, capsys):
     (tmp_path / "stage_mod.py").write_text(
-        "import os, sys\nt = os.environ['YANDEX_DISK_TOKEN']\nprint('токен', t)\nraise RuntimeError('CUDA out of memory ' + t)\n")
+        "import os, sys\nt = os.environ['YANDEX_DISK_TOKEN']\nprint('token', t)\nraise RuntimeError('CUDA out of memory ' + t)\n")
     cfg = RunConfig(work_dir=str(tmp_path / "runs"))
-    with pytest.raises(RuntimeError, match="видеопамяти") as e:
+    with pytest.raises(RuntimeError, match="GPU memory") as e:
         runner.run_stage(sys.executable, tmp_path, "stage_mod", cfg, token=TOKEN, store=store)
     assert TOKEN not in capsys.readouterr().out + str(e.value)
     log = [v for k, v in disk.files.items() if "/logs/stage_mod_" in k]
-    assert log and "токен ***" in log[0].decode() and TOKEN.encode() not in log[0]
+    assert log and "token ***" in log[0].decode() and TOKEN.encode() not in log[0]
     assert TOKEN not in (cfg.run_dir / "config.json").read_text()
 
 
 def test_reset_only_for_smoke(store):
-    with pytest.raises(RuntimeError, match="быстрой проверки"):
+    with pytest.raises(RuntimeError, match="smoke test"):
         runner.reset_smoke(RunConfig(), store)

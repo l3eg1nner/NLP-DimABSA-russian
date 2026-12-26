@@ -13,7 +13,7 @@ from yadisk_store import MANIFEST, UploadLimitReached, YaDiskError, YaDiskStore
 def folder(tmp_path):
     d = tmp_path / "ck"
     (d / "sub").mkdir(parents=True)
-    (d / "weights.safetensors").write_bytes(bytes(range(256)) * 10)  # 3 части по 1000
+    (d / "weights.safetensors").write_bytes(bytes(range(256)) * 10)  # 3 parts of 1000
     (d / "sub" / "state.json").write_text("{}")
     (d / "empty").write_bytes(b"")
     return d
@@ -29,10 +29,10 @@ def test_roundtrip_and_self_check(disk, store, folder, tmp_path):
     assert "DimABSA/exp/run/checkpoints/step-000001/weights_safetensors-p002" in disk.files
     store.download_bundle("checkpoints/step-000001", tmp_path / "back")
     assert same(folder, tmp_path / "back")
-    assert set(disk.auth_on_href) == {None}  # на сервер загрузки токен не уходит
+    assert set(disk.auth_on_href) == {None}  # the token is not sent to the upload server
     assert store.self_check(need_bytes=100, probe_bytes=2500)["upload_mb_s"] > 0
     assert not [f for f in disk.files if "_probe_" in f]
-    with pytest.raises(YaDiskError, match="свободно"):
+    with pytest.raises(YaDiskError, match="free"):
         store.self_check(need_bytes=10 ** 12)
 
 
@@ -46,17 +46,17 @@ def test_network_drop_and_5xx_are_retried(disk, store, folder, tmp_path):
 
 
 def test_upload_limit_is_not_retried_but_busy_is(disk, store, folder, tmp_path, monkeypatch):
-    disk.fail_times("GET /v1/disk/resources/upload", "state_json", "busy", 3)  # обычный 423: ресурс занят
+    disk.fail_times("GET /v1/disk/resources/upload", "state_json", "busy", 3)  # an ordinary 423: the resource is busy
     store.upload_bundle(folder, "b")
     asked = disk.exhaust_limit()
-    for store.backoff in (0.01, 1000):  # с паузой в 1000 с повтор был бы виден
-        with pytest.raises(UploadLimitReached, match="исчерпан лимит.*повторы бесполезны.*Что делать") as e:
+    for store.backoff in (0.01, 1000):  # with a pause of 1000 s a retry would be noticeable
+        with pytest.raises(UploadLimitReached, match="limit of Yandex Disk is exhausted.*retries are useless.*Options") as e:
             store.upload_bundle(folder, "c")
         assert e.value.status == 423 and not e.value.retryable
     assert sum(asked.values()) == 2
-    store.download_bundle("b", tmp_path / "back")  # читать и удалять по-прежнему можно
+    store.download_bundle("b", tmp_path / "back")  # reading and deleting still work
     store.delete("b")
-    # Если код ошибки другой, лимит узнаётся по тексту.
+    # If the error code differs, the limit is recognised by the text.
     monkeypatch.setitem(LIMIT_423, "error", "")
     with pytest.raises(UploadLimitReached):
         store.upload_bundle(folder, "d")
@@ -71,10 +71,10 @@ def test_corrupted_upload_is_resent(disk, store, folder):
 
 def test_permanent_corruption_fails_and_bundle_stays_incomplete(disk, store, folder, tmp_path):
     disk.fail_times("PUT", "weights_safetensors-p002", "corrupt", 99)
-    with pytest.raises(YaDiskError, match="не совпал"):
+    with pytest.raises(YaDiskError, match="mismatch"):
         store.upload_bundle(folder, "b")
     assert store.bundle_manifest("b") is None
-    with pytest.raises(YaDiskError, match="неполный"):
+    with pytest.raises(YaDiskError, match="incomplete"):
         store.download_bundle("b", tmp_path / "back")
 
 
@@ -83,13 +83,13 @@ def test_incomplete_if_part_lost_or_changed(disk, store, folder):
     key = "DimABSA/exp/run/b/weights_safetensors-p001"
     data = disk.files.pop(key)
     assert store.bundle_manifest("b") is None
-    disk.files[key] = b"Z" + data[1:]  # тот же размер, другой хэш
+    disk.files[key] = b"Z" + data[1:]  # same size, different hash
     assert store.bundle_manifest("b") is None
 
 
 def test_second_upload_resends_only_missing_parts(disk, store, folder):
     disk.fail_times("PUT", "weights_safetensors-p002", "507", 1)
-    with pytest.raises(YaDiskError, match="нет места"):
+    with pytest.raises(YaDiskError, match="no space left"):
         store.upload_bundle(folder, "b")
     store.upload_bundle(folder, "b")
     assert disk.put_count["DimABSA/exp/run/b/weights_safetensors-p000"] == 1
@@ -124,12 +124,12 @@ def test_token_never_leaks(disk, folder, capsys):
         bad.info()
     errors.append(e)
     down = YaDiskStore(TOKEN, "r", api_url="http://127.0.0.1:9", retries=2, backoff=0.01, log=logged.append)
-    with pytest.raises(YaDiskError, match="сбой сети") as e:
+    with pytest.raises(YaDiskError, match="network failure") as e:
         down.info()
     errors.append(e)
     disk2 = FakeDisk()
     disk2.fail_times("PUT", "", "drop", 99)
-    with pytest.raises(YaDiskError, match="сбой сети") as e:
+    with pytest.raises(YaDiskError, match="network failure") as e:
         make_store(disk2, retries=2, log=logged.append).upload_bundle(folder, "b")
     errors.append(e)
     text = "\n".join("".join(traceback.format_exception(e.type, e.value, e.tb)) for e in errors)
@@ -143,7 +143,7 @@ def test_manifest_cannot_escape_folder(disk, store, folder, tmp_path):
     store.upload_bundle(folder, "b")
     key = f"DimABSA/exp/run/b/{MANIFEST}"
     disk.files[key] = disk.files[key].replace(b'"sub/state.json"', b'"../evil.json"')
-    with pytest.raises(YaDiskError, match="Недопустимое имя"):
+    with pytest.raises(YaDiskError, match="Invalid file name"):
         store.download_bundle("b", tmp_path / "x" / "back")
 
 

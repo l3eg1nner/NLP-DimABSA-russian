@@ -46,7 +46,7 @@ def test_truncated_answer_is_lost_like_authors():
 def test_rejected_pieces_are_counted():
     found, rejected = parse_full("[('еда', 'Понравилась', '7.25', '6.75'), ('повар', 'чудо', 'x', '7')]", 2)
     assert len(found) == 1 and rejected[0]["reason"] == "unparsed"
-    # Числа вместо строк подходят под шаблон авторов, а нестроковый аспект нет.
+    # Numbers instead of strings match the authors' template, a non-string aspect does not.
     assert len(parse_answer("[('еда', 'Понравилась', 7.25, 6.75)]", 2)) == 1
     assert parse_full("[(5, 'Понравилась', '7.25', '6.75')]", 2)[1][0]["reason"] == "bad_type"
 
@@ -63,11 +63,11 @@ def test_double_quoted_strings():
 
 
 def test_same_result_as_authors(official):
-    """Сверка с helper.py на разметке train и на ответах, испорченных случайными правками."""
+    """Comparison with helper.py on the train annotation and on answers corrupted by random edits."""
     pytest.importorskip("torch")
-    helper_path = ROOT / "external" / "nchellwig-dimabsa" / "helper.py"
+    helper_path = ROOT.parent / "external" / "nchellwig-dimabsa" / "helper.py"
     if not helper_path.is_file():
-        pytest.skip("Нет external/nchellwig-dimabsa")
+        pytest.skip("external/nchellwig-dimabsa not found")
     from dimabsa.data import load_gold
     from llm_sft.prompting import label_text, load_get_prompt
     helper = load_get_prompt(helper_path).__globals__
@@ -88,7 +88,7 @@ def test_same_result_as_authors(official):
                     want = [tuple(q[k] for k in ("Aspect", "Category", "Opinion") if k in q)
                             + tuple(float(x) for x in q["VA"].split("#")) for q in out[key]]
                 except Exception:
-                    want = []  # так поступает format_predictions авторов
+                    want = []  # this is what format_predictions of the authors does
                 got = clean_tuples(parse_answer(text, subtask), r["Text"])[0]
                 assert got == want, text
                 n, nonempty = n + 1, nonempty + bool(want)

@@ -1,4 +1,4 @@
-"""Эксперимент 09: состав систем и сквозной прогон, где вместо test подставлен dev."""
+"""Experiment 09: composition of the systems and an end-to-end run with dev in place of dev."""
 import importlib.util
 import json
 from pathlib import Path
@@ -40,7 +40,7 @@ def test_systems_match_the_plan(exp):
 
 
 def test_five_answers_are_samples_0_to_4_with_threshold_3(exp):
-    """Голоса считаем прямо по файлу ответов, по номеру sample."""
+    """Votes are counted directly from the answers file by the field sample."""
     _, _, preds = exp.load("dev")
     assert list(preds) == list(exp.members)
     for system, t, model in (("st2_five_1", 2, "M1"), ("st3_five_0", 3, "M0t")):
@@ -62,7 +62,7 @@ def test_expected_values_come_from_previous_experiments(exp):
 
 
 def test_test_step_needs_decisions(tmp_path):
-    with pytest.raises(SystemExit, match="сначала выполните run.py dev"):
+    with pytest.raises(SystemExit, match="run `run.py dev` first"):
         run.main(["test", "--out", str(tmp_path)])
 
 
@@ -73,7 +73,7 @@ def test_dev_then_test_end_to_end(official, monkeypatch, tmp_path):
         splits.append(split)
         return LOAD(self, "dev")
     monkeypatch.setattr(run.e6.Experiment, "load", load)
-    monkeypatch.setattr(run.Experiment, "expected", lambda self: {})  # известные cF1 относятся к настоящему test
+    monkeypatch.setattr(run.Experiment, "expected", lambda self: {})  # the known cF1 refer to the real test
     out, args = tmp_path / "out", ["--out", str(tmp_path / "out")]
     run.main(["dev", *args])
     assert set(splits) == {"dev"} and [f.name for f in out.iterdir()] == ["decisions.json"]
@@ -82,7 +82,7 @@ def test_dev_then_test_end_to_end(official, monkeypatch, tmp_path):
     d, m = (json.loads((out / f"{k}.json").read_text(encoding="utf-8")) for k in ("decisions", "metrics"))
     assert len(d["systems"]) == 10 and not set(d["systems"]) & set(CFG["exp07_groups"]) and m["inputs"] == d["inputs"]
     groups, systems = m["test"]["groups"], m["test"]["systems"]
-    for n, x in d["systems"].items():  # вместо test подставлен dev
+    for n, x in d["systems"].items():  # test is replaced by dev
         assert systems[n]["without_shift"]["cF1"] == pytest.approx(x["dev_cF1"]["without_shift"], abs=1e-7)
     for x in groups.values():
         for v in run.VARIANTS:
@@ -101,12 +101,12 @@ def test_dev_then_test_end_to_end(official, monkeypatch, tmp_path):
     report = (out / "report.md").read_text(encoding="utf-8")
     assert all(f"| — {x} |" in report for x in ("M0", "M1", "M0t", "M1t"))
 
-    monkeypatch.setattr(run.Experiment, "expected", EXPECTED)  # cF1 на dev другая, чем известная на test
-    with pytest.raises(SystemExit, match="разошлась с прежним экспериментом"):
+    monkeypatch.setattr(run.Experiment, "expected", EXPECTED)  # cF1 on dev differs from the known one on test
+    with pytest.raises(SystemExit, match="differs from the earlier experiment"):
         run.main(["test", *args])
     d["systems"]["st2_four"]["valence"]["b"] += 0.1
     (out / "decisions.json").write_text(json.dumps(d), encoding="utf-8")
-    with pytest.raises(SystemExit, match="правили руками"):
+    with pytest.raises(SystemExit, match="edited by hand"):
         run.main(["test", *args])
-    with pytest.raises(SystemExit, match="не перезаписываю"):
+    with pytest.raises(SystemExit, match="not overwriting"):
         run.main(["dev", *args])

@@ -29,7 +29,7 @@ def test_drop_category_keeps_first_of_repeated_pair():
 def test_contested_counts_what_the_mix_changes():
     a, b = ("еда", "вкусная", 7.0, 6.0), ("стол", "мал", 3.0, 5.0)
     gold = {"r:1": [a]}
-    first = [{"r:1": [a, b]}, {"r:1": [b]}, {"r:1": [b]}]  # a — 1 голос из 3, b — 3 из 3
+    first = [{"r:1": [a, b]}, {"r:1": [b]}, {"r:1": [b]}]  # a has 1 vote out of 3, b has 3 out of 3
     second = [{"r:1": [a]}] * 3
     assert contested(first, second, gold) == {"both": (0, 0), "dropped": (0, 1), "added": (1, 0)}
 

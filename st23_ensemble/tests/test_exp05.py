@@ -1,4 +1,4 @@
-"""Эксперимент 05 (rus ST3): правила на ручных кортежах ST3 и сквозной прогон на опубликованных ответах ST3 в формате ноутбука 05."""
+"""Experiment 05 (ST3): the rules on hand-made ST3 tuples and an end-to-end run on published ST3 answers in the format of the training notebook of experiment 05."""
 import gzip
 import importlib.util
 import json
@@ -23,7 +23,7 @@ CFG = json.loads((EXP / "config.json").read_text(encoding="utf-8"))
 
 
 def answers(*lists):
-    """Ответы одной модели на предложение r:1."""
+    """Answers of one model to sentence r:1."""
     return [{"r:1": list(ts)} for ts in lists]
 
 
@@ -31,7 +31,7 @@ def t(a="еда", c="FOOD#QUALITY", o="вкусная", v=7.0, ar=6.0):
     return (a, c, o, v, ar)
 
 
-# ---------- Конфигурация ----------
+# ---------- Configuration ----------
 def test_config_follows_the_fixed_rules():
     s = CFG["systems"]
     assert {n: sum(x.values()) for n, x in s.items()} == {
@@ -48,7 +48,7 @@ def test_config_follows_the_fixed_rules():
 
 
 def test_gen_seeds_do_not_clash_with_earlier_experiments():
-    taken = {0, 100, 101, 200, 201}  # эксперименты 02 и 03
+    taken = {0, 100, 101, 200, 201}  # experiments 02 and 03
     seeds = [x["gen_seed"] for x in CFG["runs"].values()]
     assert len(set(seeds)) == 4 and not set(seeds) & taken
 
@@ -63,7 +63,7 @@ def test_run_names_and_disk_paths_differ_from_st2():
         assert cfg.remote_root != st2.remote_root and cfg.run_dir != st2.run_dir
 
 
-# ---------- Голосование ----------
+# ---------- Voting ----------
 @pytest.mark.parametrize("members, yes, kept", [
     ({"M0": 15}, 8, True), ({"M0": 15}, 7, False), ({"M0": 15, "G0": 15}, 16, True), ({"M0": 15, "G0": 15}, 15, False)])
 def test_strict_majority_with_empty_answers_in_denominator(members, yes, kept):
@@ -77,7 +77,7 @@ def test_strict_majority_with_empty_answers_in_denominator(members, yes, kept):
 
 
 def test_key_is_aspect_category_opinion():
-    # Одинаковые аспект и мнение, разные категории: это разные кортежи, у каждого 8 голосов не набирается.
+    # Same aspect and opinion, different categories: these are different tuples, and neither gets 8 votes.
     m = answers(*[[t(c="FOOD#QUALITY")]] * 7, *[[t(c="FOOD#STYLE_OPTIONS")]] * 7, [], [])[:15]
     assert run.build_system({"M0": 15}, {"M0": m})["r:1"] == []
     m = answers(*[[t(c="FOOD#QUALITY")]] * 8, *[[t(c="FOOD#STYLE_OPTIONS")]] * 7)
@@ -85,15 +85,15 @@ def test_key_is_aspect_category_opinion():
 
 
 def test_case_of_category_aspect_and_opinion_is_ignored():
-    # 5 голосов «Еда, food#quality», 6 голосов «еда, FOOD#QUALITY, Вкусная» у Mistral, 5 у Gemma: вместе 16 из 30.
+    # 5 votes for "Еда, food#quality", 6 votes for "еда, FOOD#QUALITY, Вкусная" from Mistral, 5 from Gemma: 16 of 30 in total.
     m = answers(*[[t("Еда", "food#quality", v=8.0)]] * 5, *[[t(o="Вкусная", v=6.0)]] * 6, *[[]] * 4)
     g = answers(*[[t(v=4.0)]] * 5, *[[]] * 10)
     members = {"M0": 15, "G0": 15}
     pred = run.build_system(members, {"M0": m, "G0": g})["r:1"]
-    assert [p[:3] for p in pred] == [("Еда", "food#quality", "вкусная")]  # написание первого ответа
+    assert [p[:3] for p in pred] == [("Еда", "food#quality", "вкусная")]  # spelling of the first answer
     assert pred[0][3] == pytest.approx((5 * 8 + 6 * 6 + 5 * 4) / 16)
     assert run.build_system(members, {"M0": m, "G0": g}, ignore_case=False)["r:1"] == []
-    with pytest.raises(ValueError, match="меньше"):
+    with pytest.raises(ValueError, match="Fewer"):
         run.build_system({"G0": 30}, {"G0": g})
 
 
@@ -110,16 +110,16 @@ def test_matching_ignores_case_of_category_like_the_official_script():
     assert matched_pairs([t(c="FOOD#PRICES")], gold["r:1"]) == []
 
 
-# ---------- Сдвиг ----------
+# ---------- Shift ----------
 def test_shift_constant_and_leave_one_review_out():
     gold = {"a:1": [t(ar=5.0)], "b:1": [t(ar=5.0)], "c:1": [t(ar=5.0)]}
     pred = {"a:1": [t(ar=6.0)], "b:1": [t(ar=7.0)], "c:1": [t(ar=8.0), t("лишний")]}
     assert estimate_arousal_shift(pred, gold, 3, n_boot=200)["b"] == pytest.approx(2.0)
     loo = run.loo_shifted(pred, gold, 3)
-    # b без отзыва a = (2+3)/2, без b = (1+3)/2, без c = (1+2)/2
+    # b without review a = (2+3)/2, b without b = (1+3)/2, b without c = (1+2)/2
     assert [loo[s][0][4] for s in gold] == pytest.approx([3.5, 5.0, 6.5])
-    assert loo["c:1"][1][4] == pytest.approx(4.5)  # сдвигаются и несовпавшие кортежи
-    assert all(x[:4] == y[:4] for s in pred for x, y in zip(pred[s], loo[s]))  # категория и valence не меняются
+    assert loo["c:1"][1][4] == pytest.approx(4.5)  # unmatched tuples are shifted too
+    assert all(x[:4] == y[:4] for s in pred for x, y in zip(pred[s], loo[s]))  # category and valence do not change
 
 
 def test_wrong_category_is_not_used_for_the_shift():
@@ -131,11 +131,11 @@ def test_wrong_category_is_not_used_for_the_shift():
 
 def test_three_se_rule_is_strict():
     assert run.shift_passes(-0.61, 0.2, 3) and run.shift_passes(0.61, 0.2, 3)
-    assert not run.shift_passes(0.75, 0.25, 3)  # ровно три SE
+    assert not run.shift_passes(0.75, 0.25, 3)  # exactly three SE
     assert not run.shift_passes(5.0, float("inf"), 3)
 
 
-# ---------- Бутстрэп ----------
+# ---------- Bootstrap ----------
 def toy_corpus(n=12):
     rng = np.random.default_rng(0)
     gold = {f"{i}:1": [t(v=6.0, ar=5.0), t("сервис", "SERVICE#GENERAL", "хороший", 7.0, 6.0)] for i in range(n)}
@@ -163,14 +163,14 @@ def test_shifted_bootstrap_uses_its_own_b_in_each_resample():
     assert got == pytest.approx([fast_cf1(apply_arousal_shift(a, x), gold) for x in b], abs=1e-6)
 
 
-# ---------- Отказ от Gemma ----------
+# ---------- Rejection of Gemma ----------
 @pytest.mark.parametrize("highs, rejected", [((-0.01, -0.02), True), ((-0.01, 0.001), False), ((0.0, -0.01), False)])
 def test_gemma_rejected_only_if_both_intervals_below_zero(highs, rejected):
     assert run.gemma_rejected([{"ci_low": -0.5, "ci_high": h} for h in highs]) is rejected
 
 
 def decide_toy(gemma_good):
-    """Все системы одинаковы, кроме двух главных пар: с хорошей Gemma пара равна gold, с плохой теряет кортежи."""
+    """All systems are equal except the two main pairs: with a good Gemma the pair equals gold, with a bad one it loses tuples."""
     gold = {f"{i}:1": [t(ar=5.0), t("сервис", "SERVICE#GENERAL", "хороший", 7.0, 5.0)] for i in range(10)}
     one = {s: [g[0][:4] + (6.0 if i % 2 else 5.8,)] for i, (s, g) in enumerate(gold.items())}
     worse = {s: one[s] if s in ("0:1", "1:1", "2:1") else [] for s in gold}
@@ -199,7 +199,7 @@ def test_comparisons_without_thirty_answer_systems():
     assert last["new"] == ["M0+M1"] and last["base"] == ["M0", "M1"] and len(rows) == 2 + 4 * 2 + 1
 
 
-# ---------- Диагностика ----------
+# ---------- Diagnostics ----------
 def test_category_diagnostic_by_hand():
     gold = {"a:1": [t(), t("сервис", "SERVICE#GENERAL", "быстрый"), t("зал", "AMBIENCE#GENERAL", "уютный")]}
     pred = {"a:1": [t(c="food#quality"), t("сервис", "RESTAURANT#GENERAL", "быстрый"), t("мимо", "FOOD#PRICES", "x"),
@@ -218,13 +218,13 @@ def test_polarity_worse_counts_pairs_that_lost_va_quality():
     assert d["negative"] == {"n_pairs": 2, "n_worse": 1, "share_worse": 0.5}
 
 
-# ---------- Чтение запусков ----------
+# ---------- Reading of runs ----------
 MINI = {**CFG, "n_sentences": {"dev": 2, "test": 3}}
 RECIPE = {k: v for k, v in RunConfig().to_dict().items() if k in (*run.SHARED_TRAIN, *run.SHARED_GENERATION, "warmup_steps")}
 
 
 def write_run(folder: Path, role: str, rows: dict, zipped=True, meta=None, **over) -> Path:
-    """Папка или архив с той же структурой, что делает runner.pack_results. rows — разобранные ответы dev и test."""
+    """A folder or an archive with the structure produced by runner.pack_results. rows: parsed answers for dev and test."""
     cfg = {**RECIPE, **CFG["run_requirements"], **CFG["runs"][role], **over}
     stage = folder / (f"{cfg['model_key']}_rus-restaurant_st{cfg['subtask']}_{cfg['data_mode']}_seed{cfg['seed']}"
                       + ("_smoke" if cfg["smoke_test"] else "") + "_results")
@@ -275,15 +275,15 @@ def test_missing_runs_are_listed(tmp_path):
     with pytest.raises(SystemExit) as e:
         run.find_runs(tmp_path, MINI)
     text = str(e.value)
-    assert "Найдены запуски: G0, M0" in text and "M1: mistral-small-3.2-24b, сид обучения 1, 15 ответов" in text
+    assert "Runs found: G0, M0" in text and "M1: mistral-small-3.2-24b, training seed 1, 15 answers" in text
 
 
 @pytest.mark.parametrize("change, message", [
-    ({"subtask": 2}, "subtask = 2, нужно 3"), ({"experiment": "03_train_only_st2"}, "experiment = '03_train_only_st2'"),
-    ({"gen_seed": 201}, "gen_seed = 201, нужно 401"), ({"smoke_test": True}, "smoke_test = True"),
+    ({"subtask": 2}, "subtask = 2, expected 3"), ({"experiment": "03_train_only_st2"}, "experiment = '03_train_only_st2'"),
+    ({"gen_seed": 201}, "gen_seed = 201, expected 401"), ({"smoke_test": True}, "smoke_test = True"),
     ({"data_mode": "train_dev"}, "data_mode = 'train_dev'"), ({"n_samples": 30}, "n_samples = 30"),
-    ({"max_model_len": 1024}, "max_model_len = 1024, нужно 1280"),
-    ({"meta": {"subtask": 2}}, "subtask = 2 у обученного адаптера")])
+    ({"max_model_len": 1024}, "max_model_len = 1024, expected 1280"),
+    ({"meta": {"subtask": 2}}, "subtask = 2 in the trained adapter")])
 def test_wrong_run_is_rejected(tmp_path, change, message):
     mini_runs(tmp_path, skip=("G1",))
     write_run(tmp_path, "G1", mini_rows("G1"), **change)
@@ -296,35 +296,35 @@ def test_incomplete_test_is_found_without_parsing_it(tmp_path):
     rows = mini_rows("G1")
     rows["test"].pop()
     write_run(tmp_path, "G1", rows)
-    with pytest.raises(SystemExit, match="test: ответов 44, нужно 45"):
+    with pytest.raises(SystemExit, match="test: 44 answers, expected 45"):
         run.find_runs(tmp_path, MINI)
 
 
 def test_dependent_runs_are_rejected(tmp_path):
     mini_runs(tmp_path, skip=("G1",))
     write_run(tmp_path, "G1", mini_rows("G0"))
-    with pytest.raises(SystemExit, match="G0 и G1 одинаковые ответы"):
+    with pytest.raises(SystemExit, match="G0 and G1 have identical answers"):
         run.find_runs(tmp_path, MINI)
 
 
 def test_answers_check_quotes_but_not_category(tmp_path):
-    records = [{"ID": f"{i}:1", "Text": "M0 был x"} for i in range(2)]
+    records = [{"ID": f"{i}:1", "Text": "M0 was x"} for i in range(2)]
     rows = [{"id": f"{i}:1", "sample": k, "tuples": [["M0", "FOOD#QUALITY", "x", 5.0, float(k)]]} for i in range(2) for k in (2, 0, 1)]
     files = run.RunFiles(write_run(tmp_path / "ok", "M0", {"dev": rows}))
     got = run.load_answers(files, "dev", 3, records, 3)
-    assert [a["1:1"][0][4] for a in got] == [0.0, 1.0, 2.0]  # порядок по номеру ответа, категории в тексте нет
+    assert [a["1:1"][0][4] for a in got] == [0.0, 1.0, 2.0]  # ordered by answer number; the text does not contain the categories
     for name, bad, message in (
-            ("dup", rows[:-1] + rows[:1], "повторяется"), ("few", rows[:-1], "не хватает ответов 1, лишних 0"),
-            ("aspect", rows[:-1] + [{**rows[-1], "tuples": [["нет", "FOOD#QUALITY", "x", 5.0, 5.0]]}], "неточная цитата"),
-            ("opinion", rows[:-1] + [{**rows[-1], "tuples": [["M0", "FOOD#QUALITY", "нет", 5.0, 5.0]]}], "неточная цитата"),
-            ("st2", rows[:-1] + [{**rows[-1], "tuples": [["M0", "x", 5.0, 5.0]]}], "не из 5 полей")):
+            ("dup", rows[:-1] + rows[:1], "is repeated"), ("few", rows[:-1], "missing answers 1, unexpected 0"),
+            ("aspect", rows[:-1] + [{**rows[-1], "tuples": [["none", "FOOD#QUALITY", "x", 5.0, 5.0]]}], "inexact quote"),
+            ("opinion", rows[:-1] + [{**rows[-1], "tuples": [["M0", "FOOD#QUALITY", "none", 5.0, 5.0]]}], "inexact quote"),
+            ("st2", rows[:-1] + [{**rows[-1], "tuples": [["M0", "x", 5.0, 5.0]]}], "without 5 fields")):
         files = run.RunFiles(write_run(tmp_path / name, "M0", {"dev": bad}))
         with pytest.raises(SystemExit, match=message):
             run.load_answers(files, "dev", 3, records, 3)
 
 
 def test_test_step_needs_decisions(tmp_path):
-    with pytest.raises(SystemExit, match="сначала выполните run.py dev"):
+    with pytest.raises(SystemExit, match="run `run.py dev` first"):
         run.main(["test", "--out", str(tmp_path)])
 
 
@@ -334,22 +334,22 @@ def test_shared_fields_exist_in_run_config():
     assert set(CFG["run_requirements"]) <= RunConfig().to_dict().keys()
 
 
-# ---------- Сквозной прогон ----------
+# ---------- End-to-end run ----------
 NAMES = {"M": "unsloth_Mistral-Small-3.2-24B-Instruct-2506-bnb-4bit", "G": "unsloth_gemma-3-27b-it-bnb-4bit",
          "Q": "unsloth_Qwen3-32B-bnb-4bit"}
 
 
 def published(split, model, seed=0, guidance="no"):
-    base = ROOT / "external/nchellwig-dimabsa/results"
+    base = ROOT.parent / "external/nchellwig-dimabsa/results"
     base = base / ("results_dev-train" if split == "dev" else f"results_test-train_dev/{seed}") / NAMES[model]
     return [records_to_dict(read_jsonl(base / f"3_rus_restaurant_0_temp0.8_{guidance}_guidance_run{i}.jsonl"), 3) for i in range(15)]
 
 
 @pytest.fixture(scope="module")
 def published_runs(official, tmp_path_factory):
-    """Опубликованные ответы ST3 в формате ноутбука 05. Dev-ответов Mistral нет, их заменяет Qwen: числа dev смысла не имеют."""
-    if not (ROOT / "external/nchellwig-dimabsa/results").is_dir():
-        pytest.skip("Нет external/nchellwig-dimabsa, см. experiments/01_published_outputs/plan.md")
+    """Published ST3 answers in the format of the training notebook of experiment 05. Dev answers of Mistral do not exist and are replaced by Qwen: the dev numbers mean nothing."""
+    if not (ROOT.parent / "external/nchellwig-dimabsa/results").is_dir():
+        pytest.skip("external/nchellwig-dimabsa not found, see README.md")
     folder = tmp_path_factory.mktemp("runs")
     parts = {"M0": (published("dev", "Q"), published("test", "M", 0)),
              "M1": (published("dev", "Q", guidance="with"), published("test", "M", 2)),
@@ -382,10 +382,10 @@ def test_end_to_end_on_published_answers(published_runs, quick_config, official,
     first = snapshot(out)
     m = json.loads(first["metrics.json"])
     systems = m["test"]["systems"]
-    # Эталоны эксперимента 01 (опубликованные ответы, голосование авторов с учётом регистра): Mistral сид 0, Gemma сид 0.
+    # References from experiment 01 (published answers, case-sensitive voting of the authors): Mistral seed 0, Gemma seed 0.
     assert round(100 * systems["M0"]["case_sensitive_without_shift_cF1"], 2) == 52.85
     assert round(100 * systems["G0"]["case_sensitive_without_shift_cF1"], 2) == 51.08
-    assert round(100 * systems["M0"]["without_shift"]["cF1"], 2) == 52.85  # без учёта регистра у Mistral то же
+    assert round(100 * systems["M0"]["without_shift"]["cF1"], 2) == 52.85  # the same for Mistral when case is ignored
     b, d = m["decisions"]["arousal_shift"], json.loads(first["decisions.json"])
     assert b == d["arousal_shift"]
     pair = [systems[p]["final"]["cF1"] for p in CFG["main_pairs"]]
@@ -397,7 +397,7 @@ def test_end_to_end_on_published_answers(published_runs, quick_config, official,
     cat = m["post_test_diagnostics"]["category"]
     assert set(cat) == set(CFG["systems"]) and 0.8 < cat["M0"]["category_accuracy"] <= 1
     report = first["report.md"].decode()
-    assert report.startswith("# 05. Голосование Mistral и Gemma, rus ST3") and "### Категория" in report
+    assert report.startswith("# 05. Mistral + Gemma ensemble, ST3") and "## Category" in report
     assert "PALI" in report and "x30" not in report
 
     run.main(["dev", *args])
@@ -407,9 +407,9 @@ def test_end_to_end_on_published_answers(published_runs, quick_config, official,
     path = out / "decisions.json"
     d["arousal_shift"]["M0+G0"]["b"] += 0.1
     path.write_text(json.dumps(d), encoding="utf-8")
-    with pytest.raises(SystemExit, match="правили руками"):
+    with pytest.raises(SystemExit, match="edited by hand"):
         run.main(["test", *args])
-    with pytest.raises(SystemExit, match="не перезаписываю"):
+    with pytest.raises(SystemExit, match="not overwriting"):
         run.main(["dev", *args])
     path.write_bytes(first["decisions.json"])
     quick_config.write_text(json.dumps({**CFG, "n_boot": 999}), encoding="utf-8")
@@ -418,16 +418,16 @@ def test_end_to_end_on_published_answers(published_runs, quick_config, official,
 
 
 def test_dev_step_does_not_parse_test(published_runs, quick_config, tmp_path, monkeypatch):
-    """Вместо test-ответов мусор с тем же числом строк, gold test открыть нельзя: решения те же."""
+    """Garbage with the same number of lines instead of test answers, test gold cannot be opened: the decisions stay the same."""
     runs, real = tmp_path / "runs", run.load_gold
     for archive in published_runs.glob("*.zip"):
         shutil.unpack_archive(archive, runs)
-    monkeypatch.setattr(run, "load_gold", lambda *a: pytest.fail("шаг dev открыл test") if a[-1] == "test" else real(*a))
+    monkeypatch.setattr(run, "load_gold", lambda *a: pytest.fail("the dev step opened test") if a[-1] == "test" else real(*a))
     out = {}
     for name in ("good", "garbage"):
         if name == "garbage":
             for path in runs.glob("*/results_*/parsed_answers_test.jsonl"):
-                path.write_text(f"не JSON {path}\n" * len(path.read_text(encoding="utf-8").splitlines()), encoding="utf-8")
+                path.write_text(f"not JSON {path}\n" * len(path.read_text(encoding="utf-8").splitlines()), encoding="utf-8")
         run.main(["dev", "--runs", str(runs), "--config", str(quick_config), "--out", str(tmp_path / name)])
         out[name] = json.loads((tmp_path / name / "decisions.json").read_text(encoding="utf-8"))
     a, b = out["good"].pop("inputs"), out["garbage"].pop("inputs")

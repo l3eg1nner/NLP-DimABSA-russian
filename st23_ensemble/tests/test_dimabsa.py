@@ -11,7 +11,7 @@ from dimabsa.shift import apply_arousal_shift, bootstrap_arousal_shift, estimate
 from dimabsa.voting import vote
 
 
-# --- данные и оценщик ---
+# --- data and evaluator ---
 
 @pytest.mark.parametrize("subtask", [2, 3])
 def test_gold_against_gold(official, subtask):
@@ -26,7 +26,7 @@ def test_train_outlier_and_known_score(official):
     gold = load_gold(official["track_a"], 2, "rus", "restaurant", "train")
     assert len(gold) == 1239 and all(r["ID"] != "24713:3_998" for r in gold)
     preds = records_to_dict(gold, 2)
-    # 0.9976 из 00_common.md: в train есть повторы троек.
+    # 0.9976, not 1: train contains repeated triplets.
     official_f1 = score(to_records(preds, 2), gold, 2, official["script"])["cF1"]
     assert official_f1 == pytest.approx(0.9976, abs=5e-5)
     assert fast_cf1(preds, preds) == pytest.approx(official_f1, abs=1e-12)
@@ -42,7 +42,7 @@ def test_gold_to_tuples_order():
 
 @pytest.mark.parametrize("subtask", [2, 3])
 def test_fast_cf1_matches_official(official, subtask):
-    """Испорченный gold: пропуски, лишние кортежи, повторы, другой регистр, VA вне диапазона."""
+    """Corrupted gold: omissions, extra tuples, repeats, other letter case, VA out of range."""
     gold = load_gold(official["track_a"], subtask, "rus", "restaurant", "dev")
     gold_t = records_to_dict(gold, subtask)
     for seed in range(5):
@@ -50,7 +50,7 @@ def test_fast_cf1_matches_official(official, subtask):
         preds = {}
         for sid, ts in gold_t.items():
             if rng.random() < 0.1:
-                continue  # предложения нет в предсказаниях
+                continue  # the sentence is missing from the predictions
             out = []
             for t in ts:
                 r = rng.random()
@@ -78,7 +78,7 @@ def test_score_reports_failure(official):
 
 @pytest.mark.parametrize("bad", [{"Aspect": None}, {"VA": "7.00"}])
 def test_score_rejects_silently_skipped_records(official, bad):
-    """Скрипт пропускает испорченную запись и всё равно печатает cF1."""
+    """The script skips a corrupted record and still prints cF1."""
     item = {"Aspect": "a", "Opinion": "o", "VA": "7.00#6.00"}
     gold = [{"ID": f"{i}:1_0", "Triplet": [item]} for i in range(2)]
     assert score(gold, gold, 2, official["script"])["cF1"] == pytest.approx(1.0)
@@ -125,7 +125,7 @@ def test_fast_cf1_does_not_clip(official):
 
 
 def test_fast_cf1_rounds_numpy_like_official(official):
-    # Значения, на которых round() у numpy даёт не то же, что "%.2f".
+    # Values for which round() in numpy differs from "%.2f".
     values = [x for x in (np.float64(k) / 1000 for k in range(1005, 9000, 10)) if float(round(x, 2)) != float("%.2f" % x)]
     assert values
     gold = [{"ID": f"{i}:1_0", "Triplet": [{"Aspect": "a", "Opinion": "o", "VA": "5.00#5.00"}]} for i in range(len(values))]
@@ -134,7 +134,7 @@ def test_fast_cf1_rounds_numpy_like_official(official):
     assert fast_cf1(pred, records_to_dict(gold, 2)) == pytest.approx(official_f1, abs=1e-12)
 
 
-# --- голосование ---
+# --- voting ---
 
 def test_vote_majority_and_mean():
     s = [[("a", "o", 8.0, 7.0), ("b", "o", 5.0, 5.0)], [("a", "o", 6.0, 6.0)], []]
@@ -147,7 +147,7 @@ def test_vote_default_threshold():
     t = ("a", "o", 5.0, 5.0)
     assert vote([[t]] * 7 + [[]] * 8) == []
     assert vote([[t]] * 8 + [[]] * 7) == [t]
-    assert vote([[t]] * 5 + [[]] * 5) == []  # для 10 ответов нужно 6
+    assert vote([[t]] * 5 + [[]] * 5) == []  # 10 answers need 6
 
 
 def test_vote_mean_is_exact():
@@ -172,7 +172,7 @@ def test_vote_repeats_and_case():
 
 
 def test_vote_default_has_no_case_duplicates():
-    # Два написания в одном ответе — один голос, берётся первое вхождение.
+    # Two spellings within one answer are one vote, the first occurrence is used.
     s = [[("A", "o", 8.0, 8.0), ("a", "O", 2.0, 2.0)], [], []]
     assert vote(s) == []
     s = [[("A", "o", 8.0, 8.0)]] * 2 + [[("a", "o", 6.0, 6.0)]] * 2
@@ -180,7 +180,7 @@ def test_vote_default_has_no_case_duplicates():
     assert len(vote(s, threshold=2, ignore_case=False)) == 2
 
 
-# --- сдвиг и бутстрэп ---
+# --- shift and bootstrap ---
 
 def test_shift():
     gold = {"1:1_0": [("a", "o", 7.0, 5.0)], "2:1_1": [("b", "o", 7.0, 6.0)], "2:2_2": [("c", "o", 7.0, 6.0)]}
@@ -208,7 +208,7 @@ def test_shift_few_reviews():
     one = {"1:1_0": [("a", "o", 7.0, 6.0)], "1:2_1": [("b", "o", 7.0, 8.0)]}
     est = estimate_arousal_shift(one, gold, 2)
     assert est["b"] == 2 and est["n_pairs"] == 2 and est["n_reviews"] == 1 and est["se"] == math.inf
-    with pytest.raises(ValueError, match="Нет кортежей"):
+    with pytest.raises(ValueError, match="No tuples match gold"):
         estimate_arousal_shift({"1:1_0": [("x", "o", 7.0, 6.0)]}, gold, 2)
 
 
@@ -219,7 +219,7 @@ def test_bootstrap():
     assert same["diff"] == same["ci_low"] == same["ci_high"] == 0
     r = paired_bootstrap(worse, gold, gold, n_boot=1000, seed=1)
     assert r == paired_bootstrap(worse, gold, gold, n_boot=1000, seed=1)
-    assert r["n_reviews"] == 30  # два предложения отзыва — одна единица ресэмплинга
+    assert r["n_reviews"] == 30  # two sentences of a review are one resampling unit
     assert r["diff"] == pytest.approx(1 - fast_cf1(worse, gold))
     assert 0 < r["ci_low"] < r["diff"] < r["ci_high"]
     a, b = review_counts(worse, gold), review_counts(gold, gold)

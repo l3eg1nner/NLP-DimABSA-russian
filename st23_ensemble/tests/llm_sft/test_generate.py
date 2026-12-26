@@ -1,4 +1,4 @@
-"""Продолжение генерации и итоговая оценка с поддельной моделью вместо vLLM."""
+"""Resumption of generation and the final scoring with a fake model instead of vLLM."""
 import json
 import shutil
 from pathlib import Path
@@ -17,13 +17,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def cfg(tmp_path, official):
-    return RunConfig(external_dir=str(ROOT / "external"), work_dir=str(tmp_path / "runs"), gen_chunk_examples=64)
+    return RunConfig(external_dir=str(ROOT.parent / "external"), work_dir=str(tmp_path / "runs"), gen_chunk_examples=64)
 
 
 def fake_model(texts, calls, fail_after=None):
     def run(chunk):
         if fail_after is not None and len(calls) >= fail_after:
-            raise ConnectionError("сеанс оборвался")
+            raise ConnectionError("the session broke")
         calls.append(len(chunk))
         return [{"id": i, "sample": k, "seed": seed, "text": texts[i], "finish_reason": "stop", "stop_reason": None,
                  "n_tokens": 5} for i, k, seed, _ in chunk]
@@ -45,12 +45,12 @@ def test_interrupted_generation_continues_from_disk(cfg, store, disk):
         generate.run_split(cfg, "test", prompts, fake_model(texts, calls, fail_after=3), store)
     shutil.rmtree(cfg.run_dir)
     generate.run_split(cfg, "test", prompts, fake_model(texts, calls), store)
-    assert sum(calls) == 630 * 15  # ни один ответ не посчитан дважды
+    assert sum(calls) == 630 * 15  # no answer is counted twice
     assert generate.run_split(cfg, "test", prompts, None, store) == 0
-    cfg.n_samples = 16  # добавить ответы можно, старые остаются
+    cfg.n_samples = 16  # answers can be added, the old ones stay
     assert generate.run_split(cfg, "test", prompts, fake_model(texts, calls), store) == 630
     cfg.n_samples = 15
-    # Ответы равны gold, поэтому оценка близка к 1 (в test есть повторы пар или регистр).
+    # The answers equal gold, so the score is close to 1 (test has repeated pairs or differences in case).
     cfg_path = cfg.run_dir / "config.json"
     cfg.save(cfg_path)
     pytest.importorskip("scipy")
@@ -63,12 +63,12 @@ def test_interrupted_generation_continues_from_disk(cfg, store, disk):
 
 @pytest.mark.parametrize("good, expected", [(7, 0), (8, 1)])
 def test_majority_counts_empty_answers_and_case(cfg, monkeypatch, good, expected):
-    """8 голосов из 15 при семи пустых, неразобранных или написанных в другом регистре ответах."""
+    """8 votes out of 15 while seven answers are empty, unparsed or written in another case."""
     cfg.smoke_test = True
     cfg.smoke_eval_examples = 1
     gold = eval_records(cfg, "test")
     a, o = gold[0]["Triplet"][0]["Aspect"], gold[0]["Triplet"][0]["Opinion"]
-    junk = ["", "мусор", str([(a.upper(), o.upper(), "7.00", "6.00")])]
+    junk = ["", "garbage", str([(a.upper(), o.upper(), "7.00", "6.00")])]
     rows = [{"id": gold[0]["ID"], "sample": k, "seed": k, "finish_reason": "stop",
              "text": str([(a, o, "7.00", "6.00")]) if k < good else junk[k % 3]} for k in range(15)]
     ans.write_part(cfg.run_dir / cfg.answers_name / "test", rows)
@@ -77,18 +77,18 @@ def test_majority_counts_empty_answers_and_case(cfg, monkeypatch, good, expected
 
 
 def test_votes_of_first_15_and_all_30(cfg, monkeypatch):
-    """Первые 15 ответов, порог 8, и все 30, порог 16. Число для 15 не зависит от остальных ответов."""
+    """The first 15 answers with threshold 8 and all 30 with threshold 16. The number for 15 does not depend on the other answers."""
     cfg.smoke_test, cfg.smoke_eval_examples, cfg.n_samples = True, 1, 30
     gold = eval_records(cfg, "test")
     a, o = gold[0]["Triplet"][0]["Aspect"], gold[0]["Triplet"][0]["Opinion"]
-    early, late = (a, o, "7.00", "6.00"), (o, a, "5.00", "5.00")  # первая пара: 8 голосов, вторая: 15
+    early, late = (a, o, "7.00", "6.00"), (o, a, "5.00", "5.00")  # first pair: 8 votes, second: 15
     rows = [{"id": gold[0]["ID"], "sample": k, "seed": k, "finish_reason": "stop",
              "text": str([early] * (k < 8) + [late] * (k >= 15))} for k in range(30)]
     ans.write_part(cfg.run_dir / cfg.answers_name / "test", rows)
     monkeypatch.setattr(finalize, "score", lambda records, *args: {"cF1": float(len(records[0]["Triplet"]))})
     d = finalize.evaluate_split(cfg, "test", cfg.run_dir / "r")
     assert {k: (v["threshold"], v["predicted_tuples"]) for k, v in d["by_votes"].items()} == {"15": (8, 1), "30": (16, 0)}
-    assert d["official"] == {"cF1": 1.0} and d["predicted_tuples"] == 1  # главные числа — по первым 15, как в эксперименте 02
+    assert d["official"] == {"cF1": 1.0} and d["predicted_tuples"] == 1  # the main numbers use the first 15, as in experiment 02
     assert {p.name for p in (cfg.run_dir / "r").iterdir()} == {
         "raw_answers_test.jsonl", "parsed_answers_test.jsonl", "predictions_test.jsonl", "predictions_test_n30.jsonl"}
     assert len((cfg.run_dir / "r" / "raw_answers_test.jsonl").read_text(encoding="utf-8").splitlines()) == 30
@@ -100,7 +100,7 @@ def test_missing_answers_are_an_error(cfg):
     gold = eval_records(cfg, "test")[:2]
     ans.write_part(cfg.run_dir / cfg.answers_name / "test",
                    [{"id": gold[0]["ID"], "sample": 0, "seed": 1, "text": "[]", "finish_reason": "stop"}])
-    with pytest.raises(RuntimeError, match="не хватает"):
+    with pytest.raises(RuntimeError, match="missing"):
         finalize.evaluate_split(cfg, "test", cfg.run_dir / "r")
 
 
@@ -110,5 +110,5 @@ def test_profiles():
     assert select_profile("NVIDIA A100-SXM4-40GB", 40.0).name == "40gb"
     assert select_profile("NVIDIA L4", 22.49).name == "24gb"
     for name, mem in (("Tesla T4", 15.0), ("Tesla V100-SXM2-16GB", 16.0)):
-        with pytest.raises(RuntimeError, match="не поддерживается"):
+        with pytest.raises(RuntimeError, match="not supported"):
             select_profile(name, mem)

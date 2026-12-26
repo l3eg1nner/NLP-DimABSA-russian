@@ -1,4 +1,4 @@
-"""Эксперимент 07: сдвиг valence и arousal на ручных кортежах и сквозной прогон, где вместо test подставлен dev."""
+"""Experiment 07: shift of valence and arousal on hand-made tuples and an end-to-end run with dev in place of dev."""
 import importlib.util
 import json
 from pathlib import Path
@@ -19,7 +19,7 @@ spec = importlib.util.spec_from_file_location("exp07_run", EXP / "run.py")
 run = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(run)
 CFG = json.loads((EXP / "config.json").read_text(encoding="utf-8"))
-sandbox = t6.sandbox  # фикстура: настоящие запуски, у которых вместо test лежит dev
+sandbox = t6.sandbox  # fixture: real runs with dev in place of dev
 
 
 def t(v, a, aspect="еда"):
@@ -30,14 +30,14 @@ def decision(b_v=0.4, b_a=1.0, use_v=True, use_a=True):
     return {"valence": {"b": b_v, "apply": use_v}, "arousal": {"b": b_a, "apply": use_a}}
 
 
-# ---------- Сдвиг ----------
+# ---------- Shift ----------
 def test_both_constants_are_subtracted_and_clipped():
     pred = {"r:1": [t(8.0, 7.0), t(1.2, 1.5, "сервис"), t(9.0, 9.0, "чай")]}
     assert apply_va_shift(pred, 0.5, 1.0)["r:1"] == [t(7.5, 6.0), t(1.0, 1.0, "сервис"), t(8.5, 8.0, "чай")]
     assert apply_va_shift(pred, -0.5, -1.0)["r:1"] == [t(8.5, 8.0), t(1.7, 2.5, "сервис"), t(9.0, 9.0, "чай")]
     assert pred["r:1"][0] == t(8.0, 7.0)
     assert apply_va_shift(pred, 0.0, 1.0) == apply_arousal_shift(pred, 1.0)
-    with pytest.raises(ValueError, match="конечными"):
+    with pytest.raises(ValueError, match="finite"):
         apply_va_shift(pred, float("nan"), 1.0)
 
 
@@ -61,7 +61,7 @@ def test_variant_uses_only_constants_that_passed(use_v, use_a, arousal, both):
 
 @pytest.mark.parametrize("noise_v, noise_a, passed", [(0.1, 3.0, (True, False)), (3.0, 0.1, (False, True)), (0.1, 0.1, (True, True))])
 def test_three_se_rule_is_checked_for_each_constant(noise_v, noise_a, passed):
-    """Ошибка каждого поля 0.5 ± noise: при большом разбросе по отзывам константа правило не проходит."""
+    """The error of each field is 0.5 ± noise: with a large spread over reviews the constant does not pass the rule."""
     gold = {f"r{i}:1": [t(5.0, 5.0)] for i in range(10)}
     pred = {f"r{i}:1": [t(5.5 + (-1) ** i * noise_v, 5.5 + (-1) ** i * noise_a)] for i in range(10)}
     exp = object.__new__(run.Experiment)
@@ -72,19 +72,19 @@ def test_three_se_rule_is_checked_for_each_constant(noise_v, noise_a, passed):
     d = exp.decide({"x": pred}, {2: gold})
     x = d["systems"]["x"]
     assert tuple(x[k]["apply"] for k in run.FIELDS) == passed
-    # Не прошедшая константа не действует и на dev.
+    # A rejected constant is not applied on dev either dev.
     cf1 = x["dev_cF1"]
     assert (cf1["both"] == cf1["arousal"]) is (not passed[0]) and (cf1["arousal"] == cf1["without_shift"]) is (not passed[1])
     assert d["groups"]["x"]["both_minus_arousal"]["diff"] == pytest.approx(cf1["both"] - cf1["arousal"], abs=1e-7)
     exp.old_decisions["x"]["b"] += 0.1
-    with pytest.raises(SystemExit, match="сдвиг arousal не тот"):
+    with pytest.raises(SystemExit, match="the arousal shift differs"):
         exp.decide({"x": pred}, {2: gold})
 
 
 def test_leave_one_review_out_does_not_use_own_review():
     gold = {"r1:1": [t(5.0, 5.0)], "r1:2": [t(5.0, 5.0)], "r2:1": [t(5.0, 5.0)]}
     pred = {"r1:1": [t(6.0, 7.0)], "r1:2": [t(8.0, 7.0)], "r2:1": [t(5.5, 5.25)]}
-    got = run.loo_shifted(pred, gold, 2, ["valence", "arousal"])  # r1: b = 0.5 и 0.25 по r2; r2: b = 2 и 2 по r1
+    got = run.loo_shifted(pred, gold, 2, ["valence", "arousal"])  # r1: b = 0.5 and 0.25 from r2; r2: b = 2 and 2 from r1
     assert got == {"r1:1": [t(5.5, 6.75)], "r1:2": [t(7.5, 6.75)], "r2:1": [t(3.5, 3.25)]}
     assert run.loo_shifted(pred, gold, 2, ["arousal"])["r1:1"] == [t(6.0, 6.75)]
     assert run.loo_shifted(pred, gold, 2, []) == pred
@@ -96,7 +96,7 @@ def test_bootstrap_with_both_constants():
     pred = {s: [t(*rng.uniform(1, 9, 2)), t(5.0, 5.0, "лишнее")] for s in gold}
     w, b = review_weights(20, 30, 1), rng.normal(0.5, 1, (30, 2))
     got = run.boot_cf1_shifted(pred, gold, w, b)
-    for i in (0, 7, 29):  # своя пара констант в каждой выборке
+    for i in (0, 7, 29):  # each resample has its own pair of constants
         q = apply_va_shift(pred, *b[i])
         assert got[i] == pytest.approx(run.e5.boot_cf1(run.review_counts(q, gold), w[i:i + 1])[0], abs=1e-9)
     only_a = b * [False, True]
@@ -111,10 +111,10 @@ def test_polarity_diagnostic():
                    "negative": {"n_pairs": 1, "valence_error": 0.0, "arousal_error": -1.0, "va_quality": pytest.approx(q)}}
 
 
-# ---------- Сквозной прогон ----------
+# ---------- End-to-end run ----------
 @pytest.fixture
 def make(sandbox, monkeypatch, tmp_path):
-    """Эксперимент 06 на подменённых данных (только системы из плана 07) и config.json поверх него."""
+    """Experiment 06 on replaced data (only the systems used in 07) and a config.json on top of it."""
     monkeypatch.setattr(run.e6, "load_gold", lambda *a: t6.REAL_LOAD(*a[:-1], "dev"))
 
     def build(name="e", garbage=False):
@@ -147,7 +147,7 @@ def test_dev_then_test_end_to_end(make, official):
     d, m = json.loads(first["decisions.json"]), json.loads(first["metrics.json"])
     old = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))["test"]["groups"]
     assert len(d["systems"]) == 6 and m["inputs"] == d["inputs"]
-    for g, x in m["test"]["groups"].items():  # старые варианты повторяют 06 вместе с интервалами
+    for g, x in m["test"]["groups"].items():  # the previous variants repeat 06 together with the intervals
         for v, state in (("without_shift", "without_shift"), ("arousal", "final")):
             assert x["variants"][v] == pytest.approx(old[g][state], abs=1e-7)
             diff = x[f"both_minus_{v}"]
@@ -159,22 +159,22 @@ def test_dev_then_test_end_to_end(make, official):
         assert fast_cf1(saved, gold) == pytest.approx(m["test"]["groups"][f"st{s}_all"]["variants"]["both"]["cF1"], abs=1e-7)
     for x in m["diagnostics_not_for_selection"]["polarity"].values():
         assert all(x["both"][k]["arousal_error"] == x["arousal"][k]["arousal_error"] for k in ("positive", "negative"))
-    assert "Только arousal (06)" in first["report.md"].decode()
+    assert "| Arousal only |" in first["report.md"].decode()
 
     run.main(["dev", *args])
     run.main(["test", *args])
     assert {f.relative_to(out).as_posix(): f.read_bytes() for f in out.rglob("*") if f.is_file()} == first
 
-    path = out / "decisions.json"  # правка решений
+    path = out / "decisions.json"  # edited decisions
     d["systems"]["st2_all"]["valence"]["b"] += 0.1
     path.write_text(json.dumps(d), encoding="utf-8")
-    with pytest.raises(SystemExit, match="правили руками"):
+    with pytest.raises(SystemExit, match="edited by hand"):
         run.main(["test", *args])
-    with pytest.raises(SystemExit, match="не перезаписываю"):
+    with pytest.raises(SystemExit, match="not overwriting"):
         run.main(["dev", *args])
     path.write_bytes(first["decisions.json"])
 
-    config = Path(args[1])  # изменённые входы: свой config.json, файлы эксперимента 06, ответы моделей
+    config = Path(args[1])  # changed inputs: own config.json, files of experiment 06, answers of the models
     before = config.read_text()
     config.write_text(json.dumps({**json.loads(before), "main_groups": ["st2_all"]}))
     with pytest.raises(SystemExit, match="config_sha256"):
@@ -190,7 +190,7 @@ def test_dev_then_test_end_to_end(make, official):
     run.main(["test", *args])
     answers = next((Path(json.loads((folder / "config.json").read_text())["sources"]["2"]["runs_dir"])).glob("*/parsed_answers_test.jsonl"))
     answers.write_bytes(b"x\n" * 1440)
-    with pytest.raises(SystemExit, match="запуски"):
+    with pytest.raises(SystemExit, match="the runs"):
         run.main(["test", *args])
 
 
@@ -201,15 +201,15 @@ def test_numbers_of_experiment_06_must_be_reproduced(make, state, variant):
     metrics["test"]["systems"]["st3_all"][state]["cF1"] += 1e-4
     (folder / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
     run.main(["dev", *args])
-    with pytest.raises(SystemExit, match=f"st3_all, {variant}: cF1 .* разошлась с экспериментом 06"):
+    with pytest.raises(SystemExit, match=f"st3_all, {variant}: cF1 .* differs from experiment 06"):
         run.main(["test", *args])
     assert [f.name for f in out.iterdir()] == ["decisions.json"]
 
 
 def test_dev_step_does_not_parse_test(make, monkeypatch):
-    """Вместо ответов test мусор, gold test открыть нельзя: решения те же."""
+    """Garbage instead of test answers, test gold cannot be opened: the decisions stay the same."""
     good, bad = make("good"), make("bad", garbage=True)
-    monkeypatch.setattr(run.e6, "load_gold", lambda *a: pytest.fail("шаг dev открыл test") if a[-1] == "test" else t6.REAL_LOAD(*a))
+    monkeypatch.setattr(run.e6, "load_gold", lambda *a: pytest.fail("the dev step opened test") if a[-1] == "test" else t6.REAL_LOAD(*a))
     (x, y) = ({}, {})
     for (args, out, _), result in ((good, x), (bad, y)):
         run.main(["dev", *args])
@@ -218,12 +218,12 @@ def test_dev_step_does_not_parse_test(make, monkeypatch):
 
 
 def test_test_step_needs_decisions(tmp_path):
-    with pytest.raises(SystemExit, match="сначала выполните run.py dev"):
+    with pytest.raises(SystemExit, match="run `run.py dev` first"):
         run.main(["test", "--out", str(tmp_path)])
 
 
 def test_dev_arousal_variant_matches_experiment_06(official, tmp_path):
-    """Настоящие данные, только dev: без сдвига и только с arousal цифры те же, что в decisions.json эксперимента 06."""
+    """Real data, dev only: without the shift and with arousal only the numbers equal those in decisions.json of experiment 06."""
     run.main(["dev", "--out", str(tmp_path)])
     got = json.loads((tmp_path / "decisions.json").read_text(encoding="utf-8"))["systems"]
     old = json.loads((ROOT / CFG["exp06"] / "decisions.json").read_text(encoding="utf-8"))["systems"]

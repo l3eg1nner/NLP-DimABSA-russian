@@ -1,7 +1,6 @@
-"""Ноутбук 03: четыре запуска подряд. Ячейки выполняются целиком, этапы, карта и google.colab подставные.
+"""Training notebook of experiment 03: four runs in a row. The cells are executed as a whole; stages, the GPU and google.colab are fake.
 
-Ячейки берутся из записанного ноутбука сида 0 (код ячеек у двух записанных ноутбуков одинаковый, см. test_notebook),
-RUNS по умолчанию подставляется полный список из четырёх запусков.
+The code cells come from the notebook in the repository, RUNS is the full list of four runs.
 """
 import json
 import shutil
@@ -16,11 +15,11 @@ from llm_sft import runner
 from llm_sft.config import RunConfig
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = ROOT / "experiments/03_mistral_gemma_train_only_st2/notebook_gemma_mistral_seed0.ipynb"
+NOTEBOOK = ROOT / "experiments/03_mistral_gemma_train_only_st2/train_and_generate.ipynb"
 CELLS = {c["id"]: "".join(c["source"]) for c in json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"] if c["cell_type"] == "code"}
 L4, A100 = ("NVIDIA L4", 22.5), ("NVIDIA A100-SXM4-40GB", 40.0)
 GEMMA, MISTRAL = "gemma-3-27b_rus-restaurant_st2_train_only_seed", "mistral-small-3.2-24b_rus-restaurant_st2_train_only_seed"
-# Имя запуска, gen_seed, число ответов. Менять нельзя: по ним находятся уже сделанные запуски.
+# Run name, gen_seed, number of answers. They must not change: finished runs are found by them.
 EXPECTED = [(GEMMA + "0", 200, 15), (MISTRAL + "0", 100, 30), (GEMMA + "1", 201, 15), (MISTRAL + "1", 101, 30)]
 NAMES = [e[0] for e in EXPECTED]
 ALL_RUNS = [("gemma", 0), ("mistral", 0), ("gemma", 1), ("mistral", 1)]
@@ -28,7 +27,7 @@ ALL_RUNS = [("gemma", 0), ("mistral", 0), ("gemma", 1), ("mistral", 1)]
 
 @pytest.fixture
 def nb(tmp_path, monkeypatch):
-    """run() выполняет ячейки после «code». fail — {(имя запуска, этап): исключение}, events — что происходило."""
+    """run() executes the cells after "code". fail: {(run name, stage): exception}, events: what happened."""
     events, fail, shown = [], {}, []
 
     def event(cfg, what):
@@ -79,11 +78,11 @@ def nb(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "freeze", lambda python: "torch==2")
     monkeypatch.setattr(runner, "download_base_model", lambda python, cfg: event(cfg, "model"))
     monkeypatch.setattr(runner, "run_stage", run_stage)
-    # Диск проверяют другие тесты, здесь важен порядок вызовов.
+    # Yandex Disk is checked by other tests, here the order of calls matters.
     monkeypatch.setattr(runner, "check_disk", lambda cfg, store: event(cfg, "check_disk"))
     monkeypatch.setattr(runner, "publish_results", lambda cfg, store, archive: event(cfg, "publish"))
     monkeypatch.setattr(runner, "publish_adapter", lambda cfg, store, path: None)
-    monkeypatch.setattr(runner, "disk_contents", lambda cfg, store, archive: {"адаптер": nb.on_disk})
+    monkeypatch.setattr(runner, "disk_contents", lambda cfg, store, archive: {"adapter": nb.on_disk})
 
     def run(**config):
         ns = {"runner": runner, "CODE_DIR": tmp_path, "YaDiskStore": lambda token, root: SimpleNamespace(root=root, delete=lambda n: None)}
@@ -104,7 +103,7 @@ def test_four_runs_in_order(nb, capsys, tmp_path):
     nb.run()
     assert nb.events == [(NAMES[0], "check_disk"), ("", "external"), ("", "env"), *[(n, w) for n in NAMES for w in WHOLE_RUN]]
     assert [(c.run_name, c.gen_seed, c.n_samples) for c in nb.cfgs] == EXPECTED
-    recipe = RunConfig().train_identity()  # эксперимент 02
+    recipe = RunConfig().train_identity()  # experiment 02
     for i, cfg in enumerate(nb.cfgs):
         gemma = i % 2 == 0
         model = {"model_key": "gemma-3-27b", "revision": "c08b2ba63738aa8cfc60f06741d6356ef4e60b3f"} if gemma else {}
@@ -114,11 +113,11 @@ def test_four_runs_in_order(nb, capsys, tmp_path):
         assert (cfg.run_dir / "gpu.txt").read_text() == "card\n" and (cfg.run_dir / "environment.txt").read_text() == "torch==2"
     assert len(nb.shown) == 4 and nb.shown[0][2] == [{"step": 1, "loss": 2.0}]
     out = capsys.readouterr().out
-    assert f"\nЗапуск 2 из 4: {NAMES[1]}\n" in out
-    table = out[out.index("Итог. cF1 при 15 ответах"):]
+    assert f"\nRun 2 of 4: {NAMES[1]}\n" in out
+    table = out[out.index("Summary. cF1 with 15 answers"):]
     for name in NAMES:
         row = next(line for line in table.splitlines() if line.startswith(name))
-        assert row.split() == [name, "готов", "0.5100", "0.5600", "0", "ч", "00", "мин", f"{name}_results.zip"]
+        assert row.split() == [name, "done", "0.5100", "0.5600", "0", "h", "00", "min", f"{name}_results.zip"]
         assert (tmp_path / "runs" / "03_train_only_st2" / f"{name}_results.zip").exists()
 
 
@@ -127,20 +126,20 @@ def test_smoke_of_first_run(nb, capsys):
     name = NAMES[0] + "_smoke"
     assert [w for n, w in nb.events if n] == ["check_disk", "check_disk", "model", "train", "train", "generate", "finalize", "download", "publish"]
     assert {n for n, _ in nb.events if n} == {name} and nb.cfgs[0].smoke_test and nb.cfgs[0].n_samples == 3
-    assert "Запуск 1 из 1" in (out := capsys.readouterr().out) and "Быстрая проверка пройдена" in out
+    assert "Run 1 of 1" in (out := capsys.readouterr().out) and "Smoke test passed" in out
 
 
 @pytest.mark.parametrize("stage", ["check_disk", "model", "train", "generate", "finalize"])
 def test_failure_does_not_stop_others(nb, capsys, stage):
-    nb.fail[NAMES[1], stage] = RuntimeError("причина сбоя") if stage != "model" else KeyError("x")
-    with pytest.raises(RuntimeError, match=f"(?s)Сбоев: 1 из 4.*{NAMES[1]}"):
+    nb.fail[NAMES[1], stage] = RuntimeError("the cause of the failure") if stage != "model" else KeyError("x")
+    with pytest.raises(RuntimeError, match=f"(?s)Failures: 1 of 4.*{NAMES[1]}"):
         nb.run()
     out = capsys.readouterr().out
-    assert "СБОЙ в запуске 2 из 4" in out and ("причина сбоя" in out or "KeyError: 'x'" in out and "in run_one" in out)
-    table = " ".join(out[out.index("Итог."):].split())
-    assert [f"{n} СБОЙ" in table for n in NAMES] == [False, True, False, False] and table.count("_results.zip") == 3
+    assert "FAILURE in run 2 of 4" in out and ("the cause of the failure" in out or "KeyError: 'x'" in out and "in run_one" in out)
+    table = " ".join(out[out.index("Summary."):].split())
+    assert [f"{n} FAILED" in table for n in NAMES] == [False, True, False, False] and table.count("_results.zip") == 3
     assert [n for n, w in nb.events if w == "publish"] == [NAMES[0], *NAMES[2:]]
-    # Повтор после исправления проходит все запуски теми же функциями.
+    # A repeat after the fix goes through all runs with the same functions.
     nb.fail.clear()
     nb.run()
 
@@ -150,8 +149,8 @@ def test_interrupt_stops_everything(nb, capsys):
     with pytest.raises(KeyboardInterrupt):
         nb.run()
     assert nb.events[-1] == (NAMES[1], "generate")
-    table = " ".join(capsys.readouterr().out.split("Итог.")[1].split())
-    assert all(f"{n} {status}" in table for n, status in zip(NAMES, ("готов", "прерван", "не начат", "не начат")))
+    table = " ".join(capsys.readouterr().out.split("Summary.")[1].split())
+    assert all(f"{n} {status}" in table for n, status in zip(NAMES, ("done", "interrupted", "not started", "not started")))
 
 
 def test_checks_before_start(nb):
@@ -160,62 +159,62 @@ def test_checks_before_start(nb):
             nb.run(**config)
         assert not nb.events
     for bad in ([("qwen", 0)], [("gemma", "0")], [("gemma", 1.0)], [("gemma", -1)], ["gemma"], ("gemma", 0)):
-        stopped("RUNS: .*не подходит.*mistral, gemma", ValueError, RUNS=bad)
-    stopped("указан дважды", ValueError, RUNS=[("gemma", 0), ("mistral", 0), ("gemma", 0)])
-    stopped("пуст", ValueError, RUNS=[])
+        stopped("RUNS: .*is invalid.*mistral, gemma", ValueError, RUNS=bad)
+    stopped("is listed twice", ValueError, RUNS=[("gemma", 0), ("mistral", 0), ("gemma", 0)])
+    stopped("the list is empty", ValueError, RUNS=[])
     nb.free = 60e9
-    stopped("около 65 ГБ.*скачать: 2")
+    stopped("About 65 GB.*to download: 2")
     nb.gpu = ("Tesla T4", 15.0)
-    stopped("T4 не поддерживается")
+    stopped("T4 is not supported")
     nb.gpu = L4
-    nb.run(RUNS=[("mistral", 0), ("mistral", 1)])  # одна модель, 60 ГБ хватает
+    nb.run(RUNS=[("mistral", 0), ("mistral", 1)])  # one model, 60 GB are enough
     assert [c.run_name for c in nb.cfgs] == [NAMES[1], NAMES[3]]
 
 
 def test_gemma_on_l4(nb, capsys):
-    """Gemma на L4 идёт с проверенным профилем без флагов, ноутбук только предупреждает о долгом запуске."""
+    """Gemma on L4 uses the verified profile without flags, the notebook only warns about the long run."""
     nb.gpu = L4
     nb.run(RUNS=[("mistral", 0)])
     out = capsys.readouterr().out
-    assert "профиль 24gb, физический батч 2" in out and "помещается, но долго" not in out
+    assert "profile 24gb, physical batch 2" in out and "but is slow" not in out
     nb.run(RUNS=[("gemma", 0), ("mistral", 0)])
     out = capsys.readouterr().out
-    assert f"{NAMES[0]}, сид генерации 200, ответов 15, профиль 24gb-gemma, физический батч 1" in out
-    assert "профиль 24gb, физический батч 2" in out and "помещается, но долго" in out
+    assert f"{NAMES[0]}, generation seed 200, answers 15, profile 24gb-gemma, physical batch 1" in out
+    assert "profile 24gb, physical batch 2" in out and "but is slow" in out
     assert [n for n, w in nb.events if w == "publish"] == [NAMES[1], NAMES[0], NAMES[1]]
 
 
 def test_early_disk_check(nb, capsys):
-    """Останавливает до установки окружения, только если начать нельзя ни один запуск."""
+    """Stops before the environment is installed only if no run can start."""
     for name in NAMES:
-        nb.fail[name, "check_disk"] = RuntimeError("Диск не принимает файлы")
-    with pytest.raises(RuntimeError, match="(?s)Ни один запуск.*не принимает"):
+        nb.fail[name, "check_disk"] = RuntimeError("Yandex Disk rejects files")
+    with pytest.raises(RuntimeError, match="(?s)None of the RUNS can start.*rejects"):
         nb.run()
     assert ("", "env") not in nb.events
     for name in NAMES[1:]:
         del nb.fail[name, "check_disk"]
-    with pytest.raises(RuntimeError, match="Сбоев: 1 из 4"):
+    with pytest.raises(RuntimeError, match="Failures: 1 of 4"):
         nb.run()
 
 
 def test_without_yadisk_and_without_browser(nb, capsys):
-    nb.reply, nb.on_disk = None, False  # вкладка закрыта
+    nb.reply, nb.on_disk = None, False  # the tab is closed
     nb.run(RUNS=[("gemma", 0)])
     assert (NAMES[0] + "_results.zip", "files.download") in nb.events
     out = capsys.readouterr().out
-    assert "Браузер не ответил" in out and "готов, на Диске не всё" in out
+    assert "The browser did not respond" in out and "done, Disk incomplete" in out
     cfg = nb.cfgs[0]
     runner.run_all("py", "src", [cfg], [None])
-    assert "Яндекс Диск выключен" in capsys.readouterr().out
+    assert "Yandex Disk is off" in capsys.readouterr().out
 
 
 def test_plot_failure_is_only_a_message(nb, capsys, tmp_path):
     runner.show_loss(RunConfig(work_dir=str(tmp_path)))
-    assert "График не построен" in capsys.readouterr().out and not nb.shown
+    assert "The plot was not drawn" in capsys.readouterr().out and not nb.shown
 
 
 def test_kernel_does_not_hold_the_gpu():
-    """Всё, что импортирует ядро ноутбука, не тянет torch: видеопамять занимают только процессы этапов."""
+    """Everything imported by the notebook kernel does not pull in torch: only the processes of the stages occupy GPU memory."""
     pytest.importorskip("requests")
     code = "import sys; from llm_sft import runner; import yadisk_store; print(sorted({'torch', 'vllm', 'unsloth'} & set(sys.modules)))"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env={"PYTHONPATH": str(ROOT / "src")})

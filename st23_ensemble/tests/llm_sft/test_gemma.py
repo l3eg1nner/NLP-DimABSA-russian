@@ -1,4 +1,4 @@
-"""Gemma3: потери, LoRA, продолжение обучения на крошечной модели (CPU); промпт и маска на настоящем токенизаторе."""
+"""Gemma3: loss, LoRA and resumption of training on a tiny model (CPU); prompt and mask with the real tokenizer."""
 from contextlib import nullcontext
 
 import pytest
@@ -42,17 +42,17 @@ def grads(model):
     return {n: p.grad.clone() for n, p in ckpt.trainable(model).items()}
 
 
-# ---------- Потери ----------
+# ---------- Loss ----------
 def test_gemma_forward_ignores_num_items_and_own_loss_does_not(examples):  # noqa: F811
     cfg = gemma_config()
     assert cfg.model["own_loss"] and not RunConfig().model["own_loss"]
-    with pytest.raises(RuntimeError, match="num_items_in_batch"):  # поэтому потери и считаются своим кодом
+    with pytest.raises(RuntimeError, match="num_items_in_batch"):  # this is why the loss is computed by our own code
         T.check_loss_scaling(with_lora_b(tiny_gemma(cfg)), examples[0], 11, "cpu", nullcontext)
     T.check_loss_scaling(with_lora_b(tiny_gemma(cfg)), examples[0], 11, "cpu", nullcontext, own_loss=True)
 
 
 def test_own_loss_equals_model_loss(examples):  # noqa: F811
-    """Один батч целиком: среднее по целевым токенам, которое считает forward Gemma3, и его градиент."""
+    """One batch as a whole: the mean over target tokens computed by the Gemma3 forward, and its gradient."""
     model = with_lora_b(tiny_gemma(gemma_config()))
     batch = examples[:8]
     ours = T.backward_batch(model, batch, 8, 11, "cpu", nullcontext, own_loss=True)
@@ -62,14 +62,14 @@ def test_own_loss_equals_model_loss(examples):  # noqa: F811
     loss.backward()
     assert ours == pytest.approx(float(loss), rel=1e-5)
     assert max_diff(got, grads(model)) < 1e-5
-    # Разбиение на части не меняет ни потери, ни градиент, хотя целевых токенов в частях разное число.
+    # Splitting into parts changes neither the loss nor the gradient, although the parts have different numbers of target tokens.
     model.zero_grad()
     assert T.backward_batch(model, batch, 3, 11, "cpu", nullcontext, own_loss=True) == pytest.approx(ours, rel=1e-5)
     assert max_diff(got, grads(model)) < 1e-5
 
 
 def test_token_type_ids_are_not_needed(examples):  # noqa: F811
-    """Без картинок token_type_ids — нули. В режиме обучения forward их не требует, результат тот же."""
+    """Without images token_type_ids are zeros. In training mode the forward does not require them, the result is the same."""
     model = tiny_gemma(gemma_config()).train()
     batch = T.collate(examples[:4], 11, "cpu")
     batch.pop("labels")
@@ -79,7 +79,7 @@ def test_token_type_ids_are_not_needed(examples):  # noqa: F811
     assert torch.equal(a[mask], b[mask])
 
 
-# ---------- Обучение ----------
+# ---------- Training ----------
 def test_gemma_resume_with_other_physical_batch(examples, tmp_path):  # noqa: F811
     cfg = gemma_config()
     start = {n: p.detach().clone() for n, p in ckpt.trainable(tiny_gemma(cfg)).items()}
@@ -97,19 +97,19 @@ def test_gemma_lora_modules_and_adapter_names(tmp_path):
     assert not any("vision" in n for n in ckpt.trainable(model))
     tensors = load_file(str(T.save_adapter(model, tmp_path / "adapter", cfg, {"identity": {}}) / "adapter_model.safetensors"))
     assert len(tensors) == 2 * 7 * 2
-    assert all(T.ADAPTER_KEY.fullmatch(k) for k in tensors)  # такие имена vLLM переводит в language_model.model.layers.…
+    assert all(T.ADAPTER_KEY.fullmatch(k) for k in tensors)  # vLLM maps such names to language_model.model.layers.…
 
 
 def test_lora_parameter_count():
-    """lora_params в конфигурации: сумма (вход + выход) * 64 по семи слоям каждого блока."""
+    """lora_params in the configuration: the sum of (input + output) * 64 over the seven layers of every block."""
     hidden, heads, kv, ffn = 5376, 32 * 128, 16 * 128, 21504
     sizes = (hidden + heads) * 2 + (hidden + kv) * 2 + (hidden + ffn) * 3
     assert MODELS[GEMMA]["lora_params"] == 62 * 64 * sizes
 
 
-# ---------- Промпт ----------
+# ---------- Prompt ----------
 def test_gemma_prompt_and_mask(official):
-    cfg = RunConfig(model_key=GEMMA, external_dir=str(ROOT / "external"), data_mode="train_only", eval_splits=["dev", "test"])
+    cfg = RunConfig(model_key=GEMMA, external_dir=str(ROOT.parent / "external"), data_mode="train_only", eval_splits=["dev", "test"])
     tok, get_prompt = load_tok(cfg), P.load_get_prompt(cfg.helper_path)
     start, end = tok.convert_tokens_to_ids(["<start_of_turn>", "<end_of_turn>"])
     assert (tok.bos_token_id, tok.eos_token_id, tok.pad_token_id) == (2, end, 0) and end == 106
@@ -120,27 +120,27 @@ def test_gemma_prompt_and_mask(official):
         longest = max(longest, len(ids))
         assert ids[:2] == (tok.bos_token_id, start) and ids.count(tok.bos_token_id) == 1
         assert ids.count(start) == ids.count(end) == 2 and ids[-1] == end
-        assert tok.decode(ids[e.prompt_len:]) == P.label_text(r, 2) + "<end_of_turn>"  # под потерями только ответ
+        assert tok.decode(ids[e.prompt_len:]) == P.label_text(r, 2) + "<end_of_turn>"  # only the answer contributes to the loss
         assert tok.decode(ids[:e.prompt_len]).endswith("<end_of_turn>\n<start_of_turn>model\n")
         assert tuple(P.encode_prompt(r, cfg, tok, get_prompt)) == ids[:e.prompt_len]
     assert longest < 700
-    for split in cfg.eval_splits:  # на ответ остаётся место
+    for split in cfg.eval_splits:  # there is room for the answer
         assert max(len(P.encode_prompt(r, cfg, tok, get_prompt)) for r in eval_records(cfg, split)) + 256 < cfg.max_model_len
 
 
-# ---------- Карты ----------
+# ---------- GPUs ----------
 def test_gemma_profiles():
     cfg = RunConfig(model_key=GEMMA)
     for name, gib, want, batch in (("NVIDIA RTX PRO 6000 Blackwell Server Edition", 95.6, "96gb", 8),
                                    ("NVIDIA A100-SXM4-80GB", 80.0, "80gb", 8), ("NVIDIA A100-SXM4-40GB", 40.0, "40gb", 4)):
         p = select_profile(name, gib, cfg)
         assert (p.name, p.physical_batch) == (want, batch) and p == select_profile(name, gib)
-    for gib in (22.0, 22.5):  # L4 в Colab показывает около 22 ГиБ; проверенный профиль без флагов
+    for gib in (22.0, 22.5):  # L4 in Colab reports about 22 GiB; the verified profile needs no flags
         p = select_profile("NVIDIA L4", gib, cfg)
         assert (p.name, p.physical_batch, p.vllm_memory_utilization, p.vllm_max_num_seqs, p.vllm_enforce_eager,
                 p.vllm_max_num_batched_tokens) == ("24gb-gemma", 1, 0.98, 32, True, 8192)
-    with pytest.raises(RuntimeError, match="T4 не поддерживается.*bf16"):
+    with pytest.raises(RuntimeError, match="T4 is not supported.*bf16"):
         select_profile("Tesla T4", 15.0, cfg)
-    with pytest.raises(RuntimeError, match="мало, нужно не меньше 21.5"):
+    with pytest.raises(RuntimeError, match="is not enough, at least 21.5"):
         select_profile("NVIDIA A10G", 20.0, cfg)
-    assert select_profile("NVIDIA L4", 22.5, RunConfig()).name == "24gb"  # Mistral на L4 как в эксперименте 02
+    assert select_profile("NVIDIA L4", 22.5, RunConfig()).name == "24gb"  # Mistral on L4 as in experiment 02
