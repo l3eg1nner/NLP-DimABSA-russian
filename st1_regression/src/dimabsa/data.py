@@ -9,6 +9,7 @@ import numpy as np
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
 
 DATA_REVISION = "bdc93be1224106ae7d3eb95739c02a76ed4ae8a1"
+DATA_ROOT = Path(__file__).resolve().parents[3] / "external" / "DimABSA2026"
 TRANSLATIONS = ("rus_restaurant", "ukr_restaurant", "tat_restaurant")
 CORPORA = (
     "eng_laptop", "eng_restaurant", "jpn_finance", "jpn_hotel",

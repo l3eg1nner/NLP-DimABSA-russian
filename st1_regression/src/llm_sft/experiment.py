@@ -14,7 +14,7 @@ import time
 import numpy as np
 
 from dimabsa import shift as cal
-from .config import CPU_STAGES, STAGES, definition
+from .config import CPU_STAGES, PROJECT, STAGES, definition
 from dimabsa.data import (CORPORA, DATA_REVISION, TRANSLATIONS, audit, digest,
                    exclude_heldout_train, fold_manifest, load, source, split_train)
 from dimabsa.evaluate import official, scores, write_json, write_predictions
@@ -26,7 +26,7 @@ TELEAI = dict(zip(CORPORA, [1.2425, 1.2139, .6581, .5561, 1.2456, 1.3234,
                            1.7662, .4866, .6103, .9265], strict=True))
 PAI = dict(zip(TRANSLATIONS, [1.2190, 1.1888, 1.5294], strict=True))
 RUS = TRANSLATIONS[:1]
-# Stage 07 variants: which of the two DEV constants each one subtracts.
+# Stage 06 variants: which of the two DEV constants each one subtracts.
 VA_SHIFTS = {"raw": (), "arousal": ("arousal",), "valence": ("valence",),
              "arousal_valence": ("arousal", "valence")}
 
@@ -125,9 +125,9 @@ def load_dependency(output, storage, stage, run_id):
             try:
                 fetch_file(storage, path / name, f"{relative}/{name}")
             except FileNotFoundError as error:
-                raise RuntimeError(f"Этап {stage:02d}: завершённый запуск {run_id} не найден "
-                                   f"в {relative}. Запустите обязательный предыдущий этап "
-                                   "в том же хранилище.") from error
+                raise RuntimeError(f"Stage {stage:02d}: completed run {run_id} not found "
+                                   f"in {relative}. Run the required previous stage "
+                                   "with the same storage.") from error
     marker = load_json(path / "COMPLETED.json")
     if not marker["completed"] or marker["manifest_sha256"] != sha256(path / "manifest.json"):
         raise ValueError(f"Dependency {relative} failed completion/manifest verification")
@@ -163,7 +163,7 @@ class Experiment:
         stable_options = {key: value for key, value in options.items()
                           if key not in {"resume", "active_seeds"} and not (stage in (3, 4) and key in {"folds", "seeds"})}
         self.identity = {"options": stable_options, "dependencies": dependencies,
-                         "dataset_revision": DATA_REVISION, "code_revision": git(Path.cwd(), "rev-parse", "HEAD")}
+                         "dataset_revision": DATA_REVISION, "code_revision": git(PROJECT, "rev-parse", "HEAD")}
         existing = self.path / "config.json"
         if existing.exists() and load_json(existing) != self.identity:
             raise ValueError("Run ID already used for a different configuration")
@@ -218,17 +218,17 @@ class Experiment:
             data = data.select([x.corpus not in TRANSLATIONS or x.id in subset for x in data.inputs])
         return data
 
-    def config(self, model, method, seed, epochs, budget=None):
+    def config(self, model, seed, epochs, budget=None):
         revisions = self.options["model_revisions"]
         if model not in revisions:
             raise ValueError(f"Supply a pinned model revision for {model}")
         return {key: self.options[key] for key in
                 ("profile", "device", "microbatch", "effective_batch", "eval_batch",
                  "max_length", "checkpointing", "rdrop", "pgd")} | {
-            "model": model, "model_revision": revisions[model], "method": method,
+            "model": model, "model_revision": revisions[model], "method": "regression",
             "seed": seed, "epochs": 1 if self.smoke else epochs,
             "examples_per_epoch": 64 if self.smoke else budget,
-            "code_revision": self.identity["code_revision"], "recipe": training_recipe(method),
+            "code_revision": self.identity["code_revision"], "recipe": training_recipe(),
             "checkpoint_interval_seconds": self.options.get("checkpoint_interval_seconds", 1200),
         }
 
@@ -254,18 +254,15 @@ class Experiment:
             return
         config = model["config"]
         weights, tokenizer = load_model(config, self.path / model["checkpoint"])
-        adapter = weights if config["method"] == "generation" else weights.backbone
-        _, count = adapter.get_nb_trainable_parameters()
-        if config["method"] == "regression":
-            count += sum(p.numel() for p in weights.head.parameters())
+        _, count = weights.backbone.get_nb_trainable_parameters()
+        count += sum(p.numel() for p in weights.head.parameters())
         for file, inputs in pending:
             started = time.monotonic()
-            values, invalid = predict(weights, tokenizer, config, inputs, model["metrics"]["fallback"])
+            values = predict(weights, tokenizer, config, inputs)
             write_predictions(file, inputs, values)
-            metadata = {"invalid": invalid, "invalid_rate": invalid / len(inputs),
-                        "seconds": time.monotonic() - started, "parameters": count}
+            metadata = {"seconds": time.monotonic() - started, "parameters": count}
             write_json(file.with_suffix(".inference.json"), metadata)
-        del adapter, weights
+        del weights
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -388,8 +385,8 @@ class Experiment:
             existing = Path(temp) / "config.json"
             if fetch_optional(self.store, existing, f"{self.relative}/config.json"):
                 if load_json(existing) != self.identity:
-                    raise ValueError(f"{self.relative} уже существует с другим SHA или профилем. "
-                                     "Возобновите с прежними настройками или используйте новый RUN_ID.")
+                    raise ValueError(f"{self.relative} already exists with another SHA or profile. "
+                                     "Resume with the original settings or use a new RUN_ID.")
             else:
                 upload_file(self.store, self.path / "config.json", f"{self.relative}/config.json")
         write_json(self.path / "environment.json", preflight(
@@ -398,7 +395,7 @@ class Experiment:
         folds = fold_manifest(self.root)
         write_json(self.path / "splits" / "folds.json", {"folds": folds, "sha256": digest(folds)})
         if self.stage in CPU_STAGES:
-            dependency = self.dependency({2: 1, 7: 5}[self.stage])
+            dependency = self.dependency({2: 1, 6: 5}[self.stage])
             self.artifact(dependency, "selection.json")
             write_json(self.path / "trained.json", {"identity": digest(self.identity)})
             return
@@ -421,7 +418,7 @@ class Experiment:
         if self.stage == 2:
             self.prepare_calibration()
             return
-        if self.stage == 7:
+        if self.stage == 6:
             self.prepare_va_calibration()
             return
         selection, groups, corpora = (trained[key] for key in ("selection", "groups", "corpora"))
@@ -503,7 +500,7 @@ class Experiment:
             for dimension in ("arousal", "valence"):
                 fit = policy[dimension]
                 print(f"dev {name} {dimension}: bias {fit['bias']:+.3f}, SE {fit['se']:.3f}, "
-                      f"{'применяется' if fit['apply'] else 'не применяется'}", flush=True)
+                      f"{'applied' if fit['apply'] else 'not applied'}", flush=True)
             raw = self.system_predictions(dependency, members, "dev")
             records += self.evaluate_va_shifts(name, "dev", raw, policy)
         self.store_metrics("dev", records)
@@ -578,11 +575,11 @@ class Experiment:
                 train = data.select([i not in val_indices for i in range(len(data.inputs))])
                 val = data.select([i in val_indices for i in range(len(data.inputs))])
             phase2 = train.select([x.corpus == RUS[0] for x in train.inputs]) if self.options["phase2"] else None
-            member = self.train("baseline", self.config(model, "regression", seeds[0], epochs), train, val, phase2)
+            member = self.train("baseline", self.config(model, seeds[0], epochs), train, val, phase2)
             # Internal validation contains several corpora with possibly colliding IDs.
             from .modeling import load_model, predict
             weights, tokenizer = load_model(member["config"], self.path / member["checkpoint"])
-            pred, _ = predict(weights, tokenizer, member["config"], val.inputs, member["metrics"]["fallback"])
+            pred = predict(weights, tokenizer, member["config"], val.inputs)
             write_json(self.path / "validation_predictions" / "baseline.json",
                        {"prediction": pred.tolist(), "gold": val.labels.tolist()})
             return {"selected_model": model, "epochs": member["metrics"]["epoch"],
@@ -592,29 +589,21 @@ class Experiment:
         choice = self.upstream_selection(4)
         model, corpora = choice["selected_model"], tuple(choice["selected_corpora"])
         epochs = choice["epochs"]
-        if self.stage == 5:
-            method = "regression"
-            if self.dependencies.get("6"):
-                gen = self.upstream_selection(6)
-                if gen["selected_model"] != model or tuple(gen["selected_corpora"]) != corpora:
-                    raise ValueError("Stage 06 used a different backbone or composition")
-                method, epochs = gen["selected_method"], gen["epochs"]
-            data = self.dataset(corpora)
-            if len(seeds) != 6 or len(set(seeds)) != 6:
-                raise ValueError("Stage 05 requires exactly six distinct seeds")
-            active = self.options.get("active_seeds") or seeds
-            if not set(active).issubset(seeds):
-                raise ValueError("ACTIVE_SEEDS must be a subset of the six declared seeds")
-            members = [self.train(f"seed{seed}", self.config(model, method, seed, epochs), data)
-                       for seed in active]
-            if set(active) != set(seeds):
-                return {"partial": True, "seeds": active}, {}, ()
-            members.sort(key=lambda member: seeds.index(member["config"]["seed"]))
-            groups = {"ensemble_a": members[:3], "ensemble_b": members[3:]}
-            return ({"selected_model": model, "selected_method": method, "selected_corpora": corpora,
-                     "epochs": epochs, "reason": "Frozen backbone, data composition and seed sets"},
-                    groups, TRANSLATIONS)
-        return self.compare_methods(folds, model, corpora, seeds[0])
+        data = self.dataset(corpora)
+        if len(seeds) != 6 or len(set(seeds)) != 6:
+            raise ValueError("Stage 05 requires exactly six distinct seeds")
+        active = self.options.get("active_seeds") or seeds
+        if not set(active).issubset(seeds):
+            raise ValueError("ACTIVE_SEEDS must be a subset of the six declared seeds")
+        members = [self.train(f"seed{seed}", self.config(model, seed, epochs), data)
+                   for seed in active]
+        if set(active) != set(seeds):
+            return {"partial": True, "seeds": active}, {}, ()
+        members.sort(key=lambda member: seeds.index(member["config"]["seed"]))
+        groups = {"ensemble_a": members[:3], "ensemble_b": members[3:]}
+        return ({"selected_model": model, "selected_method": "regression", "selected_corpora": corpora,
+                 "epochs": epochs, "reason": "Frozen backbone, data composition and seed sets"},
+                groups, TRANSLATIONS)
 
     def cross_validate(self, folds, model, seeds, epochs):
         candidates = self.options["models"] if self.stage == 3 else ["all", "translated"]
@@ -647,8 +636,8 @@ class Experiment:
                         train, val, outer = splits[name, seed]
                         val = val.select([x.corpus == RUS[0] for x in val.inputs])
                         outer = outer.select([x.corpus == RUS[0] for x in outer.inputs])
-                        cfg = self.config(name if self.stage == 3 else model, "regression", seed,
-                                          epochs, min(budgets) if self.stage == 4 else None)
+                        cfg = self.config(name if self.stage == 3 else model, seed, epochs,
+                                          min(budgets) if self.stage == 4 else None)
                         member = self.train(label, cfg, train, val)
                         path = self.path / "predictions" / "cv" / f"{label}.jsonl"
                         out = self.infer(member, path, outer.inputs)
@@ -673,7 +662,7 @@ class Experiment:
             corpora = TRANSLATIONS if winner == "translated" else CORPORA
             reason = "Exploratory composition screen: translated must win both matched-budget folds"
         selected_epochs = max(1, round(float(np.median([r["epoch"] for r in rows if r["candidate"] == winner]))))
-        cfg = self.config(model, "regression", required_seeds[0], selected_epochs)
+        cfg = self.config(model, required_seeds[0], selected_epochs)
         member = self.train("selected", cfg, self.dataset(corpora))
         summary = {candidate: {"mean": float(np.mean([r["score"] for r in rows if r["candidate"] == candidate])),
                                "sd": float(np.std([r["score"] for r in rows if r["candidate"] == candidate], ddof=1))}
@@ -682,34 +671,11 @@ class Experiment:
                 "epochs": selected_epochs, "reason": reason, "differences": differences,
                 "cv_summary": summary}, {"selected": [member]}, TRANSLATIONS
 
-    def compare_methods(self, folds, model, corpora, seed):
-        data = self.dataset(corpora)
-        train, val, _ = split_train(data, seed, folds, None)
-        groups, choices = {}, {}
-        trials = []
-        budgets = self.options.get("method_budgets") or definition(6)["options"]["method_budgets"]
-        for method in ("regression", "generation"):
-            candidates = budgets[method]
-            for epochs in candidates:
-                trial = self.train(f"{method}-{epochs}", self.config(model, method, seed, epochs) | {"select_last": True},
-                                   train, val)
-                trials.append({"method": method, "budget": epochs, **trial["metrics"]})
-                write_json(self.path / "validation_trials.json", trials)
-            best = min((x for x in trials if x["method"] == method),
-                       key=lambda x: (x["RMSE_VA"], x["budget"]))
-            choices[method] = best
-            chosen = best["epoch"]
-            groups[method] = [self.train(f"{method}-selected", self.config(model, method, seed, chosen), data)]
-        winner = min(choices, key=lambda x: choices[x]["RMSE_VA"])
-        return {"selected_model": model, "selected_method": winner, "selected_corpora": corpora,
-                "epochs": choices[winner]["epoch"], "reason": "Lowest RMSE among fixed budgets on shared internal TRAIN validation",
-                "trials": trials}, groups, TRANSLATIONS
-
     def test(self, publish=True):
         if self.completed():
             return
         if (self.path / "partial.json").exists():
-            print("Частичный запуск: TEST доступен после завершения всех фолдов и сидов.")
+            print("Partial run: TEST is available after all folds and seeds are finished.")
             return
         if not (self.path / "selection.json").exists():
             raise FileNotFoundError("Run TRAIN/VAL/DEV preparation before TEST")
@@ -734,7 +700,7 @@ class Experiment:
             paired = {variant: paired_difference(raw, pred, gold) for variant, pred in variants.items()
                       if variant not in {"raw", "selected"}}
             write_json(self.path / "metrics" / "calibration_paired_bootstrap.json", paired)
-        elif self.stage == 7:
+        elif self.stage == 6:
             records = self.test_va_shifts(selected)
         else:
             test_sources = {corpus: load(self.root, (corpus,), "test", labels=False)
@@ -816,7 +782,7 @@ class Experiment:
             write_json(self.path / "adapters.json", adapters)
             self.record_environment()
             archive = pack_results(self.path, self.remote_root)
-            print(f"{archive.name}: {archive.stat().st_size / 1e6:.1f} МБ", flush=True)
+            print(f"{archive.name}: {archive.stat().st_size / 1e6:.1f} MB", flush=True)
         if upload:
             for info in adapters.values():
                 upload_bundle(self.store, self.path / info["checkpoint"],
@@ -828,18 +794,12 @@ class Experiment:
         code = self.path / "code"
         code.mkdir(exist_ok=True)
         revision = self.identity["code_revision"]
-        paths = ["src/llm_sft", "src/dimabsa", "experiments/01_teleai_baseline/requirements.txt", "AGENTS.md",
-                 "research/directions/00_common.md", "research/directions/01_st1_llm_head_calibration.md"]
-        for path in (f"experiments/{STAGES[self.stage]}",):
-            if subprocess.run(["git", "cat-file", "-e", f"{revision}:{path}"],
-                              capture_output=True).returncode == 0:
-                paths.append(path)
-        paths.append("src/yadisk_store.py")
-        tracked_paths = [path for path in paths if git(Path.cwd(), "ls-tree", revision, path)]
+        paths = ["src", "requirements-train.txt", f"experiments/{STAGES[self.stage]}/config.json"]
+        tracked_paths = [path for path in paths if git(PROJECT, "ls-tree", revision, path)]
         if tracked_paths:
             archive = code / "source.zip"
             subprocess.run(["git", "archive", "--format=zip", "-o", str(archive),
-                            revision, "--", *tracked_paths], check=True)
+                            revision, "--", *tracked_paths], check=True, cwd=PROJECT)
             write_json(code / "version.json", {"commit": revision, "source_sha256": sha256(archive)})
         environment = load_json(self.path / "environment.json")
         (self.path / "environment.txt").write_text(

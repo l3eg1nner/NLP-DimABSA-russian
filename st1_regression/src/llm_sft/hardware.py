@@ -15,44 +15,44 @@ PROFILES = {
 def resolve_profile(requested, stage):
     if stage in CPU_STAGES:
         if requested not in {"auto", "cpu"}:
-            raise ValueError(f"Этап {stage:02d} обрабатывает сохранённые предсказания на CPU.")
+            raise ValueError(f"Stage {stage:02d} processes stored predictions on the CPU.")
         return "cpu"
     if requested in PROFILES or requested == "cpu":
         return requested
     if requested != "auto":
-        raise ValueError(f"Неизвестный GPU_PROFILE: {requested}")
+        raise ValueError(f"Unknown GPU_PROFILE: {requested}")
     import torch
 
     if not torch.cuda.is_available():
-        raise RuntimeError("CUDA GPU не обнаружен. Выберите A100, L4 или T4 в Colab.")
+        raise RuntimeError("No CUDA GPU found. Select A100, L4 or T4 in Colab.")
     name = torch.cuda.get_device_name(0).upper()
     for profile in PROFILES:
         if profile.upper() in name:
             return profile
-    raise RuntimeError(f"GPU {name} не распознан. Укажите совместимый GPU_PROFILE в первой ячейке.")
+    raise RuntimeError(f"GPU {name} is not recognized. Set a compatible GPU_PROFILE in the first cell.")
 
 
 def gpu_status(profile, stage):
     import torch
 
     if not torch.version.cuda or not torch.cuda.is_available():
-        raise RuntimeError("PyTorch не видит CUDA GPU. Выберите A100, L4 или T4 в Colab.")
+        raise RuntimeError("PyTorch does not see a CUDA GPU. Select A100, L4 or T4 in Colab.")
     device = torch.cuda.get_device_properties(0)
     vram, architecture, precision = PROFILES[profile]
     if ((device.major, device.minor) < architecture or
             (profile != "t4" and not torch.cuda.is_bf16_supported())):
-        raise RuntimeError(f"{device.name} несовместим с профилем {profile} ({precision}). "
-                           "Выберите auto или совместимый GPU. Параметры обучения не были изменены.")
+        raise RuntimeError(f"{device.name} is incompatible with profile {profile} ({precision}). "
+                           "Select auto or a compatible GPU. Training parameters were not changed.")
     free, _ = torch.cuda.mem_get_info(0)
     if min(device.total_memory, free) < vram * GIB:
-        raise RuntimeError(f"{profile}: требуется {vram} GiB свободной VRAM, "
-                           f"на {device.name} доступно {free / GIB:.1f} GiB. "
-                           "Перезапустите Colab или выберите GPU с большей памятью.")
+        raise RuntimeError(f"{profile}: {vram} GiB of free VRAM required, "
+                           f"{device.name} has {free / GIB:.1f} GiB. "
+                           "Restart Colab or select a GPU with more memory.")
     disk = shutil.disk_usage(Path.cwd()).free
     min_disk = 40 if stage == 3 else 24
     if disk < min_disk * GIB:
-        raise RuntimeError(f"Нужно {min_disk} GiB свободного локального диска для весов и артефактов. "
-                           f"Доступно {disk / GIB:.1f} GiB.")
+        raise RuntimeError(f"{min_disk} GiB of free local disk required for weights and artifacts. "
+                           f"Available: {disk / GIB:.1f} GiB.")
     # Exercise CUDA and, for NF4, the installed bitsandbytes kernel before a model download.
     dtype = torch.float16 if profile == "t4" else torch.bfloat16
     try:
@@ -66,7 +66,7 @@ def gpu_status(profile, stage):
             sample @ sample.T
         torch.cuda.synchronize()
     except (RuntimeError, ImportError, OSError) as exc:
-        raise RuntimeError(f"Пробная операция CUDA для {profile} завершилась ошибкой: {exc}") from exc
+        raise RuntimeError(f"CUDA probe for {profile} failed: {exc}") from exc
     return {"gpu": device.name, "vram_bytes": device.total_memory, "vram_free_bytes": free,
             "cuda": torch.version.cuda, "compute_capability": [device.major, device.minor],
             "precision": precision}

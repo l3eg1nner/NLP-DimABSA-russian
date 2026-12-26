@@ -1,4 +1,4 @@
-"""ST1 checkpoint and result files backed by the team's YaDiskStore."""
+"""ST1 checkpoint and result files backed by YaDiskStore."""
 import hashlib
 import json
 from pathlib import Path
@@ -53,7 +53,7 @@ def upload_bundle(store, path, relative):
         return
     manifest = store.upload_bundle(path, relative)
     if store.bundle_manifest(relative) != manifest:
-        raise OSError(f"Не подтверждён комплект {relative}")
+        raise OSError(f"Bundle {relative} is not confirmed")
 
 
 def restore_checkpoint(store, path, relative, artifacts):

@@ -1,6 +1,4 @@
-"""Qwen LoRA models, independent of the experiment and data splits."""
-import re
-
+"""Qwen LoRA regression models, independent of the experiment and data splits."""
 import numpy as np
 import torch
 from torch import nn
@@ -28,55 +26,24 @@ def prompt(example):
     return text
 
 
-def parse_generation(text):
-    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*#\s*(\d+(?:\.\d+)?)\s*", text)
-    if match is None:
-        return None
-    va = tuple(map(float, match.groups()))
-    return va if all(1 <= v <= 9 for v in va) else None
-
-
 class Batches:
     def __init__(self, tokenizer, config):
         self.tokenizer = tokenizer
-        self.generation = config["method"] == "generation"
         self.max_length = config["max_length"]
-        self.target_tokens = 20 if self.generation else 0
-        self.tokenizer.padding_side = "left" if self.generation else "right"
+        self.tokenizer.padding_side = "right"
 
-    def __call__(self, examples, va=None):
+    def __call__(self, examples):
         t = self.tokenizer
-        suffix = t("\nEstimate valence and arousal on a scale from 1 to 9. Reply with V#A only.\n",
-                   add_special_tokens=False)["input_ids"] if self.generation else []
-        tokens = t([prompt(x) for x in examples],
-                   max_length=self.max_length - self.target_tokens - len(suffix),
-                   truncation=True)["input_ids"]
-        tokens = [row + suffix for row in tokens]
-        if self.generation and va is not None:
-            targets = t([f"{v:.2f}#{a:.2f}" for v, a in va],
-                        add_special_tokens=False)["input_ids"]
-            targets = [row + [t.eos_token_id] for row in targets]
-            if any(len(row) > self.target_tokens for row in targets):
-                raise ValueError("Generation answer exceeds reserved token budget")
-            lengths = [len(row) for row in tokens]
-            tokens = [p + y for p, y in zip(tokens, targets, strict=True)]
-        batch = dict(t.pad({"input_ids": tokens}, padding=True, return_tensors="pt"))
-        if va is not None and self.generation:
-            labels = batch["input_ids"].clone()
-            for row, length, mask in zip(labels, lengths, batch["attention_mask"], strict=True):
-                padding = int((mask == 0).sum())
-                row[:padding + length] = -100
-            batch["labels"] = labels
-        return batch
+        tokens = t([prompt(x) for x in examples], max_length=self.max_length, truncation=True)["input_ids"]
+        return dict(t.pad({"input_ids": tokens}, padding=True, return_tensors="pt"))
 
 
 def load_model(config, checkpoint=None):
     from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
-    from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from transformers import AutoModel, AutoTokenizer, BitsAndBytesConfig
 
-    recipe = config.get("recipe") or training_recipe(config["method"])
+    recipe = config.get("recipe") or training_recipe()
     device = config["device"]
-    generation = config["method"] == "generation"
     quantized = config["profile"] in {"l4", "t4"}
     dtype = torch.float32
     if device == "cuda":
@@ -92,8 +59,7 @@ def load_model(config, checkpoint=None):
         kwargs.update(device_map={"": 0}, quantization_config=BitsAndBytesConfig(
             load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype,
             bnb_4bit_use_double_quant=True))
-    factory = AutoModelForCausalLM if generation else AutoModel
-    base = factory.from_pretrained(config["model"], **kwargs)
+    base = AutoModel.from_pretrained(config["model"], **kwargs)
     base.config.pad_token_id = tokenizer.pad_token_id
     base.config.use_cache = False
     if quantized:
@@ -106,12 +72,10 @@ def load_model(config, checkpoint=None):
         adapter = PeftModel.from_pretrained(base, checkpoint / "adapter", is_trainable=True)
     else:
         adapter = get_peft_model(base, LoraConfig(
-            task_type="CAUSAL_LM" if generation else "FEATURE_EXTRACTION",
+            task_type="FEATURE_EXTRACTION",
             r=recipe["lora_rank"], lora_alpha=recipe["lora_alpha"], lora_dropout=recipe["lora_dropout"],
             bias="none",
             target_modules=["q_proj", "k_proj", "v_proj", "o_proj"]))
-    if generation:
-        return adapter, tokenizer
     model = RegressionHead(adapter, recipe["head_dropout"])
     model.head.to(device)
     if checkpoint:
@@ -119,17 +83,15 @@ def load_model(config, checkpoint=None):
     return model, tokenizer
 
 
-def save_model(model, tokenizer, config, path):
+def save_model(model, tokenizer, path):
     path.mkdir(parents=True, exist_ok=True)
-    adapter = model if config["method"] == "generation" else model.backbone
-    adapter.save_pretrained(path / "adapter")
+    model.backbone.save_pretrained(path / "adapter")
     tokenizer.save_pretrained(path / "tokenizer")
-    if config["method"] == "regression":
-        torch.save(model.head.state_dict(), path / "head.pt")
+    torch.save(model.head.state_dict(), path / "head.pt")
 
 
 def regression_loss(model, batch, labels, config):
-    recipe = config.get("recipe") or training_recipe("regression")
+    recipe = config.get("recipe") or training_recipe()
 
     def huber(pred):
         return nn.functional.smooth_l1_loss(pred, labels, beta=recipe["huber_beta"])
@@ -158,22 +120,12 @@ def regression_loss(model, batch, labels, config):
 
 
 @torch.inference_mode()
-def predict(model, tokenizer, config, examples, fallback):
+def predict(model, tokenizer, config, examples):
     model.eval()
     collate = Batches(tokenizer, config)
-    output, failures = [], 0
+    output = []
     batch_size = config["eval_batch"]
     for start in range(0, len(examples), batch_size):
         batch = {k: v.to(config["device"]) for k, v in collate(examples[start:start + batch_size]).items()}
-        if config["method"] == "regression":
-            output.extend(model(**batch).float().cpu().numpy())
-            continue
-        generated = model.generate(**batch, do_sample=False, max_new_tokens=20, use_cache=True,
-                                   pad_token_id=tokenizer.pad_token_id)
-        answers = tokenizer.batch_decode(generated[:, batch["input_ids"].shape[1]:],
-                                         skip_special_tokens=True)
-        for answer in answers:
-            parsed = parse_generation(answer)
-            failures += parsed is None
-            output.append(fallback if parsed is None else parsed)
-    return np.asarray(output), failures
+        output.extend(model(**batch).float().cpu().numpy())
+    return np.asarray(output)

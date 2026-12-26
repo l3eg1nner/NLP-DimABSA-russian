@@ -1,8 +1,8 @@
-"""Присмотр за процессами одного этапа. Запускается как отдельный скрипт, только стандартная библиотека.
+"""Process supervision for one stage. Runs as a separate script, standard library only.
 
-Ядро ноутбука запускает этот скрипт в новом сеансе (setsid), а он запускает сам этап. vLLM держит видеопамять
-в отдельном процессе EngineCore, поэтому завершать нужно всё дерево. Скрипт делает это в двух случаях:
-основной процесс этапа закончился или упал; ядро закрыло канал stdin (остановка ячейки) либо умерло само.
+The notebook kernel starts this script in a new session (setsid), and the script starts the stage itself. Child
+processes may hold GPU memory, so the whole tree has to be terminated. The script does this in two cases: the main
+process of the stage has finished or crashed; the kernel has closed stdin (cell interrupted) or has died.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ PR_SET_CHILD_SUBREAPER = 36
 
 
 def process_table() -> dict[int, tuple[int, int, str]]:
-    """pid -> (pid родителя, сеанс, время запуска). Завершившиеся процессы (зомби) не считаются."""
+    """pid -> (parent pid, session, start time). Finished processes (zombies) are skipped."""
     table = {}
     for name in os.listdir("/proc"):
         if not name.isdigit():
@@ -26,7 +26,7 @@ def process_table() -> dict[int, tuple[int, int, str]]:
         try:
             with open(f"/proc/{name}/stat", encoding="utf-8", errors="replace") as f:
                 fields = f.read().rpartition(")")[2].split()
-        except OSError:  # процесс успел закончиться
+        except OSError:  # the process has already finished
             continue
         if fields[0] not in "ZX":
             table[int(name)] = (int(fields[1]), int(fields[3]), fields[19])
@@ -34,9 +34,9 @@ def process_table() -> dict[int, tuple[int, int, str]]:
 
 
 def stage_processes(leader: int) -> dict[int, str]:
-    """Процессы, запущенные этапом: его сеанс и все их потомки. Чужие процессы сюда попасть не могут."""
+    """Processes started by the stage: its session and all descendants. Unrelated processes cannot appear here."""
     if leader == os.getsid(0) and leader != os.getpid():
-        raise ValueError("Это сеанс самого вызывающего процесса")
+        raise ValueError("This is the session of the calling process itself")
     table = process_table()
     found = {p for p, (_, session, _) in table.items() if session == leader}
     while new := {p for p, (parent, _, _) in table.items() if parent in found} - found:
@@ -45,12 +45,12 @@ def stage_processes(leader: int) -> dict[int, str]:
 
 
 def stop_stage(leader: int, grace: float = 10, keep: int | None = None) -> list[int]:
-    """SIGTERM, через grace секунд SIGKILL. Возвращает номера процессов, которые не удалось завершить."""
+    """SIGTERM, then SIGKILL after grace seconds. Returns the pids that could not be terminated."""
     seen: dict[int, str] = {}
 
     def alive() -> list[int]:
         seen.update(stage_processes(leader))
-        table = process_table()  # время запуска защищает от повторно выданного номера
+        table = process_table()  # the start time guards against a reused pid
         return [p for p, start in seen.items() if p != keep and p in table and table[p][2] == start]
 
     for sig, seconds in ((signal.SIGTERM, grace), (signal.SIGKILL, 10)):
@@ -68,8 +68,8 @@ def stop_stage(leader: int, grace: float = 10, keep: int | None = None) -> list[
 def main(cmd: list[str]) -> int:
     me = os.getpid()
     if os.getsid(0) != me:
-        raise SystemExit("supervise.py нужно запускать в отдельном сеансе")
-    # Осиротевшие процессы этапа переходят к нам, а не к init: так видны и те, что сменили сеанс.
+        raise SystemExit("supervise.py must run in a separate session")
+    # Orphaned stage processes are reparented here, not to init, so those that changed session stay visible.
     ctypes.CDLL(None).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
     child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL)
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Run the registered experiments from the repository root."""
+"""Run a registered experiment stage by stage."""
 import argparse
 import os
 from pathlib import Path
 import re
 
+from dimabsa.data import DATA_ROOT
 from dimabsa.evaluate import write_json
 from yadisk_store import YaDiskStore
 
@@ -21,7 +22,7 @@ def main():
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--options", type=Path)
     parser.add_argument("--dependencies", type=Path)
-    parser.add_argument("--data", type=Path, default=Path("external/DimABSA2026"))
+    parser.add_argument("--data", type=Path, default=DATA_ROOT)
     parser.add_argument("--output", type=Path, default=Path("outputs"))
     parser.add_argument("--yadisk-dir", default="nlp-project-DimABSA", choices=["nlp-project-DimABSA"])
     parser.add_argument("--defer-publish", action="store_true")
@@ -34,7 +35,7 @@ def main():
     defaults = DEFAULTS | stage["options"]
     token = os.environ.pop("YANDEX_DISK_TOKEN", "").strip()
     if not token:
-        parser.error("YANDEX_DISK_TOKEN обязателен. Обучение и выгрузка требуют командного Яндекс Диска.")
+        parser.error("YANDEX_DISK_TOKEN is required: training and publishing store artifacts on Yandex Disk.")
     storage = YaDiskStore(token, args.yadisk_dir)
     profile = resolve_profile(extra.get("profile", defaults["profile"]), args.stage)
     options = defaults | PROFILES[profile] | extra | {"profile": profile}
@@ -63,7 +64,7 @@ def main():
         revisions = load_json(local) if local.exists() else {}
         requested = options["model_revisions"].copy()
         models = options["models"][:1] if args.stage == 1 else options["models"]
-        if args.stage in {4, 5, 6}:
+        if args.stage in {4, 5}:
             source = 3 if args.stage == 4 else 4
             dependency = load_dependency(args.output, storage, source, dependencies.get(str(source)))
             selection = load_json(dependency_artifact(storage, dependency, "selection.json"))

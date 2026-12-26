@@ -1,4 +1,4 @@
-"""CPU analysis of archived Russian ST1 submissions and training records."""
+"""CPU analysis of stored Russian ST1 predictions and training records."""
 import json
 from pathlib import Path
 import re
@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from .data import DATA_REVISION, jsonl, source
+from .data import DATA_REVISION, DATA_ROOT, jsonl, source
 from .evaluate import official, scores
 
 CORPUS = "rus_restaurant"
@@ -55,20 +55,18 @@ def check_data(revision, root):
         return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
 
     if not (root / ".git").exists():
-        raise FileNotFoundError(f"See research/st1_llm/RESULTS.md for the pinned checkout at {root}")
+        raise FileNotFoundError(f"Clone the official DimABSA2026 repository into {root}, see README.md")
     remote = git("remote", "get-url", "origin").lower().removesuffix(".git")
     if (revision != DATA_REVISION or git("rev-parse", "HEAD") != revision
             or remote != "https://github.com/dimabsa/dimabsa2026" or git("status", "--porcelain")):
         raise ValueError(f"Expected clean official DimABSA checkout {revision} in {root}")
 
 
-def load_results(run, data_root):
+def load_results(run, data_root=DATA_ROOT):
+    """Score the stored predictions with the official evaluator and compare with the recorded metrics."""
     config = read_json(run / "config.json")
     check_data(config["dataset_revision"], data_root)
-    recorded = pd.read_csv(run / "results.csv").set_index(["split", "corpus", "model", "variant"],
-                                                         verify_integrity=True)
     metadata, forecasts, gold, reviews, coverage = [], {}, {}, {}, []
-    precision = []
     with TemporaryDirectory() as work:
         for split in ("dev", "test"):
             gold_file = source(data_root, CORPUS, split)
@@ -94,25 +92,20 @@ def load_results(run, data_root):
                     if match is None:
                         raise ValueError(f"{file}: official {metric} not found")
                     np.testing.assert_allclose(float(match[1]), result[metric], rtol=0, atol=1e-10)
-                flat = recorded.loc[(split, CORPUS, model, variant)]
                 for field in [*METRICS, "n"]:
                     np.testing.assert_allclose(result[field], row[field], rtol=0, atol=1e-10,
-                                               err_msg=f"{file}: metrics.json/{field}")
-                    np.testing.assert_allclose(result[field], flat[field], rtol=0, atol=1e-10,
-                                               err_msg=f"{file}: results.csv/{field}")
+                                               err_msg=f"{file}: {field}")
                 forecasts[split, model, variant] = predicted
                 metadata.append({"split": split.upper(), "system": model, "variant": variant,
                                  **{field: result[field] for field in [*METRICS, "n"]}})
-                precision.append({"split": split.upper(), "system": model, "variant": variant,
-                                  "official_RMSE_VA": result["RMSE_VA"],
-                                  "archived_full_RMSE_VA": row["full_precision"]["RMSE_VA"],
-                                  "official_n": result["n"], "archived_full_n": row["full_precision"]["n"]})
-    if len(metadata) != len(recorded.xs(CORPUS, level="corpus")):
-        raise ValueError("Russian metrics.json and results.csv rows differ")
-    return pd.DataFrame(metadata), forecasts, gold, reviews, pd.DataFrame(precision), pd.DataFrame(coverage)
+    return pd.DataFrame(metadata), forecasts, gold, reviews, pd.DataFrame(coverage)
 
 
 def training(run):
+    """Per-epoch records: the committed table, or the individual histories of a fresh run."""
+    table = run / "training_history.csv"
+    if table.is_file():
+        return pd.read_csv(table)
     rows = []
     for path in sorted(run.glob("runs/*/history.json")):
         cfg = read_json(path.with_name("config.json"))
@@ -124,9 +117,9 @@ def training(run):
 
 
 def diagnostics(pred, gold, system, stage):
-    labels = {"raw": "Без коррекции", "selected": "Выбранная политика"}
+    labels = {"raw": "Raw", "selected": "Calibrated"}
     fig, grid = plt.subplots(4, 3, figsize=(11, 12), layout="constrained")
-    fig.suptitle(f"{stage} · {system} · русский ST1")
+    fig.suptitle(f"{stage} · {system} · Russian ST1")
     for s, split in enumerate(("dev", "test")):
         for i, dimension in enumerate(("Valence", "Arousal")):
             dist, scatter, errors = grid[s * 2 + i]
@@ -142,11 +135,11 @@ def diagnostics(pred, gold, system, stage):
                 scatter.scatter(observed, values, s=6, alpha=.3, color=color)
                 errors.hist(values - observed, bins=np.linspace(-8, 8, 65), density=True,
                             histtype="step", color=color, label=f"bias {np.mean(values - observed):+.2f}")
-            dist.set(ylabel=f"{split.upper()} · {dimension}", xlim=(1, 9), xlabel="Оценка")
-            scatter.set(xlim=(1, 9), ylim=(1, 9), xlabel="Gold", ylabel="Прогноз")
-            errors.set(xlabel="Прогноз − gold")
+            dist.set(ylabel=f"{split.upper()} · {dimension}", xlim=(1, 9), xlabel="Score")
+            scatter.set(xlim=(1, 9), ylim=(1, 9), xlabel="Gold", ylabel="Prediction")
+            errors.set(xlabel="Prediction − gold")
             errors.legend(fontsize=8, loc="upper left")
-    for ax, label in zip(grid[0], ["Плотность оценок", "Прогноз и разметка", "Плотность ошибки"], strict=True):
+    for ax, label in zip(grid[0], ["Score density", "Prediction vs. gold", "Error density"], strict=True):
         ax.set_title(label)
     grid[0, 0].legend(fontsize=8, loc="upper left")
     return fig
@@ -159,11 +152,11 @@ def history_plot(history):
         axs[0].plot(rows["epoch"], rows["loss"], label=label, alpha=.75)
         if "RMSE_VA" in rows and rows["RMSE_VA"].notna().any():
             axs[1].plot(rows["epoch"], rows["RMSE_VA"], alpha=.75)
-    axs[0].set(xlabel="Эпоха", ylabel="Потери TRAIN")
+    axs[0].set(xlabel="Epoch", ylabel="Training loss")
     if not axs[1].lines:
         axs[1].remove()
     else:
-        axs[1].set(xlabel="Эпоха", ylabel="RMSE VA внутренней валидации TRAIN")
+        axs[1].set(xlabel="Epoch", ylabel="RMSE VA, internal validation")
     if history["system"].nunique() <= 7:
         axs[0].legend(fontsize=8)
     return fig
@@ -174,7 +167,7 @@ def cv_plot(cv):
     for candidate, rows in cv.groupby("candidate"):
         means = rows.groupby("fold")["score"].mean()
         ax.plot(means.index, means, marker="o", label=candidate)
-    ax.set(xlabel="Внешний фолд TRAIN", ylabel="RMSE VA", xticks=sorted(cv["fold"].unique()))
+    ax.set(xlabel="Outer training fold", ylabel="RMSE VA", xticks=sorted(cv["fold"].unique()))
     ax.legend()
     return fig
 
@@ -198,6 +191,17 @@ def review_bootstrap(predictions, gold, reviews, samples=4000):
 
 def rmse_axes(mse):
     return np.sqrt(np.column_stack([np.atleast_2d(mse), np.atleast_2d(mse).sum(axis=1)]))
+
+
+def intervals(estimates):
+    """RMSE with 95% percentile intervals over reviews, one row per system and axis."""
+    rows = []
+    for (system, variant), (value, samples) in estimates.items():
+        low, high = np.quantile(samples, [.025, .975], axis=0)
+        for i, axis in enumerate(["V", "A", "VA"]):
+            rows.append({"system": system, "variant": variant, "axis": axis, "rmse": value[0, i],
+                         "ci_low": low[i], "ci_high": high[i]})
+    return pd.DataFrame(rows)
 
 
 def contrasts(metrics, comparisons):
@@ -233,7 +237,7 @@ def ensemble_analysis(run, table, pred, gold):
                 ax.text(x, y, f"{value:.2f}", ha="center", va="center",
                         color="white" if value > .65 else "black")
         ax.set(xticks=range(6), yticks=range(6), xticklabels=[s[4:] for s in seeds],
-               yticklabels=[s[4:] for s in seeds], title=f"TEST · ошибки {DIMENSIONS[i]}")
+               yticklabels=[s[4:] for s in seeds], title=f"TEST · errors in {DIMENSIONS[i]}")
     fig.colorbar(heat, ax=axs, shrink=.77)
     comparisons = []
     for ensemble, members in groups.items():
@@ -249,9 +253,7 @@ def ensemble_analysis(run, table, pred, gold):
 
 def va_transfer(run, table, pred, gold):
     comparisons, rows = [], []
-    for path in sorted((run / "calibration").glob("*.json")):
-        system = path.stem
-        policy = read_json(path)
+    for system, policy in sorted(read_json(run / "selection.json")["policies"].items()):
         for variant, base in [("arousal", "raw"), ("valence", "raw"), ("arousal_valence", "raw"),
                               ("arousal_valence", "arousal"), ("selected", "raw")]:
             comparisons.append((f"{system} {variant} − {base}", (system, variant), [(system, base)]))
@@ -270,53 +272,67 @@ def va_transfer(run, table, pred, gold):
                              "raw_bias": bias, "corrected_bias": (after - gold[split][:, i]).mean(),
                              "delta_mse_unbounded": expected, "delta_mse_actual": actual,
                              "bounded_rounded_residual": actual - expected})
-    variants = ["raw", "arousal", "valence", "arousal_valence"]
+    variants = {"raw": "No shift", "valence": "Valence", "arousal": "Arousal", "arousal_valence": "Both"}
     fig, axs = plt.subplots(1, 2, figsize=(10, 4), layout="constrained")
     for ax, split in zip(axs, ("DEV", "TEST"), strict=True):
-        for system in ("ensemble_a", "ensemble_b"):
+        for offset, system, label in ((-.08, "ensemble_a", "Ensemble A"), (.08, "ensemble_b", "Ensemble B")):
             rows_for_plot = table[(table["system"] == system) & (table["split"] == split)]
-            ax.plot(variants, rows_for_plot.set_index("variant").loc[variants, "RMSE_VA"],
-                    marker="o", label=system)
-        ax.set(title=split, ylabel="RMSE VA")
-        ax.tick_params(axis="x", labelrotation=15)
+            ax.plot(np.arange(len(variants)) + offset,
+                    rows_for_plot.set_index("variant").loc[list(variants), "RMSE_VA"], "o", label=label)
+        if split == "TEST":
+            ax.axhline(1.2190, color="0.4", linestyle="--", linewidth=1, label="PAI (published)")
+        ax.set(title=f"Russian {split.lower()}", ylabel="RMSE VA", xlabel="Shift subtracted",
+               xticks=range(len(variants)), xticklabels=variants.values())
         ax.legend()
     return pd.DataFrame(rows), fig, comparisons
 
 
 def calibration_transfers(run):
     rows = []
-    for path in sorted((run / "calibration").glob("*.json")):
-        for direction, check in read_json(path).get("transfer", {}).items():
+    for system, policy in sorted(read_json(run / "selection.json").get("policies", {}).items()):
+        for direction, check in policy.get("transfer", {}).items():
             for variant in ("raw", "shift", "arousal", "valence", "arousal_valence"):
                 if check.get(variant) is not None:
-                    rows.append({"system": path.stem, "direction": direction, "variant": variant,
+                    rows.append({"system": system, "direction": direction, "variant": variant,
                                  "excluded_overlapping_review_pairs": check["excluded"], **check[variant]})
     return pd.DataFrame(rows)
 
 
-def analyze(experiment, root):
-    (run,) = sorted((experiment / "runs").glob("*/config.json"))
-    run = run.parent
+def by_polarity(predictions, gold):
+    rows = []
+    for (split, system, variant), pred in predictions.items():
+        v = gold[split][:, 0]
+        for group, mask in (("V < 4", v < 4), ("4 ≤ V < 6", (v >= 4) & (v < 6)), ("V ≥ 6", v >= 6)):
+            if np.any(mask):
+                rows.append({"split": split.upper(), "system": system, "variant": variant,
+                             "gold_valence": group, **scores(pred[mask], gold[split][mask])})
+    return pd.DataFrame(rows)
+
+
+def analyze(experiment):
+    """Recompute all tables and figures of one experiment and store them in its analysis/ folder."""
+    (config,) = sorted((experiment / "runs").glob("*/config.json"))
+    run = config.parent
     stage = experiment.name[:2]
     written = experiment / "analysis"
     written.mkdir(exist_ok=True)
-    table, predictions, gold, reviews, precision, coverage = load_results(
-        run, root / "external" / "DimABSA2026")
-    tables = {"metrics": table, "precision_audit": precision, "coverage": coverage}
-    systems = (["ensemble_a", "ensemble_b"] if stage in ("05", "07") else
+    table, predictions, gold, reviews, coverage = load_results(run)
+    tables = {"metrics": table}
+    shown = {"coverage": coverage}  # displayed in the notebook, not stored
+    systems = (["ensemble_a", "ensemble_b"] if stage in ("05", "06") else
                ["baseline"] if stage in ("01", "02") else ["selected"])
     plots = {f"diagnostics_{system}": diagnostics(predictions, gold, system, stage)
-             for system in systems}
+             for system in systems if stage not in ("02", "05")}  # 02 and 05 repeat 01 and 06
     history = training(run)
     if not history.empty:
-        tables["training"] = history
+        shown["training"] = history
         plots["training"] = history_plot(history)
     if (run / "cv_results.json").is_file():
-        tables["cv"] = pd.DataFrame(read_json(run / "cv_results.json"))
-        plots["cv"] = cv_plot(tables["cv"])
+        shown["cv"] = pd.DataFrame(read_json(run / "cv_results.json"))
+        plots["cv"] = cv_plot(shown["cv"])
     transfer = calibration_transfers(run)
     if not transfer.empty:
-        tables["cross_dev_archived"] = transfer
+        tables["dev_transfer"] = transfer
     comparisons = [(f"{system} {variant} − raw", (system, variant), [(system, "raw")])
                    for system in systems for (split, name, variant) in predictions
                    if split == "test" and name == system and variant != "raw"]
@@ -324,23 +340,17 @@ def analyze(experiment, root):
         spread, corr, heatmap, comparisons = ensemble_analysis(run, table, predictions, gold)
         tables.update(seed_spread=spread, error_correlations=corr)
         plots["error_correlations"] = heatmap
-    if stage == "07":
+    if stage == "06":
         tables["shift_transfer"], plots["variant_comparison"], comparisons = va_transfer(
             run, table, predictions, gold)
     test = {(system, variant): pred for (split, system, variant), pred in predictions.items() if split == "test"}
-    tables["bootstrap"] = contrasts(review_bootstrap(test, gold["test"], reviews["test"]), comparisons)
-
-    polarity = []
-    for (split, system, variant), pred in predictions.items():
-        v = gold[split][:, 0]
-        for group, mask in (("V < 4", v < 4), ("4 ≤ V < 6", (v >= 4) & (v < 6)), ("V ≥ 6", v >= 6)):
-            if np.any(mask):
-                polarity.append({"split": split.upper(), "system": system, "variant": variant,
-                                 "gold_valence": group, **scores(pred[mask], gold[split][mask])})
-    tables["polarity"] = pd.DataFrame(polarity)
+    estimates = review_bootstrap(test, gold["test"], reviews["test"])
+    tables["intervals"] = intervals(estimates)
+    tables["bootstrap"] = contrasts(estimates, comparisons)
+    tables["polarity"] = by_polarity(predictions, gold)
     for name, result in tables.items():
         result.to_csv(written / f"{name}.csv", index=False, float_format="%.12g")
     for name, plot in plots.items():
         plot.savefig(written / f"{name}.png", dpi=110)
         plt.close(plot)
-    return tables
+    return tables | shown

@@ -91,11 +91,9 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
     seed_all(config["seed"])
     model, tokenizer = load_model(config, snapshot / "last" if snapshot else None)
     parameters = [p for p in model.parameters() if p.requires_grad]
-    recipe = config.get("recipe") or training_recipe(config["method"])
-    groups = [{"params": parameters, "lr": recipe["lora_lr"]}]
-    if config["method"] == "regression":
-        groups = [{"params": [p for p in model.backbone.parameters() if p.requires_grad], "lr": recipe["lora_lr"]},
-                  {"params": list(model.head.parameters()), "lr": recipe["head_lr"]}]
+    recipe = config.get("recipe") or training_recipe()
+    groups = [{"params": [p for p in model.backbone.parameters() if p.requires_grad], "lr": recipe["lora_lr"]},
+              {"params": list(model.head.parameters()), "lr": recipe["head_lr"]}]
     optimizer = torch.optim.AdamW(groups, weight_decay=recipe["weight_decay"])
     scaler = torch.amp.GradScaler("cuda", enabled=config["profile"] == "t4")
     effective = config["effective_batch"]
@@ -111,7 +109,6 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
         epoch_starts.append(epoch_starts[-1] + windows)
     steps = epoch_starts[-1]
     scheduler = get_linear_schedule_with_warmup(optimizer, int(steps * recipe["warmup_fraction"]), steps)
-    fallback = train.labels.mean(axis=0).tolist()
     best_score, history, global_step = math.inf, [], 0
     start, offset, prior_loss, prior_tokens, prior_seconds = 0, 0, 0., 0, 0.
     previous = old.get("previous") if old else None
@@ -138,7 +135,7 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
         pending = current.with_suffix(".tmp")
         if pending.exists():
             shutil.rmtree(pending)
-        save_model(model, tokenizer, config, pending / "last")
+        save_model(model, tokenizer, pending / "last")
         if new_best:
             shutil.copytree(pending / "last", pending / "best")
         elif metrics is not None:
@@ -187,20 +184,11 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
             window_size = sum(map(len, window))
             for indices in window:
                 va = data.labels[indices]
-                batch = collate([data.inputs[i] for i in indices], va)
+                batch = collate([data.inputs[i] for i in indices])
                 batch = {key: value.to(config["device"]) for key, value in batch.items()}
                 tokens += int(batch["attention_mask"].sum())
-                if config["method"] == "generation":
-                    # Equal weight per example across microbatches even when answers differ in length.
-                    result = model(input_ids=batch["input_ids"], attention_mask=batch["attention_mask"])
-                    target = batch["labels"][:, 1:]
-                    logits = result.logits[:, :-1].float()
-                    per_token = torch.nn.functional.cross_entropy(logits.transpose(1, 2), target,
-                                                                  reduction="none")
-                    loss = (per_token.sum(1) / (target != -100).sum(1)).mean()
-                else:
-                    loss = regression_loss(model, batch, torch.as_tensor(va, dtype=torch.float32,
-                                               device=config["device"]), config)
+                loss = regression_loss(model, batch, torch.as_tensor(va, dtype=torch.float32,
+                                       device=config["device"]), config)
                 scaler.scale(loss * (len(indices) / window_size)).backward()
                 loss_total += float(loss.detach()) * len(indices)
             scaler.unscale_(optimizer)
@@ -221,15 +209,15 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
         entry = {"epoch": epoch + 1, "loss": loss_total / len(order), "global_step": global_step,
                  "examples": len(order), "tokens": tokens, "seconds": prior_seconds + time.monotonic() - start_time}
         if validation is not None:
-            prediction, invalid = predict(model, tokenizer, config, validation.inputs, fallback)
-            entry.update(scores(prediction, validation.labels), invalid=invalid)
+            prediction = predict(model, tokenizer, config, validation.inputs)
+            entry.update(scores(prediction, validation.labels))
         history.append(entry)
         log(path / "train.log", entry)
         score = entry.get("RMSE_VA", 0.)
-        new_best = validation is None or config.get("select_last") or score < best_score
+        new_best = validation is None or score < best_score
         if new_best:
             best_score = score
-            metrics = entry | {"fallback": fallback, "trainable_parameters": sum(p.numel() for p in parameters)}
+            metrics = entry | {"trainable_parameters": sum(p.numel() for p in parameters)}
         checkpoint(epoch + 1, new_best=new_best)
         offset, prior_loss, prior_tokens, prior_seconds = 0, 0., 0, 0.
     write_json(path / "history.json", history)

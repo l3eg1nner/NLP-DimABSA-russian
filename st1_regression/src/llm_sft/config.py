@@ -1,19 +1,18 @@
-"""Registered direction 01 experiments and their checked-in plans."""
+"""Registered ST1 experiments and their checked-in configurations."""
 from dataclasses import dataclass
 import json
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+PROJECT = Path(__file__).resolve().parents[2]  # st1_regression/
 STAGES = {
     1: "01_teleai_baseline", 2: "02_arousal_calibration", 3: "03_backbone_comparison",
-    4: "04_data_composition", 5: "05_final_ensemble", 6: "06_regression_vs_generation",
-    7: "07_arousal_valence_calibration",
+    4: "04_data_composition", 5: "05_final_ensemble", 6: "06_arousal_valence_calibration",
 }
-CPU_STAGES = {2, 7}  # Post-processing of stored predictions. No training and no GPU.
+CPU_STAGES = {2, 6}  # Post-processing of stored predictions. No training and no GPU.
 
 
 def definition(stage):
-    path = REPO / "experiments" / STAGES[stage] / "config.json"
+    path = PROJECT / "experiments" / STAGES[stage] / "config.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
