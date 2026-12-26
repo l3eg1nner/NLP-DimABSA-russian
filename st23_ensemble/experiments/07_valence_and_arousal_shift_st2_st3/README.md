@@ -15,7 +15,7 @@
 | PAI, best published result | 57.93 | 55.99 |
 
 - The gain on dev, with the constants estimated without the scored review, is +0.91 and +0.90.
-- Positive aspects of test are rated lower than those of train (mean valence 6.83 against 7.31), while the models stay on the scale of train.
+- Gold valence of dev is not lower than that of train (6.73 against 6.58), so the valence constant corrects a bias of the models. On test it also helps because positive aspects are rated lower than in train (mean valence 6.83 against 7.31).
 - The VA quality of positive aspects rises from 0.918 to 0.945 and that of negative ones falls from 0.916 to 0.899 (ST2). About 75% of the matched pairs are positive. Dev has only 8 negative matched pairs, too few for a separate constant.
 
 **Takeaway.** On ST2 the whole interval lies above the published result of PAI. On ST3 the estimate is higher, but PAI is within the interval.

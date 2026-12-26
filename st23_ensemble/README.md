@@ -12,11 +12,11 @@ The ensemble reaches **63.05 cF1 on ST2 and 57.38 on ST3**, against 57.93 and 55
 2. **Training.** LoRA (r = 64, α = 16), 5 epochs, learning rate 2e-4, batch 16, on train only. Two models × two subtasks × two seeds give eight adapters.
 3. **Sampling.** Each adapter answers every sentence 15 times at temperature 0.8, 120 answers in total. Tuples whose spans do not occur verbatim in the sentence and repeated tuples are dropped.
 4. **Voting.** An (aspect, opinion) pair is kept if at least 61 of the 120 answers contain it; valence and arousal are averaged over these answers. For ST3 the category is the most frequent one among the votes of the four ST3 adapters.
-5. **VA shift.** Train is annotated with higher values than dev and test, and the models reproduce the scale of train. Constant offsets estimated on dev are subtracted: 0.40 for valence, and 1.00 (ST2) or 1.05 (ST3) for arousal. An offset is applied only if it exceeds three standard errors.
+5. **VA shift.** Arousal is annotated lower in dev and test than in train, and on matched dev pairs the models overestimate both arousal and valence. Constant offsets estimated on dev are subtracted: 0.40 for valence, and 1.00 (ST2) or 1.05 (ST3) for arousal. An offset is applied only if it exceeds three standard errors.
 
 ## Results
 
-Russian test set, 630 sentences, 1310 tuples. cF1 × 100, official evaluator, 95% bootstrap intervals over reviews.
+Russian test set, 630 sentences, 1,310 tuples. cF1 × 100, official evaluator, 95% bootstrap intervals over reviews.
 
 | System | ST2 | ST3 |
 |---|---|---|
@@ -37,7 +37,7 @@ On ST2 the gain comes from voting and from the shifts, on ST3 almost only from t
 
 - On ST3 PAI lies within the interval. The predictions of PAI are not public, so no paired comparison is possible. Its models for ST2 and ST3 are not disclosed, so system sizes cannot be compared.
 - The intervals do not cover the variation between trainings: two seeds of the same Mistral configuration differ by about 1.7 points on ST2.
-- The valence shift improves positive aspects (about 75% of the matched pairs) and worsens negative ones: VA quality 0.918 → 0.945 and 0.916 → 0.899 on ST2.
+- The valence shift improves positive aspects (about 75% of the matched pairs) and hurts negative ones: VA quality (1 − distance / √128) 0.918 → 0.945 and 0.916 → 0.899 on ST2. The arousal shift does not hurt negative aspects (0.911 → 0.916).
 - Dev has only 48 sentences. The test labels are public, and every experiment except 08 was scored on test. Thresholds and shift constants were not fitted on test, but Mistral was chosen as the base model from the test results published by nchellwig.
 
 ## Experiments
@@ -58,11 +58,9 @@ cF1 on test. M is Mistral, G is Gemma.
 
 ## Reproduce
 
-Run from `st23_ensemble/` with Python 3.10. The official data go to `external/` in the repository root:
+Run from `st23_ensemble/` with Python 3.10. The official data and scorer are expected in `<repo root>/external/DimABSA2026`; the clone command is in the [root README](../README.md#quick-start).
 
 ```bash
-git clone https://github.com/DimABSA/DimABSA2026 ../external/DimABSA2026
-git -C ../external/DimABSA2026 checkout bdc93be1224106ae7d3eb95739c02a76ed4ae8a1
 python3.10 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 ```
@@ -81,7 +79,7 @@ Both steps of experiment 07 take under a minute. Experiments 04, 05, 06 and 09 a
 Experiments 01 (`run.py`, about 17 minutes), 02 and 03 (`analysis.py`) and some tests also need the published answers of nchellwig (about 2.3 GB); without them these tests are skipped:
 
 ```bash
-git clone https://github.com/NilsHellwig/nchellwig-dimabsa ../external/nchellwig-dimabsa
+[ -d ../external/nchellwig-dimabsa ] || git clone https://github.com/NilsHellwig/nchellwig-dimabsa ../external/nchellwig-dimabsa
 git -C ../external/nchellwig-dimabsa checkout 069f626bcff409f58dde23fd252237aa9cf27255
 ```
 
