@@ -24,7 +24,7 @@
       "bias_A": 0.6653821639072748,
       "PCC_A": 0.5918351385042406
     },
-    "artifact": "predictions/seed42/rus_restaurant/dev_raw.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/seed42/rus_restaurant/dev_raw.jsonl",
     "evaluation_seconds": 1.2548259760000064,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:32:31.793530+00:00",
@@ -87,7 +87,7 @@
       "bias_A": -0.00189626668465491,
       "PCC_A": 0.5918351385042406
     },
-    "artifact": "predictions/seed42/rus_restaurant/dev_arousal.jsonl",
+    "artifact": "../../../04_data_composition/runs/qwen_rus-restaurant_st1_composition_cv/predictions/selected/rus_restaurant/dev_shift.jsonl",
     "evaluation_seconds": 1.3244732370000065,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:32:33.127128+00:00",
@@ -276,7 +276,7 @@
       "bias_A": -0.00189626668465491,
       "PCC_A": 0.5918351385042406
     },
-    "artifact": "predictions/seed42/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/seed42/rus_restaurant/dev_arousal_valence.jsonl",
     "evaluation_seconds": 1.26285519999999,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:32:38.095803+00:00",
@@ -339,7 +339,7 @@
       "bias_A": 0.688925439340097,
       "PCC_A": 0.620050461979432
     },
-    "artifact": "predictions/seed43/rus_restaurant/dev_raw.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/seed43/rus_restaurant/dev_raw.jsonl",
     "evaluation_seconds": 1.254870961999984,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:32:43.177181+00:00",
@@ -591,7 +591,7 @@
       "bias_A": 0.0016542786363799803,
       "PCC_A": 0.6200504619794325
     },
-    "artifact": "predictions/seed43/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/seed43/rus_restaurant/dev_arousal_valence.jsonl",
     "evaluation_seconds": 1.9284978129999786,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:32:49.086587+00:00",
@@ -654,7 +654,7 @@
       "bias_A": 0.6338514834274481,
       "PCC_A": 0.6289958033878836
     },
-    "artifact": "predictions/seed44/rus_restaurant/dev_raw.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/seed44/rus_restaurant/dev_raw.jsonl",
     "evaluation_seconds": 1.239444795000054,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:32:53.576773+00:00",
@@ -906,7 +906,7 @@
       "bias_A": -0.024707329494249218,
       "PCC_A": 0.6289958033878836
     },
-    "artifact": "predictions/seed44/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/seed44/rus_restaurant/dev_arousal_valence.jsonl",
     "evaluation_seconds": 1.245323674999952,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:32:58.655869+00:00",
@@ -969,7 +969,7 @@
       "bias_A": 0.6410830662574297,
       "PCC_A": 0.6038698169219605
     },
-    "artifact": "predictions/seed45/rus_restaurant/dev_raw.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/seed45/rus_restaurant/dev_raw.jsonl",
     "evaluation_seconds": 1.241434374999983,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:03.892085+00:00",
@@ -1221,7 +1221,7 @@
       "bias_A": -0.01985681856414445,
       "PCC_A": 0.6038698169219605
     },
-    "artifact": "predictions/seed45/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/seed45/rus_restaurant/dev_arousal_valence.jsonl",
     "evaluation_seconds": 1.252433437000036,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:08.949762+00:00",
@@ -1284,7 +1284,7 @@
       "bias_A": 0.6753344206162442,
       "PCC_A": 0.614545309385879
     },
-    "artifact": "predictions/seed46/rus_restaurant/dev_raw.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/seed46/rus_restaurant/dev_raw.jsonl",
     "evaluation_seconds": 1.684716109999954,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:16.109726+00:00",
@@ -1536,7 +1536,7 @@
       "bias_A": -0.02258744421123041,
       "PCC_A": 0.6145453093858789
     },
-    "artifact": "predictions/seed46/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/seed46/rus_restaurant/dev_arousal_valence.jsonl",
     "evaluation_seconds": 1.2256272220000142,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:21.122906+00:00",
@@ -1599,7 +1599,7 @@
       "bias_A": 0.6981556056458273,
       "PCC_A": 0.6380041416194239
     },
-    "artifact": "predictions/seed47/rus_restaurant/dev_raw.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/seed47/rus_restaurant/dev_raw.jsonl",
     "evaluation_seconds": 1.2479749540000284,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:25.603817+00:00",
@@ -1851,7 +1851,7 @@
       "bias_A": 0.03205563329660219,
       "PCC_A": 0.6380041416194234
     },
-    "artifact": "predictions/seed47/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/seed47/rus_restaurant/dev_arousal_valence.jsonl",
     "evaluation_seconds": 1.2114473949999933,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:31.813509+00:00",
@@ -1914,7 +1914,7 @@
       "bias_A": 0.6627196955582731,
       "PCC_A": 0.6339927650560955
     },
-    "artifact": "predictions/ensemble_a/rus_restaurant/dev_raw.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/ensemble_a/rus_restaurant/dev_raw.jsonl",
     "evaluation_seconds": 1.232921081000029,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:33.750753+00:00",
@@ -1977,7 +1977,7 @@
       "bias_A": -0.00831643918084174,
       "PCC_A": 0.6339927650560958
     },
-    "artifact": "predictions/ensemble_a/rus_restaurant/dev_arousal.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/ensemble_a/rus_restaurant/dev_shift.jsonl",
     "evaluation_seconds": 1.2415833989999783,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:35.001471+00:00",
@@ -2166,7 +2166,7 @@
       "bias_A": -0.00831643918084174,
       "PCC_A": 0.6339927650560958
     },
-    "artifact": "predictions/ensemble_a/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/ensemble_a/rus_restaurant/dev_arousal_valence.jsonl",
     "evaluation_seconds": 1.234135923999986,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:38.776371+00:00",
@@ -2229,7 +2229,7 @@
       "bias_A": 0.6715243641731671,
       "PCC_A": 0.6315285078668516
     },
-    "artifact": "predictions/ensemble_b/rus_restaurant/dev_raw.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/ensemble_b/rus_restaurant/dev_raw.jsonl",
     "evaluation_seconds": 1.8193223890000354,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:41.348685+00:00",
@@ -2292,7 +2292,7 @@
       "bias_A": -0.00346287649292419,
       "PCC_A": 0.6315285078668517
     },
-    "artifact": "predictions/ensemble_b/rus_restaurant/dev_arousal.jsonl",
+    "artifact": "../../../05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/predictions/ensemble_b/rus_restaurant/dev_shift.jsonl",
     "evaluation_seconds": 1.8455323030000272,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:43.208925+00:00",
@@ -2481,7 +2481,7 @@
       "bias_A": -0.00346287649292419,
       "PCC_A": 0.6315285078668517
     },
-    "artifact": "predictions/ensemble_b/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/ensemble_b/rus_restaurant/dev_arousal_valence.jsonl",
     "evaluation_seconds": 1.2618051800000103,
     "run_id": "qwen_rus-restaurant_st1_arousal_valence",
     "recorded_at": "2026-12-13T13:33:47.012081+00:00",

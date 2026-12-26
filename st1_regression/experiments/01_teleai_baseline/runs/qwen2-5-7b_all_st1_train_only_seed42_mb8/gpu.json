@@ -1,7 +1,0 @@
-{
-  "profile": "l4",
-  "gpu": "NVIDIA L4",
-  "vram_bytes": 23659151360,
-  "cuda": "13.0",
-  "precision": "NF4 QLoRA + BF16"
-}

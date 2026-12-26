@@ -24,7 +24,7 @@
       "bias_A": 0.5767493138453197,
       "PCC_A": 0.6037555697548759
     },
-    "artifact": "predictions/baseline/rus_restaurant/test_raw.jsonl",
+    "artifact": "../../../01_teleai_baseline/runs/qwen2-5-7b_all_st1_train_only_seed42_mb8/predictions/baseline/rus_restaurant/test_raw.jsonl",
     "evaluation_seconds": 1.5042142069999045,
     "run_id": "baseline_rus-restaurant_st1_arousal_mb8",
     "recorded_at": "2026-12-12T13:10:22.756837+00:00",
@@ -87,7 +87,7 @@
       "bias_A": 0.5563457705562924,
       "PCC_A": 0.6037555697548758
     },
-    "artifact": "predictions/baseline/rus_restaurant/test_linear.jsonl",
+    "artifact": "../../../01_teleai_baseline/runs/qwen2-5-7b_all_st1_train_only_seed42_mb8/predictions/baseline/rus_restaurant/test_linear.jsonl",
     "evaluation_seconds": 1.5823378980001053,
     "run_id": "baseline_rus-restaurant_st1_arousal_mb8",
     "recorded_at": "2026-12-12T13:10:24.468897+00:00",
@@ -150,7 +150,7 @@
       "bias_A": -0.01493066443864889,
       "PCC_A": 0.6037555697548759
     },
-    "artifact": "predictions/baseline/rus_restaurant/test_shift.jsonl",
+    "artifact": "../../../01_teleai_baseline/runs/qwen2-5-7b_all_st1_train_only_seed42_mb8/predictions/baseline/rus_restaurant/test_shift.jsonl",
     "evaluation_seconds": 1.2228341640000053,
     "run_id": "baseline_rus-restaurant_st1_arousal_mb8",
     "recorded_at": "2026-12-12T13:10:25.764986+00:00",
@@ -213,7 +213,7 @@
       "bias_A": -0.01493066443864889,
       "PCC_A": 0.6037555697548759
     },
-    "artifact": "predictions/baseline/rus_restaurant/test_selected.jsonl",
+    "artifact": "../../../01_teleai_baseline/runs/qwen2-5-7b_all_st1_train_only_seed42_mb8/predictions/baseline/rus_restaurant/test_shift.jsonl",
     "evaluation_seconds": 1.1712114540000584,
     "run_id": "baseline_rus-restaurant_st1_arousal_mb8",
     "recorded_at": "2026-12-12T13:10:27.014550+00:00",

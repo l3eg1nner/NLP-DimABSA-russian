@@ -24,7 +24,7 @@
       "bias_A": -0.06034700719659978,
       "PCC_A": 0.6006759713829108
     },
-    "artifact": "predictions/baseline/eng_laptop/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0370733800009475,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:24.026517+00:00",
@@ -55,7 +55,7 @@
       "bias_A": -0.09004843639729959,
       "PCC_A": 0.6006759713829107
     },
-    "artifact": "predictions/baseline/eng_laptop/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0360746660007862,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:25.076558+00:00",
@@ -86,7 +86,7 @@
       "bias_A": 0.2949997308955473,
       "PCC_A": 0.6630877464688377
     },
-    "artifact": "predictions/baseline/eng_restaurant/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0447282699969946,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:26.139911+00:00",
@@ -117,7 +117,7 @@
       "bias_A": 0.23942816862784388,
       "PCC_A": 0.6630877464688376
     },
-    "artifact": "predictions/baseline/eng_restaurant/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0378843339931336,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:27.193805+00:00",
@@ -148,7 +148,7 @@
       "bias_A": -0.11151058776998968,
       "PCC_A": 0.6862011064272697
     },
-    "artifact": "predictions/baseline/jpn_finance/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0406320719994255,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:28.255035+00:00",
@@ -179,7 +179,7 @@
       "bias_A": 0.021273895818846377,
       "PCC_A": 0.6862011064272702
     },
-    "artifact": "predictions/baseline/jpn_finance/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0582786699960707,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:29.330010+00:00",
@@ -210,7 +210,7 @@
       "bias_A": -0.0778394388816726,
       "PCC_A": 0.5994995709561557
     },
-    "artifact": "predictions/baseline/jpn_hotel/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.037810082998476,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:30.385789+00:00",
@@ -241,7 +241,7 @@
       "bias_A": -0.0409249521788523,
       "PCC_A": 0.5994995709561561
     },
-    "artifact": "predictions/baseline/jpn_hotel/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0307011639961274,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:31.431738+00:00",
@@ -461,7 +461,7 @@
       "bias_A": 0.023105489264166335,
       "PCC_A": 0.5443675114194508
     },
-    "artifact": "predictions/baseline/rus_restaurant/dev_selected.jsonl",
+    "artifact": "predictions/baseline/rus_restaurant/dev_shift.jsonl",
     "evaluation_seconds": 1.0724176599978819,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:35.678884+00:00",
@@ -524,7 +524,7 @@
       "bias_A": 0.6641669238055194,
       "PCC_A": 0.5094912202911553
     },
-    "artifact": "predictions/baseline/ukr_restaurant/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0279834600005415,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:36.714761+00:00",
@@ -555,7 +555,7 @@
       "bias_A": 0.6433092230914729,
       "PCC_A": 0.5094912202911553
     },
-    "artifact": "predictions/baseline/ukr_restaurant/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0204163579983287,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:37.741110+00:00",
@@ -586,7 +586,7 @@
       "bias_A": 0.5178436815002818,
       "PCC_A": 0.4266056547009436
     },
-    "artifact": "predictions/baseline/tat_restaurant/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0259397529953276,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:38.774335+00:00",
@@ -617,7 +617,7 @@
       "bias_A": 0.5123769243534847,
       "PCC_A": 0.4266056547009435
     },
-    "artifact": "predictions/baseline/tat_restaurant/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0359449759998824,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:39.816333+00:00",
@@ -648,7 +648,7 @@
       "bias_A": 0.10252848447321998,
       "PCC_A": 0.3368875703932393
     },
-    "artifact": "predictions/baseline/zho_finance/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0511695690001943,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:40.897838+00:00",
@@ -679,7 +679,7 @@
       "bias_A": 0.23662724321994646,
       "PCC_A": 0.3368875703932388
     },
-    "artifact": "predictions/baseline/zho_finance/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.054192826995859,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:41.977513+00:00",
@@ -710,7 +710,7 @@
       "bias_A": -0.06855880667218388,
       "PCC_A": 0.6609329100617191
     },
-    "artifact": "predictions/baseline/zho_laptop/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0548273000022164,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:43.062747+00:00",
@@ -741,7 +741,7 @@
       "bias_A": 0.04784501149061113,
       "PCC_A": 0.6609329100617191
     },
-    "artifact": "predictions/baseline/zho_laptop/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.051061700003629,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:44.138827+00:00",
@@ -772,7 +772,7 @@
       "bias_A": -0.1182281294914141,
       "PCC_A": 0.7341639322826081
     },
-    "artifact": "predictions/baseline/zho_restaurant/dev_raw.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.0673336229956476,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:45.239991+00:00",
@@ -803,7 +803,7 @@
       "bias_A": -0.008608925510360724,
       "PCC_A": 0.7341639322826078
     },
-    "artifact": "predictions/baseline/zho_restaurant/dev_linear.jsonl",
+    "artifact": null,
     "evaluation_seconds": 1.1210603630024707,
     "run_id": "qwen2-5-7b_all_st1_train_only_seed42_mb8",
     "recorded_at": "2026-12-12T06:55:46.388923+00:00",

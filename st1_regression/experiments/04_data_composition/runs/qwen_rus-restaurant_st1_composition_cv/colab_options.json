@@ -1,1 +1,0 @@
-{"profile": "auto", "mode": "full", "resume": true, "microbatch": 32, "eval_batch": 256, "checkpointing": false}
