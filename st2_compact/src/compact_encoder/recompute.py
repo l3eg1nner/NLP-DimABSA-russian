@@ -33,7 +33,7 @@ def recompute(precision):
                     if [x.id for x in saved] != [x.id for x in rows]:
                         raise ValueError(f"IDs differ from the test set: {precision}, {lang}, {seed}, {mode}")
                     answers = [x.pairs for x in saved]
-                    # official() also checks that the scorer agrees with our implementation.
+                    # official() also checks that the scorer agrees with metrics.score.
                     official(lang, rows, answers, Path(tmp) / "predictions.jsonl")
                     reviews = counts(rows, answers)
                     gold, n, _, tp = reviews.sum(axis=0)

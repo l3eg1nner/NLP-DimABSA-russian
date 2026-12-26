@@ -66,7 +66,7 @@ CV is the mean cF1 over five folds without the VA shift.
 
 Python 3.12 or newer. All commands run from `st2_compact/`.
 
-**Without training, from saved predictions.** `setup` verifies the data and the scorer in `<repo root>/external/DimABSA2026` and downloads missing files. `recompute` runs the official scorer on every prediction file and takes about two minutes.
+**Without training, from saved predictions.** `setup` verifies the data and the scorer in `<repo root>/external/DimABSA2026` and downloads missing files. `recompute` runs the official scorer on every prediction file and takes a few minutes.
 
 ```bash
 pip install -r requirements.txt
