@@ -79,7 +79,7 @@ python -m pytest tests
 jupyter execute --inplace experiments/06_arousal_valence_calibration/analysis.ipynb
 ```
 
-`tests/test_training.py` checks training, resuming and the full protocol on a tiny random model. It is skipped unless `torch` (a CPU build is enough) and `requirements-train.txt` are installed. The tests take about 5 minutes without it and 15 minutes with it.
+`tests/test_training.py` checks training, resuming and the full protocol on a tiny random model. It is skipped unless `torch` (a CPU build is enough) and `requirements-train.txt` are installed. The full suite takes about 5 minutes.
 
 **Full training.** Run `experiments/NN_*/notebook.ipynb` in Google Colab in the order 01–06. Experiments 01 and 03–05 need a GPU, 02 and 06 a CPU. Checkpoints and results are stored on Yandex Disk, which requires the Colab secret `YANDEX_DISK_TOKEN`. Recorded training time: 7.6 h on L4 for experiment 01; 6.3, 2.7 and about 8.7 h on A100 for 03, 04 and 05 (1.5 h per final model).
 
