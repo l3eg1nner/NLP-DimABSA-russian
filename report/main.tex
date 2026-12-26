@@ -1,0 +1,368 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm,amssymb}
+\usepackage{mathtext}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian,english]{babel}
+\usepackage[a4paper,hmargin=2.3cm,top=1.8cm,bottom=1.9cm]{geometry}
+\usepackage{etoolbox}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[unicode,hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{5pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{6pt plus 2pt minus 3pt}%
+  \setlength{\belowdisplayskip}{6pt plus 2pt minus 3pt}}
+\makeatletter
+\renewcommand\paragraph{\@startsection{paragraph}{4}{\z@}{1.4ex plus .4ex minus .2ex}{-1em}{\normalfont\normalsize\bfseries}}
+\makeatother
+\apptocmd{\thebibliography}{\setlength{\itemsep}{0.5pt plus 1pt}\setlength{\parsep}{0pt}}{}{}
+\newcommand{\ru}[1]{\foreignlanguage{russian}{#1}}
+\newcommand{\ci}[2]{{\footnotesize[#1;\,#2]}}
+\renewcommand{\arraystretch}{1.05}
+
+\title{Dimensional Aspect-Based Sentiment Analysis\\ of Russian Restaurant Reviews}
+\author{Arnak Hovsepyan \and Ilya Peganov \and Dmitry Sorochan}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Dimensional aspect-based sentiment analysis (DimABSA) replaces polarity labels with continuous valence and arousal scores. We study the Russian restaurant corpus of SemEval-2026 Task~3 in three directions: scoring of given aspects with an 8B language model, extraction of aspect--opinion triplets and of quadruplets with a category by an ensemble of 24B and 27B models, and triplet extraction with a frozen 355M encoder. All three systems correct a constant valence--arousal bias estimated on the development set. The first two exceed the best published test results: RMSE 1.182 against 1.219 for scoring, continuous F1 63.05 against 57.93 for triplets and 57.38 against 55.99 for quadruplets. The compact encoder reaches 56.93 on triplets, one point below the best published result, with 0.55M trained parameters. Code: \url{https://github.com/l3eg1nner/nlp-project-DimABSA}.
+\end{abstract}
+
+\section{Introduction}
+Aspect-based sentiment analysis finds what a review evaluates and how. The usual labels (positive, neutral, negative) are coarse: ``fine'' and ``outstanding'' receive the same label, although they mean different things to a restaurant owner. DimABSA~\cite{lee2026dimabsa,yu2026semeval} scores each aspect on two continuous axes of affect~\cite{russell1980circumplex}: valence (negative to positive) and arousal (calm to excited). The task has three subtasks: ST1 scores given aspects, ST2 extracts triplets (aspect, opinion, scores), and ST3 adds the aspect category to each triplet.
+
+We work with the Russian corpus, where one published system, PAI~\cite{ruan2026pai}, leads on all three subtasks. The project asks three questions.
+\begin{enumerate}\setlength{\itemsep}{0pt}
+\item How far do fine-tuned open language models go on this task? We test a regression head for scoring and sampled, voted generation for extraction.
+\item How small can a model be? We train only a light head on a frozen Russian encoder.
+\item Can the systematic error of valence and arousal be removed simply? We subtract two constants estimated on the development set. This helps all three systems.
+\end{enumerate}
+To our knowledge, two things distinguish our work from the shared-task systems on Russian. The correction is fitted to development data, not to training data, whose arousal is annotated higher. The extraction ensemble votes across separately trained models of two families, not only across samples of one model.
+
+\subsection{Team}
+\textbf{Arnak Hovsepyan} developed the ST1 regression system (Direction~1): training pipeline, backbone and data comparisons, arousal calibration.\\
+\textbf{Ilya Peganov} developed the LLM ensemble for ST2 and ST3 (Direction~2): fine-tuning, sampling, voting and shift analysis.\\
+\textbf{Dmitry Sorochan} developed the compact encoder for ST2 (Direction~3): span and link head, pair selection, model compression.
+
+\section{Related Work}
+\label{sec:related}
+\paragraph{From polarity to dimensions.} The SemEval ABSA tasks~\cite{pontiki2014semeval,pontiki2015semeval,pontiki2016semeval} defined aspect-level polarity and the \emph{Entity\#Attribute} categories. Later work extracts complete tuples: aspect--opinion--polarity triplets~\cite{peng2020knowing,xu2020position} and quadruplets with a category~\cite{zhang2021paraphrase,cai2021acos}. SIGHAN-2024~\cite{lee2024sighan} introduced valence--arousal scores for Chinese reviews, and SemEval-2026 Task~3~\cite{yu2026semeval} extended them to six languages.
+
+\paragraph{Systems with Russian results.} Test scores are in parentheses: RMSE for ST1 (lower is better), continuous F1 for ST2 and ST3 (higher is better).
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{PAI}~\cite{ruan2026pai} is first on all three Russian subtasks (1.219 / 57.93 / 55.99).\footnote{\label{fn:frolov}Frolov and Rykov~\cite{frolov2026ssurface3} list an RMSE of 1.08 for a run selected on dev without naming the evaluation split; their official ST1 score is 1.757. We therefore treat PAI as the best published test result.} For ST1, Qwen3-32B with LoRA generates the scores, which are then aligned with the \emph{training} distribution by Sinkhorn optimal transport~\cite{cuturi2013sinkhorn}. ST2 and ST3 use a pipeline of LLM steps whose model is not disclosed. For ST1 we use a backbone four times smaller and calibrate on development data. A larger model is not necessarily better here: on Russian dev PAI itself reports a lower error for Qwen3-8B than for 32B (1.063 against 1.160).
+\item \textbf{TeleAI}~\cite{zhou2026teleai} (ST1 1.246) trains Qwen2.5-7B with LoRA and a regression head on all corpora and fits a linear calibrator on a part of train. Our ST1 model follows this design with another backbone, seed averaging and a different correction.
+\item \textbf{PALI}~\cite{chen2026pali} (ST3 54.96, second) trains Qwen3-32B on the three subtasks jointly and sends invalid outputs to proprietary models. We use open models only.
+\item \textbf{Hellwig et al.}~\cite{hellwig2026nchellwig} fine-tune Gemma-3-27B, sample several answers per sentence and keep majority tuples (ST2 56.40). After the deadline they report better scores with Mistral-Small-3.2-24B (57.45). Direction~2 starts from this system and adds voting across trainings, model families and subtasks, and the correction of scores.
+\item \textbf{Takoyaki}~\cite{yamada2026takoyaki} (ST2 55.64) prompts Gemini~3.0~Pro with 50 retrieved examples and votes over three retrieval variants; our votes come from separately fine-tuned open models. \textbf{ALPS-Lab}~\cite{dai2026alps} (54.14) fine-tunes Gemma-3-27B and takes a single answer.
+\item \textbf{Habib University}~\cite{affan2026habib} (ST2 54.92) chains three separately trained encoders (tagger, pair classifier, score regressor). It is the closest system to Direction~3, where one frozen encoder with a joint head avoids passing errors from one model to the next.
+\item \textbf{HUS@NLP-VNU}~\cite{cao2026hus} (ST1 1.308) adds a graph network over dependency trees to XLM-RoBERTa for ST1; our regression model needs no parser.
+\item \textbf{Zhang et al.}~\cite{zhang2026jev}, a later paper, tune no backbone: the frozen model Jev answers typed questions (scores, labels, yes/no), and small calibrators turn the answers into scores and tuples. The results are worse than PAI on all three subtasks (1.329 / 51.26 / 46.80).
+\end{itemize}
+
+\paragraph{Methods we build upon.} We use LoRA~\cite{hu2022lora} and its 4-bit variant~\cite{dettmers2023qlora} for fine-tuning, and self-consistency~\cite{wang2023selfconsistency}, previously applied to ABSA as multi-view voting~\cite{gou2023mvp}, for aggregation. The backbones are Qwen3~\cite{yang2025qwen3}, Mistral Small~3.2~\cite{mistral2025small32}, Gemma~3~\cite{gemma2025gemma3} and ruRoBERTa~\cite{zmitrovich2024family}.
+
+\section{Model Description}
+\label{sec:model}
+The three systems differ in architecture and size but share the last step (Fig.~\ref{fig:pipelines}).
+
+\begin{figure}[!tbh]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=4pt]},
+  box/.style={draw=black!65, rounded corners=1.5pt, align=center, minimum height=1.15cm, inner sep=2pt},
+  d1/.style={box, fill=blue!7}, d2/.style={box, fill=orange!13}, d3/.style={box, fill=green!9},
+  tall/.style={box, minimum height=4.35cm, fill=black!5},
+  res/.style={align=center, text width=1.35cm}]
+\node[tall, text width=1.45cm] (in) at (0,0) {Review\\sentence\\[4pt](ST1: with\\an aspect)};
+\node[d1, text width=3.1cm] (a1) at (2.95,1.6) {\textbf{Qwen3-8B}\\LoRA, 15.3M trained};
+\node[d1, text width=3.1cm] (a2) at (6.65,1.6) {Mean pooling,\\two-output head};
+\node[d1, text width=2.45cm] (a3) at (10.0,1.6) {Mean of 3 seeds};
+\node[d2, text width=3.1cm] (b1) at (2.95,0) {\textbf{Mistral-24B, Gemma-27B}\\8 LoRA adapters};
+\node[d2, text width=3.1cm] (b2) at (6.65,0) {15 sampled answers\\per adapter};
+\node[d2, text width=2.45cm] (b3) at (10.0,0) {Majority vote\\over 120 answers};
+\node[d3, text width=3.1cm] (c1) at (2.95,-1.6) {\textbf{ruRoBERTa-large}\\frozen, 355M};
+\node[d3, text width=3.1cm] (c2) at (6.65,-1.6) {BiLSTM, spans, links,\\scores (0.55M trained)};
+\node[d3, text width=2.45cm] (c3) at (10.0,-1.6) {Pair selection by\\logistic regression};
+\node[tall, text width=1.5cm, fill=red!7] (sh) at (12.5,0) {\textbf{VA shift}\\[4pt]$-\,b_V,\ -\,b_A$\\[4pt]estimated\\on dev};
+\node[res] (o1) at (14.4,1.6) {ST1:\\$(V,A)$};
+\node[res] (o2) at (14.4,0) {ST2, ST3:\\tuples};
+\node[res] (o3) at (14.4,-1.6) {ST2:\\triplets};
+\foreach \r/\y in {a/1.6,b/0,c/-1.6}{
+  \draw[->] (in.east |- 0,\y) -- (\r1);
+  \draw[->] (\r1) -- (\r2); \draw[->] (\r2) -- (\r3);
+  \draw[->] (\r3) -- (sh.west |- 0,\y);}
+\draw[->] (sh.east |- 0,1.6) -- (o1); \draw[->] (sh.east) -- (o2); \draw[->] (sh.east |- 0,-1.6) -- (o3);
+\end{tikzpicture}
+\caption{The three systems. Rows from top to bottom: Directions 1, 2 and 3.}
+\label{fig:pipelines}
+\end{figure}
+
+\paragraph{Shared step: VA shift.} Dev and test were annotated separately from train, and all our models overestimate the scores on dev on average. For each axis $d\in\{V,A\}$ we estimate the mean error over the set $M$ of scored dev pairs and subtract it:
+\begin{equation}
+b_d=\frac{1}{|M|}\sum_{i\in M}\bigl(\hat y_d^{(i)}-y_d^{(i)}\bigr),\qquad
+\tilde y_d=\mathrm{clip}_{[1,9]}\bigl(\hat y_d-b_d\bigr)\ \text{ if } |b_d|>3\,\mathrm{SE}(b_d).
+\label{eq:shift}
+\end{equation}
+Otherwise $\hat y_d$ is left unchanged. SE is the bootstrap standard error over reviews. In ST1, $M$ contains the 165 distinct pairs of both Russian dev sets; in ST2 and ST3, only tuples whose text fields and category match gold. The shift has two parameters per system and never changes the extracted spans.
+
+\subsection{Direction 1: regression with an 8B model (ST1)}
+The input is \texttt{[ASPECT]} $a$ \texttt{[/ASPECT]} \texttt{[TEXT]} $x$ \texttt{[/TEXT]}. The hidden states $h_t$ of the last layer of Qwen3-8B are averaged and mapped to two scores:
+\begin{equation}
+(\hat V,\hat A)=1+8\,\sigma\bigl(W\bar h+c\bigr),\qquad \bar h=\tfrac1T\textstyle\sum_{t} h_t .
+\end{equation}
+The sigmoid keeps predictions inside the $[1,9]$ scale, and no text has to be generated or parsed. LoRA is applied to the attention projections; the loss is Smooth~L1 with $\beta=0.5$. We train on all ten Track~A corpora. Repeated annotations of a pair are averaged, and training pairs whose review or exact text occurs in dev or test are removed, which leaves 27{,}947 pairs. The final system averages the predictions of three seeds: one backbone with three adapters, i.e.\ three passes.
+
+\subsection{Direction 2: an ensemble of two LLM families (ST2, ST3)}
+The model generates the list of tuples as text, with the prompt of Hellwig et al. We train eight LoRA adapters on the Russian train set: two models (Mistral-Small-3.2-24B, Gemma-3-27B) $\times$ two subtasks $\times$ two seeds. Each adapter answers every sentence 15 times at temperature 0.8. Tuples with spans that are not in the sentence are dropped.
+
+An ST3 answer without its category is an ST2 answer, so all $K=120$ answers $S_k$ vote for aspect--opinion pairs in both subtasks. A pair is kept if
+\begin{equation}
+\sum_{k=1}^{K}\mathbf 1\bigl[(a,o)\in S_k\bigr]\ \ge\ 61 ,
+\end{equation}
+that is, by a strict majority; its valence and arousal are averaged over the answers that contain it. For ST3 the category is the most frequent one among the votes of the four ST3 adapters. We also report a single Mistral adapter with 15 answers and a threshold of 8.
+
+\subsection{Direction 3: a compact encoder (ST2)}
+The model finds aspect and opinion spans, links them into pairs, scores each pair and filters the result. All weights of ruRoBERTa-large stay frozen. Six of its layers are mixed with trained weights and pooled into words. A projection to 192 features and a BiLSTM follow. Two span matrices, for aspects and for opinions, score every pair of first word $i$ and last word $j$:
+\begin{equation}
+s(i,j)=\frac{(R_i q_i)^{\!\top}(R_j k_j)}{\sqrt{64}}+u_i+v_j+w_{j-i},
+\end{equation}
+where $q,k\in\mathbb R^{64}$, $u$, $v$ are linear functions of the word features, $R$ is the rotary position encoding~\cite{su2021roformer} and $w$ is a length bias. An MLP scores the link of each aspect--opinion candidate from both spans, the words between them and their distance; a linear layer predicts its scores. The loss is
+\begin{equation}
+\mathcal L=\mathcal L_{\mathrm{BIO}}+0.15\,\mathcal L_{\mathrm{span}}+0.4\,\mathcal L_{\mathrm{link}}+0.5\,\mathcal L_{\mathrm{VA}},
+\end{equation}
+where BIO tagging is auxiliary and $\mathcal L_{\mathrm{VA}}$ is the Euclidean distance used by the metric. Training adds the Ukrainian and Tatar translations of the training sentences and 1{,}243 English restaurant sentences. Whole encoder layers ($p=0.25$) and words ($p=0.1$) are masked, and weights are averaged over epochs. A logistic regression over the logits, competing spans and distance selects the final pairs (threshold 0.30).
+
+\section{Dataset}
+\label{sec:data}
+\paragraph{Problem statement.} Let $x$ be a review sentence, $a$ an aspect term, $o$ an opinion phrase (both substrings of $x$), $c$ a category \emph{Entity\#Attribute}, and $V,A\in[1,9]$ valence and arousal, with 5 as the neutral point. The subtasks are
+\begin{align*}
+\text{ST1:}\quad & (x,\{a_1,\dots,a_n\})\mapsto\{(V_i,A_i)\}_{i=1}^{n};\\
+\text{ST2:}\quad & x\mapsto\{(a,o,V,A)\};\qquad \text{ST3:}\quad x\mapsto\{(a,c,o,V,A)\}.
+\end{align*}
+Table~\ref{tab:example} shows an annotated sentence. ST1 receives the text and both aspects and returns the last column. ST2 receives only the text and returns aspect, opinion and scores. ST3 also returns the category.
+
+\begin{table}[!tbh]
+\centering\small
+\begin{tabular}{llll}
+\toprule
+\multicolumn{4}{l}{\ru{Кухня радует, а вот обслуживание не очень хорошее.}}\\
+\multicolumn{4}{l}{\emph{The food is a delight, but the service is not very good.}}\\
+\midrule
+Aspect & Opinion & Category & $V\#A$ \\
+\midrule
+\ru{Кухня} & \ru{радует} & \texttt{FOOD\#QUALITY} & 7.2\#7.1 \\
+\emph{food} & \emph{is a delight} & & \\[2pt]
+\ru{обслуживание} & \ru{не очень хорошее} & \texttt{SERVICE\#GENERAL} & 3.3\#6.4 \\
+\emph{service} & \emph{not very good} & & \\
+\bottomrule
+\end{tabular}
+\caption{Annotated training example (ID \texttt{18253:1\_739}). The translation is ours.}
+\label{tab:example}
+\end{table}
+
+\paragraph{Origin and annotation.} We use the Russian restaurant corpus of DimABSA~\cite{lee2026dimabsa}. Its texts come from SemEval-2016 Task~5~\cite{pontiki2016semeval}. Train is the part that already had aspects and categories; opinions and scores were added. Dev and test were annotated anew. Two annotators mark each tuple and a third resolves disagreements. Five annotators rate valence and arousal, and the ratings are averaged after outlier removal. Arousal is the harder axis for people as well: the mean RMSE of one annotator against the average is 2.04 for arousal and 1.03 for valence.
+
+\begin{table}[!tbh]
+\centering\small
+\begin{tabular}{lrrrcc}
+\toprule
+Split & Reviews & Sentences & Instances & Mean $V$ & Mean $A$\\
+\midrule
+Train (ST1--ST3) & 199 & 1240 & 2487 & 6.58 & 6.86\\
+ST1 dev & 48 & 56 & 81 & 6.56 & 6.23\\
+ST1 test & 201 & 1072 & 1637 & 6.35 & 6.31\\
+ST2/ST3 dev & 43 & 48 & 102 & 6.73 & 6.29\\
+ST2/ST3 test & 192 & 630 & 1310 & 5.87 & 6.08\\
+\bottomrule
+\end{tabular}
+\caption{Official splits of the Russian corpus. An instance is a scored aspect in ST1 and a tuple in ST2/ST3. One training tuple with an invalid arousal of 16.5 is excluded from the means.}
+\label{tab:splits}
+\end{table}
+
+\paragraph{Splits and annotation shift.} Table~\ref{tab:splits} gives the official splits. Gold arousal in dev and test is lower than in train by 0.55--0.78, so a model that learns the scale of train overestimates it. Valence is different: its gold mean in dev is almost the same as in train. The valence constant of Eq.~\eqref{eq:shift} therefore corrects a bias of the models, not a label shift between train and dev. In the ST2/ST3 test set gold valence is lower, partly because negative aspects are more frequent (26\% against 17\% in train).
+
+\paragraph{Availability.} The data and the official scorer are public\footnote{\url{https://github.com/DimABSA/DimABSA2026}, commit \texttt{bdc93be}.} for research use only and must not be redistributed. Our repository contains no corpus files; it gives the download commands.
+
+\section{Experiments}
+\subsection{Metrics}
+ST1 is evaluated by the root mean squared error over both axes (lower is better):
+\begin{equation}
+\mathrm{RMSE}_{VA}=\sqrt{\tfrac1N\textstyle\sum_{i=1}^{N}\bigl[(\hat V_i-V_i)^2+(\hat A_i-A_i)^2\bigr]} .
+\end{equation}
+ST2 and ST3 use continuous F1 (higher is better). A predicted tuple counts only if its spans, and in ST3 its category, match gold exactly. Its contribution falls with the distance between scores:
+\begin{equation}
+\mathrm{cTP}(t)=1-\frac{\sqrt{(\hat V-V)^2+(\hat A-A)^2}}{\sqrt{128}},\qquad
+\mathrm{cF1}=\frac{2\sum_t \mathrm{cTP}(t)}{|P|+|G|},
+\end{equation}
+where $P$ and $G$ are the predicted and gold tuples and $\sqrt{128}$ is the largest possible distance. This cF1 equals the harmonic mean of continuous precision and recall. We report cF1${}\times100$. All test scores come from the official scorer.
+
+\subsection{Experiment Setup}
+Table~\ref{tab:setup} lists the main settings. Directions 1 and 3 choose models by cross-validation (CV) over train folds grouped by review. Direction~2 keeps the recipe of Hellwig et al.\ and takes Mistral as its base for its higher published test score. The shift constants of the final systems are about 0.7--1.1 for arousal and 0.2--0.45 for valence.\footnote{For one of the three compact models the valence bias does not pass the three-SE rule and is not corrected.} The test labels are public, and test was scored after most experiments; constants and hyperparameters were taken from prior work or set on cross-validation and dev.
+
+\begin{table}[!tbh]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+ & Direction 1 & Direction 2 & Direction 3\\
+\midrule
+Backbone & Qwen3-8B & Mistral-24B, Gemma-27B & ruRoBERTa-large\\
+Precision & BF16 & 4-bit & FP32, frozen\\
+Trained parameters & 15.3M & 370M / 454M per adapter & 0.55M\\
+LoRA $r$ / $\alpha$ & 16 / 32 & 64 / 16 & --\\
+Training data & ten corpora & Russian & Rus., Ukr., Tat., Eng.\\
+Learning rate & $10^{-4}$, head $10^{-3}$ & $2\cdot10^{-4}$ & $10^{-3}$\\
+Batch / epochs & 32 / 7 & 16 / 5 & 32 / early stopping\\
+Runs & 6 seeds, 2 ensembles & 8 adapters & 3 seeds\\
+Training hardware & A100 & L4 (ST2), A100 (ST3) & CPU\\
+\bottomrule
+\end{tabular}
+\caption{Main settings of the final systems. All use AdamW.}
+\label{tab:setup}
+\end{table}
+
+For ST1 we report two ensembles with disjoint seeds (42--44 and 45--47), for the compact model the mean of three single models. The 95\% intervals are percentile bootstrap intervals over reviews. For Direction~2 the shift constants are re-estimated on resampled dev data; for Directions 1 and 3 they are fixed. The intervals do not cover the variation between training runs or the choice among experiments.
+
+\subsection{Baselines}
+\textbf{Published systems.} We compare with the systems of Section~\ref{sec:related} and with the one-shot Kimi-K2 baseline of the organizers. Scores are official except for the post-deadline run of Hellwig et al.\ and the later paper of Zhang et al.
+
+\noindent\textbf{Our baselines.} Each direction starts from a simple or reproduced system (test scores without the shift).
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item Direction 1: a TeleAI-style Qwen2.5-7B regressor, one seed, RMSE 1.358. TeleAI published 1.246. Likely reasons for the gap: our adaptation has no R-Drop, adversarial training or calibration, and training pairs that overlap with dev or test are removed.
+\item Direction 2: our training of the published Mistral configuration on train and dev, ST2 cF1 56.82 \ci{54.05}{59.59}; the authors report 57.45, which is within the interval.
+\item Direction 3: BIO tagging with a link classifier on the same frozen encoder, ST2 cF1 47.02.
+\end{itemize}
+
+\section{Results}
+\begin{table}[!tbh]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+System & Model & ST1 $\downarrow$ & ST2 $\uparrow$ & ST3 $\uparrow$\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Published}}\\
+Organizers' baseline & Kimi-K2, one-shot & 1.777 & 42.42 & 29.63\\
+HUS@NLP-VNU & XLM-R-large, syntax & 1.308 & -- & --\\
+Zhang et al., later paper & Jev, frozen & 1.329 & 51.26 & 46.80\\
+Habib University & three encoders & 1.434 & 54.92 & 30.29\\
+ALPS-Lab & Gemma-3-27B & -- & 54.14 & 50.42\\
+Takoyaki & Gemini 3.0 Pro & -- & 55.64 & 51.30\\
+Hellwig et al. & Gemma-3-27B & -- & 56.40 & 50.83\\
+Hellwig et al., post-deadline & Mistral-24B & -- & 57.45 & 52.87\\
+PALI & Qwen3-32B & 1.364 & 57.24 & 54.96\\
+TeleAI & Qwen2.5-7B (ST1) & 1.246 & 57.36 & 33.57\\
+PAI & Qwen3-32B (ST1)$^{*}$ & 1.219 & 57.93 & 55.99\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Ours}}\\
+Direction 1 & Qwen3-8B, mean of two ensembles & \textbf{1.182} & -- & --\\
+ & \quad seeds 42--44 & 1.179 \ci{1.099}{1.258} & & \\
+ & \quad seeds 45--47 & 1.186 \ci{1.103}{1.265} & & \\
+Direction 2, single & Mistral-24B & -- & 59.33 & 56.88\\
+ & & & \ci{56.57}{62.03} & \ci{54.03}{59.70}\\
+Direction 2, ensemble & Mistral-24B, Gemma-27B & -- & \textbf{63.05} & \textbf{57.38}\\
+ & & & \ci{60.21}{65.77} & \ci{54.47}{60.28}\\
+Direction 3 & ruRoBERTa-large, 355M & -- & 56.93 & --\\
+ & & & \ci{54.48}{59.23} & \\
+\bottomrule
+\end{tabular}
+\caption{Russian test set. ST1: RMSE$_{VA}$; ST2, ST3: cF1${}\times100$; 95\% intervals in brackets. $^{*}$The model for ST2 and ST3 is not disclosed. Direction~2, single: one adapter per subtask, mean of two training seeds.}
+\label{tab:main}
+\end{table}
+
+Table~\ref{tab:main} compares the final systems with published ones. On ST1 both ensembles have a lower error than PAI. On ST2 the whole interval of the ensemble lies above the PAI score. The ST3 estimate is also higher. To our knowledge, these are the best test scores reported on this corpus for all three subtasks (but see footnote~\ref{fn:frolov}). On ST1 and ST3, however, the PAI score lies inside our intervals, and its predictions are not public, so a paired test is not possible. The compact model is one point below PAI and two points above Habib University, the closest published encoder pipeline, with about 70 times fewer parameters than Mistral-24B. Both published scores lie within its interval, and Habib University does not state its parameter count.
+
+\begin{figure}[!tbh]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/va_by_polarity.pdf}
+\caption{Mean Euclidean distance between predicted and gold scores on test by gold polarity (negative: $V<5$); lower is better. ST2 panels cover matched pairs only. A: arousal shift, V+A: both shifts.}
+\label{fig:polarity}
+\end{figure}
+
+\begin{table}[!tbh]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & Dir.\ 1 & \multicolumn{2}{c}{Dir.\ 2} & Dir.\ 3\\
+\cmidrule(lr){3-4}
+Test, cumulative steps & ST1 $\downarrow$ & ST2 $\uparrow$ & ST3 $\uparrow$ & ST2 $\uparrow$\\
+\midrule
+Simple variant, no shift & 1.360 & 56.39 & 53.84 & 47.02\\
+Full model, no shift & 1.330 & 60.03 & 54.61 & 54.26\\
+\quad + arousal shift & 1.199 & 61.97 & 56.37 & 55.94\\
+\quad + valence shift & \textbf{1.182} & \textbf{63.05} & \textbf{57.38} & \textbf{56.93}\\
+\midrule
+\multicolumn{2}{@{}l}{Design choices} & Data & Before & After\\
+\midrule
+\multicolumn{2}{@{}l}{1: Qwen2.5-7B $\to$ Qwen3-8B} & CV, 2 seeds & 1.095 & 1.021\\
+\multicolumn{2}{@{}l}{1: Russian and its two translations $\to$ all ten corpora} & CV, 2 folds, 1 seed & 1.074 & 0.999\\
+\multicolumn{2}{@{}l}{1: no calibration $\to$ Sinkhorn to train, Qwen2.5-7B} & test & 1.358 & 1.376\\
+\multicolumn{2}{@{}l}{2: two $\to$ eight adapters, ST2, arousal shift} & test & 60.84 & 61.97\\
+\multicolumn{2}{@{}l}{2: two $\to$ eight adapters, ST3, arousal shift} & test & 56.21 & 56.37\\
+\multicolumn{2}{@{}l}{3: BIO tags $\to$ span matrices} & CV, 1 seed & 51.90 & 55.92\\
+\multicolumn{2}{@{}l}{3: + BiLSTM, EMA, distance loss, stopping by cF1} & CV, 1 seed & 55.92 & 59.44\\
+\multicolumn{2}{@{}l}{3: + translations, refined pair selection, rotary positions} & CV & 59.48 & 60.88\\
+\multicolumn{2}{@{}l}{3: + logits and empty answers in pair selection} & CV & 60.88 & 61.52\\
+\multicolumn{2}{@{}l}{3: + layer and word masking, English reviews} & CV & 61.52 & 62.42\\
+\bottomrule
+\end{tabular}
+\caption{Ablation. Simple variant: a single model (Dir.~1, mean of six seeds), a single Mistral adapter trained on train only (Dir.~2, mean of two seeds; the baseline with 56.82 is another model, trained on train and dev), the BIO baseline (Dir.~3, mean of two seeds). Two adapters: one Mistral and one Gemma, mean of two such pairs. EMA: averaging of weights over epochs. Numbers 1--3 mark directions. CV: five folds, no shift, three seeds in Direction~3 unless stated.}
+\label{tab:ablation}
+\end{table}
+
+\paragraph{VA shift.} The shift helps every system (Table~\ref{tab:ablation}): RMSE falls by 0.15 and cF1 grows by about 3 points. Without it, the ST1 ensembles (1.330) would be behind PAI and TeleAI. Calibration to the \emph{training} distribution does not help: our Sinkhorn transport keeps the arousal offset of train.
+
+The shift is not equally good for all aspects (Fig.~\ref{fig:polarity}). Positive aspects always gain. For negative ones the outcome depends on the system. In ST1 their arousal was almost unbiased, so the \emph{arousal} constant harms them. In the ensemble the arousal constant is harmless, but negative valence was already slightly too low and the \emph{valence} constant harms it. The compact encoder overestimates both axes also on negative aspects, so both constants help. One constant per axis is therefore a compromise that pays off because most aspects are positive. Table~\ref{tab:output} shows a typical error of each system.
+
+\paragraph{Direction 1.} In cross-validation on Russian and its two translations, Qwen3-8B beats Qwen2.5-7B on all five folds. On test, single models of both trained on all ten corpora score about the same without the shift: 1.360 (mean of six seeds) and 1.358 (one seed, trained in 4 bits). The training data matter in both settings: in cross-validation ten corpora win even with the same number of pairs per epoch, and on test they lower the error of one Qwen3-8B seed from 1.417 to 1.356. A single Qwen3-8B with both shifts averages 1.216, the level of PAI; averaging three seeds adds a stable but smaller gain, since errors of different seeds are strongly correlated. After both shifts arousal remains the harder axis (RMSE 0.90 against 0.77 for valence), and aspects in the middle of the scale ($4\le V<6$) are scored worst: 1.99 against 0.92 for $V\ge6$ in ensemble~A. The gain is specific to Russian: on the Ukrainian and Tatar translations of the test set the ensembles, for which no shift was estimated, stay behind PAI.
+
+\paragraph{Direction 2.} On ST2 voting and the shifts contribute about equally (3.6 and 3.0 points). The number of trainings matters, while 30 samples from one model are no better than 15. On ST3 eight adapters are hardly better than one, and almost all the gain comes from the shift. The limit there is the category: it is correct for 90.9\% of the matched pairs, and perfect categories would raise the score from 57.38 to 63.01. A frequent error is a drink annotated as \texttt{FOOD\#QUALITY} and predicted as \texttt{DRINKS\#QUALITY}; part of these cases looks like inconsistent annotation. Voting rules that favor longer spans gave no reliable gain on dev and were not used.
+
+\paragraph{Direction 3.} Better span scoring, additional restaurant reviews and careful pair selection close most of the gap to the published LLM systems. In a two-fold comparison, translations of the same sentences added nothing, while independent English restaurant reviews helped most (57.1 to 59.4). The final model keeps the translations because of an earlier five-fold comparison, where they gave a small gain (59.48 to 59.95, three of five folds). The main weakness is long opinions: recall is 70\% for one word, 61\% for two and 22\% for three or more. A wider span search did not improve the final score. Removing 10 of 24 encoder blocks from an earlier version leaves 229M parameters and makes it 1.6 times faster on CPU, for a loss of 0.6 points on test. Storing the final model in 4 bits reduces the file from 1420 to 225~MB with a test score of 56.79; only storage is saved, not memory.
+
+\begin{table}[!tbh]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Input & Gold & Prediction\\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Direction 1, ST1}}\\
+\ru{Горячие мясные блюда -- вкусно,} & \ru{Горячие мясные блюда}: 6.83\#5.83 & 6.18\#5.16\\
+\ru{но маленькие порции.} & \ru{порции}: 3.33\#6.00 & 3.25\#5.36\\
+\multicolumn{3}{@{}l}{\emph{Hot meat dishes are tasty, but the portions are small.}}\\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Direction 2, ST3}}\\
+\ru{Килкини разбавленный..} & \ru{Килкини}, \ru{разбавленный}, & same spans,\\
+\emph{The Kilkenny is watered down.} & \texttt{FOOD\#QUALITY}, 3.12\#5.50 & \texttt{DRINKS\#QUALITY}, 2.33\#5.34\\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Direction 3, ST2}}\\
+\ru{Официанты\,\ldots\ хорошо делают} & \ru{Официанты}, \ru{хорошо делают} & \ru{Официанты}, \ru{хорошо},\\
+\ru{свою работу!} & \ru{свою работу}, 7.17\#7.00 & 7.28\#6.14\\
+\multicolumn{3}{@{}l}{\emph{The waiters \ldots\ do their job well!}}\\
+\bottomrule
+\end{tabular}
+\caption{Output samples from the test set: arousal of a negative aspect lowered too much by the shift (6.03 before it), a disputable category, a truncated opinion (one of two pairs is shown).}
+\label{tab:output}
+\end{table}
+
+\section{Conclusion}
+We studied dimensional sentiment analysis of Russian reviews with models from 355M to 27B parameters. An 8B regressor exceeds the best published ST1 result, which used a 32B model. An ensemble of two LLM families exceeds the best published results on ST2 and ST3, and a single 24B model already does so in the point estimates. A frozen encoder with 0.55M trained parameters is one point below the best published ST2 result. A two-parameter shift estimated on dev helps all three systems.
+
+\textbf{Limitations.} The shift relies on dev and test sharing an annotation scale, and it does not fit both polarities at once. The dev sets are small, so its constants are uncertain. Many variants were scored on test, which the intervals do not reflect. On ST1 and ST3 the advantage over PAI is within the interval. The final ensemble needs eight adapters and 120 answers per sentence, which is expensive in practice; for ST3 a single model is nearly as good. Natural next steps are a correction that depends on predicted polarity, a better category model for ST3, and better recall of long opinions in the compact model.
+
+\bibliographystyle{apalike}
+{\footnotesize\bibliography{lit}}
+\end{document}
