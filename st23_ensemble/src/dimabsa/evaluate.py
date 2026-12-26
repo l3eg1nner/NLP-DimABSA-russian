@@ -1,4 +1,4 @@
-"""Официальный формат, вызов официального оценщика и быстрая cF1 для бутстрэпа."""
+"""Official format, call of the official scorer and a fast cF1 for the bootstrap."""
 from __future__ import annotations
 
 import ast
@@ -13,26 +13,26 @@ from pathlib import Path
 from .data import KEY_FIELDS, LIST_KEY, write_jsonl
 
 D_MAX = math.sqrt(128)
-# Об этих ошибках скрипт только пишет в stdout, пропускает строку или пару и всё равно выдаёт cF1.
+# The script only prints these errors to stdout, skips the line or pair and still reports cF1.
 SCRIPT_ERRORS = ("An unknown error occurred", "JSON parsing error", "Failed to parse VA")
 
 
 def clip_va(preds: dict[str, list[tuple]]) -> dict[str, list[tuple]]:
-    """Обрезать V и A до [1, 9]: за пределами оценщик ставит 0. Исходные предсказания не меняются.
+    """Clip V and A to [1, 9]: the scorer gives 0 outside the range. The input predictions are not modified.
 
-    NaN и бесконечность — ошибка, а не граница диапазона.
+    NaN and infinity are errors, not range violations.
     """
     def clip(sid, x):
         if not math.isfinite(x):
-            raise ValueError(f"{sid}: V или A не конечны: {x!r}")
+            raise ValueError(f"{sid}: V or A is not finite: {x!r}")
         return min(9.0, max(1.0, x))
     return {sid: [t[:-2] + (clip(sid, t[-2]), clip(sid, t[-1])) for t in ts] for sid, ts in preds.items()}
 
 
 def to_records(preds: dict[str, list[tuple]], subtask: int) -> list[dict]:
-    """Предсказания в официальном формате, VA как "%.2f#%.2f".
+    """Predictions in the official format, VA as "%.2f#%.2f".
 
-    ValueError, если текстовые поля не строки или V и A не конечные числа. Диапазон не обрезается.
+    ValueError, if text fields are not strings or V and A are not finite numbers. The range is not clipped.
     """
     fields = KEY_FIELDS[subtask]
     records = []
@@ -40,23 +40,23 @@ def to_records(preds: dict[str, list[tuple]], subtask: int) -> list[dict]:
         items = []
         for t in tuples:
             if len(t) != len(fields) + 2:
-                raise ValueError(f"{sid}: длина кортежа {len(t)} не подходит для подзадачи {subtask}")
+                raise ValueError(f"{sid}: tuple of length {len(t)} does not fit subtask {subtask}")
             if not all(isinstance(x, str) for x in t[:-2]):
-                raise ValueError(f"{sid}: текстовые поля должны быть строками: {t!r}")
+                raise ValueError(f"{sid}: text fields must be strings: {t!r}")
             if not all(isinstance(x, numbers.Real) and math.isfinite(x) for x in t[-2:]):
-                raise ValueError(f"{sid}: V и A должны быть конечными числами: {t!r}")
+                raise ValueError(f"{sid}: V and A must be finite numbers: {t!r}")
             items.append({**dict(zip(fields, t)), "VA": "%.2f#%.2f" % t[-2:]})
         records.append({"ID": sid, LIST_KEY[subtask]: items})
     return records
 
 
 def score(pred_records: list[dict], gold_records: list[dict], subtask: int, eval_script_path) -> dict:
-    """cF1 и остальные числа официального скрипта (доли, не проценты), без --do_norm.
+    """cF1 and the other numbers of the official script (fractions, not percent), without --do_norm.
 
-    Скрипту нужен scipy в том же окружении. TP в ответе — непрерывный (сумма качеств VA).
+    The script needs scipy in the same environment. TP in the result is continuous (sum of VA qualities).
     """
     if subtask not in KEY_FIELDS:
-        raise ValueError("score поддерживает подзадачи 2 и 3")
+        raise ValueError("score supports subtasks 2 and 3")
     script = Path(eval_script_path).resolve()
     if not script.is_file():
         raise FileNotFoundError(script)
@@ -69,7 +69,7 @@ def score(pred_records: list[dict], gold_records: list[dict], subtask: int, eval
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     marker = "Final Results: "
     if proc.returncode != 0 or marker not in proc.stdout or any(e in proc.stdout for e in SCRIPT_ERRORS):
-        raise RuntimeError(f"Оценщик завершился с ошибкой:\n{proc.stdout[-2000:]}\n{proc.stderr[-2000:]}")
+        raise RuntimeError(f"The scorer failed:\n{proc.stdout[-2000:]}\n{proc.stderr[-2000:]}")
     return ast.literal_eval(proc.stdout.rsplit(marker, 1)[1].strip())
 
 
@@ -78,9 +78,9 @@ def _key(t: tuple) -> tuple:
 
 
 def matched_pairs(pred: list[tuple], gold: list[tuple]) -> list[tuple[tuple, tuple]]:
-    """Пары (pred, gold) одного предложения по правилам оценщика.
+    """Pairs (pred, gold) of one sentence according to the rules of the scorer.
 
-    Ключи без учёта регистра; если ключ предсказан дважды, попадания нет.
+    Keys are case-insensitive; a key predicted twice does not match.
     """
     by_key = defaultdict(list)
     for p in pred:
@@ -94,8 +94,8 @@ def matched_pairs(pred: list[tuple], gold: list[tuple]) -> list[tuple[tuple, tup
 
 
 def va_quality(pred: tuple, gold: tuple) -> float:
-    """1 − расстояние по VA / √128; предсказание округляется до двух знаков, как в отправке."""
-    # Не round(): у чисел numpy он округляет иначе, чем "%.2f" в to_records.
+    """1 − VA distance / sqrt(128); the prediction is rounded to two decimals, as in a submission."""
+    # Not round(): for numpy numbers it rounds differently from "%.2f" in to_records.
     v, a = float("%.2f" % pred[-2]), float("%.2f" % pred[-1])
     if not (1.0 <= v <= 9.0 and 1.0 <= a <= 9.0):
         return 0.0
@@ -103,12 +103,12 @@ def va_quality(pred: tuple, gold: tuple) -> float:
 
 
 def sentence_counts(pred: list[tuple], gold: list[tuple]) -> tuple[float, int, int]:
-    """(непрерывный TP, число предсказаний, число gold) одного предложения."""
+    """(continuous TP, number of predictions, number of gold tuples) of one sentence."""
     return sum(va_quality(p, g) for p, g in matched_pairs(pred, gold)), len(pred), len(gold)
 
 
 def fast_cf1(preds: dict[str, list[tuple]], gold: dict[str, list[tuple]]) -> float:
-    """cF1 = 2·cTP / (число предсказаний + число gold); совпадает с официальным скриптом."""
+    """cF1 = 2·cTP / (number of predictions + number of gold tuples); equal to the official script."""
     tp = n_pred = n_gold = 0
     for sid in gold.keys() | preds.keys():
         c = sentence_counts(preds.get(sid, []), gold.get(sid, []))

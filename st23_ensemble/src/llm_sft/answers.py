@@ -1,7 +1,7 @@
-"""Сырые ответы модели на диске: запись порциями, чтение, продолжение.
+"""Raw model answers on disk: chunked writing, reading, resuming.
 
-Порция part-NNNN.jsonl записывается целиком и больше не меняется. Ответ определяется парой
-(id предложения, номер ответа), поэтому при продолжении считаются только недостающие пары.
+A chunk part-NNNN.jsonl is written as a whole and never changes afterwards. An answer is identified by the pair
+(id sentence, answer number), so only the missing pairs are generated on resume.
 """
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ from pathlib import Path
 
 
 def request_seed(gen_seed: int, split: str, sentence_id: str, sample: int) -> int:
-    """Свой сид у каждого ответа.
+    """A separate seed for every answer.
 
-    У авторов в SamplingParams уходил один и тот же seed=seed_run, а менялся только сид движка, поэтому
-    «пять сидов инференса» почти повторяли друг друга. Здесь сид запроса зависит от gen_seed, предложения и
-    номера ответа: ответы независимы, а недостающие после обрыва получают те же сиды.
+    In the authors' code SamplingParams received the same seed=seed_run and only the engine seed changed, so the
+    five "inference seeds" almost repeated each other. Here the request seed depends on gen_seed, the sentence and
+    the answer number: answers are independent, and answers missing after a break get the same seeds.
     """
     key = f"{gen_seed}|{split}|{sentence_id}|{sample}".encode()
     return int.from_bytes(hashlib.sha256(key).digest()[:8], "big") >> 2
@@ -52,12 +52,12 @@ def write_part(folder, rows: list[dict]) -> Path:
 
 
 def pending(ids: list[str], n_samples: int, done) -> list[tuple[str, int]]:
-    """Недостающие ответы. Ответы одного предложения идут подряд: vLLM переиспользует кэш промпта."""
+    """Missing answers. Answers to one sentence are consecutive: vLLM reuses the prompt cache."""
     return [(i, k) for i in ids for k in range(n_samples) if (i, k) not in done]
 
 
 def sync_from_store(folder, store, rel: str, log=print) -> None:
-    """Скачать порции, которых нет локально. Загруженная не целиком порция пропускается, её ответы посчитаются снова."""
+    """Download chunks that are missing locally. A partially uploaded chunk is skipped, its answers are generated again."""
     for item in store.listdir(rel):
         target = Path(folder) / item["name"]
         if target.match("part-*.jsonl") and not target.exists():
@@ -71,16 +71,16 @@ def sync_from_store(folder, store, rel: str, log=print) -> None:
                 tmp.rename(target)
             except (ValueError, KeyError, TypeError):
                 tmp.unlink()
-                log(f"{rel}/{item['name']} на Диске испорчен, эти ответы будут посчитаны заново")
+                log(f"{rel}/{item['name']} is corrupted on Yandex Disk, these answers will be generated again")
 
 
-IDENTITY = "identity.json"  # лежит в папке ответов: каким адаптером и с какими параметрами они получены
+IDENTITY = "identity.json"  # stored in the answers folder: which adapter and parameters produced them
 
 
 def upload_missing(folder, store, rel: str, log=print) -> bool:
-    """Загружает порции, которых на Диске нет или которые загрузились не целиком. Сбой Диска генерацию не останавливает.
+    """Uploads chunks that are missing on Yandex Disk or were uploaded partially. A Yandex Disk failure does not stop generation.
 
-    identity.json уходит раньше порций: без него в другом сеансе эти ответы можно было бы принять за ответы другого адаптера.
+    identity.json is uploaded before the chunks: without it another session could take these answers for answers of another adapter.
     """
     folder = Path(folder)
     try:
@@ -93,6 +93,6 @@ def upload_missing(folder, store, rel: str, log=print) -> bool:
                 store.upload_file(path, f"{rel}/{path.name}")
         return True
     except Exception as e:
-        log(f"ВНИМАНИЕ: ответы не загружены на Диск ({e}). Локально они сохранены в {folder}, генерация идёт дальше. "
-            "Последняя ячейка попробует загрузить их ещё раз; в архиве с результатами они тоже будут")
+        log(f"WARNING: answers were not uploaded to Yandex Disk ({e}). They are saved locally in {folder}, generation continues. "
+            "The last cell will try to upload them again; they are also included in the results archive")
         return False

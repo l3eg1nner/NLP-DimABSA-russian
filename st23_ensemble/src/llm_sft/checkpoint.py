@@ -1,7 +1,7 @@
-"""Чекпойнты обучения: локальная папка и комплект на Яндекс Диске.
+"""Training checkpoints: a local folder and a bundle on Yandex Disk.
 
-Чекпойнт step-000120 означает, что сделано ровно 120 шагов оптимизатора. Физического батча в нём нет,
-порядок примеров восстанавливается из сида и номера шага, поэтому продолжать можно на другой карте.
+Checkpoint step-000120 means that exactly 120 optimizer steps are done. It does not store the physical batch size,
+the order of examples is restored from the seed and the step number, so training can resume on another GPU.
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def set_rng_state(s: dict) -> None:
 
 def save_checkpoint(root, step: int, model, optimizer, scheduler, identity: dict, history: list,
                     val_history: list = ()) -> Path:
-    """Пишет во временную папку и переименовывает, чтобы обрыв не оставил полузаписанный чекпойнт."""
+    """Writes to a temporary folder and renames it, so that a break leaves no half-written checkpoint."""
     root = Path(root)
     final, tmp = root / f"step-{step:06d}", root / f".tmp-step-{step:06d}"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -63,21 +63,21 @@ def save_checkpoint(root, step: int, model, optimizer, scheduler, identity: dict
 def load_checkpoint(path, model, optimizer, scheduler, identity: dict) -> tuple[int, list, list]:
     path = Path(path)
     state = json.loads((path / "state.json").read_text(encoding="utf-8"))
-    check_identity(state["identity"], json.loads(json.dumps(identity)), f"Чекпойнт {path.name}")
+    check_identity(state["identity"], json.loads(json.dumps(identity)), f"Checkpoint {path.name}")
     params, saved = trainable(model), load_file(str(path / "trainable.safetensors"))
     if params.keys() != saved.keys():
-        raise RuntimeError(f"Имена параметров не совпали: {sorted(params.keys() ^ saved.keys())[:4]}")
+        raise RuntimeError(f"Parameter names do not match: {sorted(params.keys() ^ saved.keys())[:4]}")
     with torch.no_grad():
         for n, p in params.items():
             if p.shape != saved[n].shape or p.dtype != saved[n].dtype:
-                raise RuntimeError(f"{n}: {saved[n].shape} {saved[n].dtype} вместо {p.shape} {p.dtype}")
+                raise RuntimeError(f"{n}: {saved[n].shape} {saved[n].dtype} instead of {p.shape} {p.dtype}")
             p.copy_(saved[n])
-    # Файл создан этим же кодом, внутри состояние RNG Python и numpy, поэтому weights_only=False.
+    # The file is created by this code and contains the RNG state of Python and numpy, hence weights_only=False.
     extra = torch.load(path / "training_state.pt", map_location="cpu", weights_only=False)
     optimizer.load_state_dict(extra["optimizer"])
     scheduler.load_state_dict(extra["scheduler"])
     set_rng_state(extra["rng"])
-    return state["step"], state["history"], state.get("val_history", [])  # в чекпойнтах эксперимента 02 ряда dev нет
+    return state["step"], state["history"], state.get("val_history", [])  # checkpoints of experiment 02 have no dev series
 
 
 def _steps(names) -> list[int]:
@@ -91,10 +91,10 @@ def latest_local(root) -> Path | None:
 
 
 def fetch_latest(root, store, log=print) -> Path | None:
-    """Самый новый полный чекпойнт: локальный или с Диска.
+    """The newest complete checkpoint, local or from Yandex Disk.
 
-    Пропускаются только неполные комплекты. Если полный чекпойнт новее локального не скачался или Диск не отдал
-    список, это ошибка: продолжить молча значило бы начать обучение заново и потерять часы.
+    Only incomplete bundles are skipped. If a complete checkpoint newer than the local one fails to download or Yandex Disk does not return
+    the list, this is an error: continuing silently would restart training and lose hours.
     """
     from yadisk_store import YaDiskError
     root, local = Path(root), latest_local(root)
@@ -108,30 +108,30 @@ def fetch_latest(root, store, log=print) -> Path | None:
                 break
             rel = f"checkpoints/step-{step:06d}"
             if store.bundle_manifest(rel) is None:
-                log(f"{rel} на Диске неполный, пропускаю")
+                log(f"{rel} is incomplete on Yandex Disk, skipping")
                 continue
-            log(f"Скачиваю {rel}")
+            log(f"Downloading {rel}")
             store.download_bundle(rel, root / f"step-{step:06d}")
             return root / f"step-{step:06d}"
-    except (YaDiskError, ValueError) as e:  # ValueError — испорченный JSON манифеста
-        what = "список чекпойнтов на Диске не получен" if rel == "checkpoints" else f"чекпойнт {rel} есть на Диске, но не скачался"
+    except (YaDiskError, ValueError) as e:  # ValueError — corrupted JSON of the manifest
+        what = "the list of checkpoints on Yandex Disk was not received" if rel == "checkpoints" else f"checkpoint {rel} is on Yandex Disk but could not be downloaded"
         raise RuntimeError(
-            f"Обучение не начато: {what} ({e}). Выполните ячейку ещё раз, обучение продолжится с чекпойнта. Если ошибка "
-            f"повторяется, проверьте Диск; папку {store.root}/{rel} удаляйте, только если готовы потерять эти шаги") from None
+            f"Training was not started: {what} ({e}). Run the cell again, training will resume from the checkpoint. If the error "
+            f"persists, check Yandex Disk; delete the folder {store.root}/{rel} only if you are ready to lose these steps") from None
     return local
 
 
 class CheckpointUploader:
-    """Загружает чекпойнты в фоне и не задерживает обучение.
+    """Uploads checkpoints in the background without delaying training.
 
-    Одновременно идёт одна загрузка, в очереди стоит только самый новый чекпойнт: если Диск медленный,
-    промежуточные пропускаются. Старый комплект на Диске удаляется после проверки нового. На локальном диске
-    остаются самый новый чекпойнт, загружаемый и стоящий в очереди.
+    One upload runs at a time and only the newest checkpoint is queued: if Yandex Disk is slow,
+    intermediate checkpoints are skipped. The old bundle on Yandex Disk is deleted after the new one is verified. The local disk
+    keeps the newest checkpoint, the one being uploaded and the queued one.
     """
 
     def __init__(self, root, store, log=print):
         self.root, self.store, self.log = Path(root), store, log
-        self.last_error: Exception | None = None  # ошибка загрузки самого свежего из отправленных чекпойнтов
+        self.last_error: Exception | None = None  # upload error of the most recent checkpoint sent
         self._lock = threading.Lock()
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
@@ -142,17 +142,17 @@ class CheckpointUploader:
         with self._lock:
             if self.store is not None:
                 if self._queued is not None:
-                    self.log(f"Диск не успевает: {self._queued.name} пропущен, его заменит {path.name}")
+                    self.log(f"Yandex Disk is too slow: {self._queued.name} is skipped and replaced by {path.name}")
                 self._queued = path
                 if self._thread is None or not self._thread.is_alive():
                     self._thread = threading.Thread(target=self._work, daemon=True)
                     self._thread.start()
                 elif self._active is not None:
-                    self.log(f"{self._active.name} ещё загружается, {path.name} в очереди, обучение идёт дальше")
+                    self.log(f"{self._active.name} is still uploading, {path.name} is queued, training continues")
             self._clean_local()
 
     def wait(self, timeout: float | None = None) -> bool:
-        """Дождаться загрузки вместе с очередью. False — за timeout секунд не закончилась."""
+        """Wait for the upload including the queue. False: not finished within timeout seconds."""
         thread = self._thread
         if thread is not None:
             thread.join(timeout)
@@ -160,13 +160,13 @@ class CheckpointUploader:
         return True
 
     def cancel(self) -> None:
-        """Чекпойнты больше не нужны: очередь сбрасывается, текущая загрузка прервётся сама. Не ждёт."""
+        """Checkpoints are no longer needed: the queue is dropped, the current upload stops by itself. Does not wait."""
         self._cancel.set()
         with self._lock:
             self._queued = None
 
     def drop_incomplete(self, except_name: str = "") -> None:
-        """Удаляет с Диска неполные комплекты: продолжить с них нельзя, а место они занимают."""
+        """Deletes incomplete bundles from Yandex Disk: they cannot be resumed from and take up space."""
         from yadisk_store import UploadCancelled
         try:
             for old in _steps(i["name"] for i in self.store.listdir("checkpoints")):
@@ -176,10 +176,10 @@ class CheckpointUploader:
         except UploadCancelled:
             raise
         except Exception as e:
-            self.log(f"Неполные чекпойнты на Диске не удалены, они занимают место: {e}")
+            self.log(f"Incomplete checkpoints were not deleted from Yandex Disk and take up space: {e}")
 
     def _clean_local(self) -> None:
-        """Вызывается под замком."""
+        """Called with the lock held."""
         steps = _steps(p.name for p in self.root.iterdir()) if self.root.is_dir() else []
         for step in steps[1:]:
             path = self.root / f"step-{step:06d}"
@@ -206,28 +206,28 @@ class CheckpointUploader:
                 self.drop_incomplete(except_name=path.name)
                 self.store.upload_bundle(path, f"checkpoints/{path.name}", {"step": step})
                 if self.store.bundle_manifest(f"checkpoints/{path.name}") is None:
-                    raise RuntimeError("после загрузки комплект неполный")
+                    raise RuntimeError("the bundle is incomplete after the upload")
         except UploadCancelled:
-            self.log(f"Загрузка {path.name} прервана: обучение закончено, чекпойнт не нужен")
+            self.log(f"Upload of {path.name} stopped: training is finished, the checkpoint is not needed")
             return
-        except Exception as e:  # обучение важнее: локальный чекпойнт остаётся, следующий попробует снова
+        except Exception as e:  # training matters more: the local checkpoint stays, the next one will try again
             self.last_error = e
-            self.log(f"ВНИМАНИЕ: чекпойнт {path.name} не загружен на Диск: {e}")
+            self.log(f"WARNING: checkpoint {path.name} was not uploaded to Yandex Disk: {e}")
             return
         self.last_error = None
-        self.log(f"Чекпойнт {path.name} загружен на Диск и проверен за {(time.time() - started) / 60:.1f} мин")
+        self.log(f"Checkpoint {path.name} uploaded to Yandex Disk and verified in {(time.time() - started) / 60:.1f} min")
         try:
             for old in _steps(i["name"] for i in self.store.listdir("checkpoints")):
                 if old < step:
                     self.store.delete(f"checkpoints/step-{old:06d}")
         except Exception as e:
-            self.log(f"Старый чекпойнт не удалён с Диска и занимает место, попробую после следующей загрузки: {e}")
+            self.log(f"The old checkpoint was not deleted from Yandex Disk and takes up space, will retry after the next upload: {e}")
 
 
 def store_from_env(cfg, log=print):
-    """Токен приходит в процесс только через переменную окружения."""
+    """The token reaches the process only through an environment variable."""
     if not cfg.use_yadisk:
         return None
     from yadisk_store import YaDiskStore
-    token = os.environ.pop("YANDEX_DISK_TOKEN", "")  # дочерние процессы vLLM его не получат
+    token = os.environ.pop("YANDEX_DISK_TOKEN", "")  # vLLM child processes will not receive it
     return YaDiskStore(token, cfg.remote_root, log=log)

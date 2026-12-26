@@ -1,5 +1,5 @@
-"""Общий код экспериментов DimABSA (Track A, подзадачи 2 и 3). Зависимости: numpy и стандартная библиотека.
+"""Shared code for the DimABSA experiments (Track A, subtasks 2 and 3). Dependencies: numpy and the standard library.
 
-Кортеж ST2 = (aspect, opinion, v, a), ST3 = (aspect, category, opinion, v, a); v и a типа float.
-Предсказания корпуса: dict[ID предложения, list кортежей].
+An ST2 tuple is (aspect, opinion, v, a), an ST3 tuple is (aspect, category, opinion, v, a); v and a are float.
+Predictions for a corpus: dict[sentence ID, list of tuples].
 """

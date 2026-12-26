@@ -1,5 +1,5 @@
-"""Дообучение LLM с LoRA и генерация ответов для DimABSA ST2 и ST3 (рецепт nchellwig).
+"""LoRA fine-tuning of LLMs and answer generation for DimABSA ST2 and ST3 (recipe of nchellwig).
 
-Обучение и генерация запускаются отдельными процессами: python -m llm_sft.train CONFIG.json и
-python -m llm_sft.generate CONFIG.json, итог считает python -m llm_sft.finalize CONFIG.json.
+Training and generation run as separate processes: python -m llm_sft.train CONFIG.json and
+python -m llm_sft.generate CONFIG.json, the result is computed by python -m llm_sft.finalize CONFIG.json.
 """

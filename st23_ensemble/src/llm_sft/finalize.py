@@ -1,4 +1,4 @@
-"""Разбор сырых ответов, голосование и официальная оценка. GPU не нужен."""
+"""Parsing of raw answers, voting and official scoring. No GPU needed."""
 from __future__ import annotations
 
 import json
@@ -17,12 +17,12 @@ from .parsing import clean_tuples, parse_answer
 
 
 def threshold(n: int) -> int:
-    """Большинство: 8 из 15, 16 из 30."""
+    """Majority: 8 of 15, 16 of 30."""
     return n // 2 + 1
 
 
 def predictions_name(cfg: RunConfig, split: str, n: int) -> str:
-    """Голосование по первым 15 ответам — predictions_test.jsonl, как в эксперименте 02, по 30 — predictions_test_n30.jsonl."""
+    """Voting over the first 15 answers: predictions_test.jsonl, as in experiment 02; over 30: predictions_test_n30.jsonl."""
     return f"predictions_{split}.jsonl" if n == cfg.vote_sizes[0] else f"predictions_{split}_n{n}.jsonl"
 
 
@@ -31,11 +31,11 @@ def evaluate_split(cfg: RunConfig, split: str, out_dir: Path) -> dict:
     rows = ans.read_answers(cfg.run_dir / cfg.answers_name / split)
     missing = ans.pending([r["ID"] for r in gold], cfg.n_samples, rows)
     if missing:
-        raise RuntimeError(f"{split}: не хватает {len(missing)} ответов, запустите генерацию ещё раз")
+        raise RuntimeError(f"{split}: {len(missing)} answers are missing, run generation again")
     reasons, finish, parsed_rows, raw_rows = Counter(), Counter(), [], []
     preds = {n: {} for n in cfg.vote_sizes}
     empty = distinct = same_seed = 0
-    allow_null = cfg.lang == "jpn" and cfg.domain == "hotel"  # исключение авторов
+    allow_null = cfg.lang == "jpn" and cfg.domain == "hotel"  # exception made by the authors
     for r in gold:
         samples, texts, seeds = [], set(), set()
         for k in range(cfg.n_samples):
@@ -44,7 +44,7 @@ def evaluate_split(cfg: RunConfig, split: str, out_dir: Path) -> dict:
             found, rejected = parse_answer(row["text"], cfg.subtask)
             kept, dropped = clean_tuples(found, r["Text"], allow_null)
             dropped = rejected + dropped
-            samples.append(kept)  # пустой и неразобранный ответ тоже передаём как []: порог от этого не меняется
+            samples.append(kept)  # empty and unparsed answers are passed as []: the threshold does not change
             texts.add(row["text"])
             seeds.add(row["seed"])
             finish[row["finish_reason"]] += 1
@@ -54,10 +54,10 @@ def evaluate_split(cfg: RunConfig, split: str, out_dir: Path) -> dict:
         distinct += len(texts)
         same_seed += len(seeds) != cfg.n_samples
         assert len(samples) == cfg.n_samples
-        for n in preds:  # ответы с номерами 0…n-1, порог — большинство; авторы сравнивают строки с учётом регистра
+        for n in preds:  # answers 0…n-1, majority threshold; the authors compare strings case-sensitively
             preds[n][r["ID"]] = vote(samples[:n], threshold(n), ignore_case=False)
     if same_seed:
-        raise RuntimeError("У ответов на одно предложение совпали сиды")
+        raise RuntimeError("Answers to one sentence share the same seed")
     out_dir.mkdir(parents=True, exist_ok=True)
     write_jsonl(out_dir / f"raw_answers_{split}.jsonl", raw_rows)
     write_jsonl(out_dir / f"parsed_answers_{split}.jsonl", parsed_rows)

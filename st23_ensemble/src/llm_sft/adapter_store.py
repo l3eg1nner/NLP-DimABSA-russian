@@ -1,4 +1,4 @@
-"""Готовый адаптер: найти локально или на Диске, загрузить на Диск. Без torch: модуль нужен и ядру Colab."""
+"""Trained adapter: find it locally or on Yandex Disk, upload it to Yandex Disk. No torch: the module is also used by the kernel of Colab."""
 from __future__ import annotations
 
 import json
@@ -11,11 +11,11 @@ LINE = "!" * 80
 
 
 class OtherAdapter(RuntimeError):
-    """На Диске лежит полный адаптер, но другого обучения."""
+    """Yandex Disk holds a complete adapter from a different training run."""
 
 
 def fetch_adapter(cfg: RunConfig, store, log=print) -> Path | None:
-    """Готовый адаптер: локальный или с Диска. Проверяет, что он обучен с теми же параметрами."""
+    """The trained adapter, local or from Yandex Disk. Checks that it was trained with the same parameters."""
     path = cfg.run_dir / "adapter"
     if not (path / "train_meta.json").is_file():
         if store is None:
@@ -24,17 +24,17 @@ def fetch_adapter(cfg: RunConfig, store, log=print) -> Path | None:
         try:
             if store.bundle_manifest("adapter") is None:
                 return None
-            log("Скачиваю готовый адаптер с Диска")
+            log("Downloading the trained adapter from Yandex Disk")
             store.download_bundle("adapter", path)
-        except YaDiskError as e:  # продолжить значило бы обучать заново то, что уже готово
-            raise RuntimeError(f"Не удалось проверить или скачать готовый адаптер с Диска ({e}). Выполните ячейку ещё раз") from None
+        except YaDiskError as e:  # continuing would mean training again what is already done
+            raise RuntimeError(f"Could not check or download the trained adapter from Yandex Disk ({e}). Run the cell again") from None
     saved = json.loads((path / "train_meta.json").read_text(encoding="utf-8"))["identity"]
-    check_identity({k: v for k, v in saved.items() if k != "data_digest"}, cfg.train_identity(), "Адаптер")
+    check_identity({k: v for k, v in saved.items() if k != "data_digest"}, cfg.train_identity(), "Adapter")
     return path
 
 
 def weights_sha256(manifest: dict, path: Path) -> tuple[str | None, str]:
-    """sha256 весов адаптера: на Диске (из манифеста) и локально."""
+    """sha256 sha256 of the adapter weights: on Yandex Disk (from the manifest) and local."""
     from yadisk_store import file_hashes
     name = "adapter_model.safetensors"
     remote = next((f["sha256"] for f in manifest["files"] if f["name"] == name), None)
@@ -42,19 +42,19 @@ def weights_sha256(manifest: dict, path: Path) -> tuple[str | None, str]:
 
 
 def check_same_adapter(cfg: RunConfig, manifest: dict, path: Path) -> None:
-    """Адаптер на Диске должен быть тем же, что локальный: по нему уже могли получить ответы."""
+    """The adapter on Yandex Disk must be the local one: answers may already have been generated with it."""
     remote, local = weights_sha256(manifest, path)
     if remote != local:
         raise OtherAdapter(
-            f"На Яндекс Диске уже лежит другой адаптер этого запуска (sha256 {str(remote)[:12]}, локальный {local[:12]}). "
-            f"Ничего не перезаписано. Чтобы взять адаптер с Диска, удалите локальную папку {cfg.run_dir}. Чтобы оставить "
-            f"локальный, переименуйте на Диске папку {cfg.remote_root}. Затем выполните все ячейки")
+            f"Yandex Disk already holds another adapter of this run (sha256 {str(remote)[:12]}, local {local[:12]}). "
+            f"Nothing was overwritten. To use the adapter from Yandex Disk, delete the local folder {cfg.run_dir}. To keep "
+            f"the local one, rename the folder {cfg.remote_root} on Yandex Disk. Then run all cells")
 
 
 def publish_adapter(cfg: RunConfig, store, path: Path, log=print) -> None:
-    """Загружает адаптер и убирает чекпойнты. Повторный вызов доделывает то, что не успел предыдущий.
+    """Uploads the adapter and removes the checkpoints. A repeated call finishes what the previous one did not.
 
-    Если адаптер не загружен, это YaDiskError, а чекпойнты остаются: после обрыва сеанса продолжить можно только с них.
+    If the adapter is not uploaded, YaDiskError is raised and the checkpoints stay: after a session break they are the only way to resume.
     """
     from yadisk_store import YaDiskError
     if store is not None:
@@ -64,24 +64,24 @@ def publish_adapter(cfg: RunConfig, store, path: Path, log=print) -> None:
         else:
             store.upload_bundle(path, "adapter")
             if store.bundle_manifest("adapter") is None:
-                raise YaDiskError("после загрузки комплект адаптера неполный")
-            log("Адаптер загружен на Диск и проверен")
+                raise YaDiskError("the adapter bundle is incomplete after the upload")
+            log("Adapter uploaded to Yandex Disk and verified")
     if cfg.keep_last_checkpoint:
         return
     if store is not None:
         try:
             store.delete("checkpoints")
         except YaDiskError as e:
-            log(f"ВНИМАНИЕ: чекпойнты на Диске не удалены и занимают место ({e}). Их удалит повторный запуск ячейки")
+            log(f"WARNING: checkpoints were not deleted from Yandex Disk and take up space ({e}). Running the cell again will delete them")
     shutil.rmtree(cfg.run_dir / "checkpoints", ignore_errors=True)
 
 
 def publish_or_warn(cfg: RunConfig, store, path: Path, log=print) -> None:
-    """Конец обучения: если Диск не принял адаптер, карта не должна простаивать, генерации он на Диске не нужен."""
+    """End of training: if Yandex Disk rejects the adapter, the GPU should not idle, generation does not need it there."""
     from yadisk_store import YaDiskError
     try:
         publish_adapter(cfg, store, path, log)
     except YaDiskError as e:
-        log(f"\n{LINE}\nВНИМАНИЕ: обучение закончено, но адаптер НЕ загружен на Яндекс Диск.\nПричина: {e}\n"
-            f"Он есть только на этой машине: {path}\nГенерации это не мешает, переходим к ней. Последняя ячейка ноутбука "
-            f"попробует загрузить адаптер ещё раз, до этого не завершайте сеанс.\n{LINE}")
+        log(f"\n{LINE}\nWARNING: training is finished, but the adapter was NOT uploaded to Yandex Disk.\nReason: {e}\n"
+            f"It exists only on this machine: {path}\nGeneration is not affected and starts next. The last cell of the notebook "
+            f"will try to upload the adapter again, keep the session alive until then.\n{LINE}")

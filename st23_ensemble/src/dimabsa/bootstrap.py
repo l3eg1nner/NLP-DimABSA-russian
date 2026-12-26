@@ -1,4 +1,4 @@
-"""Парный бутстрэп по отзывам (часть ID до двоеточия)."""
+"""Paired bootstrap over reviews (the part of the ID before the colon)."""
 from __future__ import annotations
 
 import numpy as np
@@ -8,16 +8,16 @@ from .evaluate import sentence_counts
 
 
 def review_weights(n_reviews: int, n_boot: int, seed: int) -> np.ndarray:
-    """Сколько раз каждый отзыв попал в каждую бутстрэп-выборку: (n_boot, n_reviews)."""
+    """How many times each review occurs in each bootstrap resample: (n_boot, n_reviews)."""
     rng = np.random.default_rng(seed)
     return rng.multinomial(n_reviews, np.full(n_reviews, 1 / n_reviews), size=n_boot).astype(float)
 
 
 def review_counts(preds: dict[str, list[tuple]], gold: dict[str, list[tuple]]) -> np.ndarray:
-    """(число отзывов, 3): cTP, число предсказаний, число gold. Порядок отзывов задаёт gold."""
+    """(number of reviews, 3): cTP, number of predictions, number of gold tuples. The order of reviews follows gold."""
     unknown = preds.keys() - gold.keys()
     if unknown:
-        raise ValueError(f"Предсказания для неизвестных ID: {sorted(unknown)[:3]}")
+        raise ValueError(f"Predictions for unknown ID: {sorted(unknown)[:3]}")
     index: dict[str, int] = {}
     for sid in gold:
         index.setdefault(review_id(sid), len(index))
@@ -28,7 +28,7 @@ def review_counts(preds: dict[str, list[tuple]], gold: dict[str, list[tuple]]) -
 
 
 def cf1_from_counts(counts: np.ndarray) -> np.ndarray:
-    """cF1 по счётчикам формы (..., отзывы, 3)."""
+    """cF1 from counts of shape (..., reviews, 3)."""
     s = np.asarray(counts).sum(axis=-2)
     return 2 * s[..., 0] / np.maximum(s[..., 1] + s[..., 2], 1)
 
@@ -36,16 +36,16 @@ def cf1_from_counts(counts: np.ndarray) -> np.ndarray:
 def bootstrap_diff_counts(
     counts_a, counts_b, n_boot: int = 10000, seed: int = 2026, alpha: float = 0.05
 ) -> dict:
-    """Разность cF1(b) − cF1(a) и перцентильный интервал.
+    """Difference cF1(b) - cF1(a) with a percentile interval.
 
-    Вход (отзывы, 3) или (варианты, отзывы, 3). Варианты (сиды инференса, случайные выборки
-    ответов) не объединяются в одну систему: cF1 считается для каждого и усредняется внутри
-    каждой бутстрэп-выборки. Отзывы для a и b берутся одни и те же.
+    Input: (reviews, 3) or (variants, reviews, 3). Variants (inference seeds, random subsets
+    of answers) are not merged into one system: cF1 is computed for each and averaged within
+    each bootstrap resample. The same reviews are drawn for a and b.
     """
     a, b = (np.asarray(c, dtype=float) for c in (counts_a, counts_b))
     a, b = (c[None] if c.ndim == 2 else c for c in (a, b))
     if a.shape[1:] != b.shape[1:]:
-        raise ValueError("У систем разное число отзывов")
+        raise ValueError("The systems have different numbers of reviews")
     weights = review_weights(a.shape[1], n_boot, seed)
 
     def mean_cf1(c, w):
@@ -68,6 +68,6 @@ def paired_bootstrap(
     preds_a: dict[str, list[tuple]], preds_b: dict[str, list[tuple]], gold: dict[str, list[tuple]],
     n_boot: int = 10000, seed: int = 2026, alpha: float = 0.05,
 ) -> dict:
-    """Разность cF1(b) − cF1(a) двух систем на одних и тех же предложениях."""
+    """Difference cF1(b) - cF1(a) of two systems on the same sentences."""
     return bootstrap_diff_counts(
         review_counts(preds_a, gold), review_counts(preds_b, gold), n_boot, seed, alpha)

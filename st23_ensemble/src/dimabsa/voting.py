@@ -1,4 +1,4 @@
-"""Голосование нескольких ответов модели (self-consistency)."""
+"""Voting over several answers of a model (self-consistency)."""
 from __future__ import annotations
 
 from statistics import mean
@@ -11,22 +11,22 @@ def vote(
     one_vote_per_sample: bool = True,
     ignore_case: bool = True,
 ) -> list[tuple]:
-    """Оставить кортежи одного предложения, набравшие не меньше threshold голосов; VA усреднить.
+    """Keep the tuples of one sentence that receive at least `threshold` votes; average their VA.
 
-    samples: по одному списку кортежей на каждый ответ. Пустой ответ тоже передаётся (как []),
-        иначе порог по умолчанию len(samples)//2+1 окажется занижен.
-    one_vote_per_sample: повтор ключа внутри ответа не голосует, берётся первое вхождение.
-        False считает каждое вхождение отдельным голосом (так устроено слияние у nchellwig).
-    ignore_case: сравнивать ключи без учёта регистра, как официальный оценщик: голоса за разные
-        написания складываются, возвращается написание, встретившееся первым.
-        False повторяет голосование nchellwig.
+    samples: one list of tuples per answer. An empty answer must be passed too (as []),
+        otherwise the default threshold len(samples)//2+1 is too low.
+    one_vote_per_sample: a key repeated within an answer does not vote again, the first occurrence is used.
+        False counts every occurrence as a separate vote (this is how the merge works in nchellwig).
+    ignore_case: compare keys case-insensitively, as the official scorer does: votes for different
+        spellings are added up, the spelling seen first is returned.
+        False reproduces the voting of nchellwig.
     """
     if not samples:
-        raise ValueError("Нужен хотя бы один ответ")
+        raise ValueError("At least one answer is required")
     if threshold is None:
         threshold = len(samples) // 2 + 1
     if threshold < 1:
-        raise ValueError("threshold должен быть не меньше 1")
+        raise ValueError("threshold must be at least 1")
 
     votes: dict[tuple, list[tuple]] = {}
     for sample in samples:
@@ -38,8 +38,8 @@ def vote(
                     continue
                 seen.add(key)
             votes.setdefault(key, []).append(t)
-    # statistics.mean считает без накопления ошибки: иначе средние вида 7.125 округляются до сотых
-    # не так, как в опубликованных файлах.
+    # statistics.mean accumulates no error: otherwise means such as 7.125 round to hundredths
+    # differently from the published files.
     return [
         ts[0][:-2] + (mean(t[-2] for t in ts), mean(t[-1] for t in ts))
         for ts in votes.values()

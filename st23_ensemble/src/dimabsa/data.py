@@ -1,14 +1,14 @@
-"""Загрузка официальных данных Track A и перевод записей в кортежи."""
+"""Loading of the official Track A data and conversion of records to tuples."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 LIST_KEY = {1: "Aspect_VA", 2: "Triplet", 3: "Quadruplet"}
-# Поля ключа в порядке кортежа; за ними всегда идут v и a.
+# Key fields in tuple order; they are always followed by v and a.
 KEY_FIELDS = {2: ("Aspect", "Opinion"), 3: ("Aspect", "Category", "Opinion")}
 
-# Единственный кортеж предложения имеет arousal 16.5; ukr и tat — переводы rus с теми же ID.
+# The only tuple of this sentence has arousal 16.5; ukr and tat are translations of rus with the same ID.
 TRAIN_OUTLIER_IDS = frozenset({"24713:3_998"})
 OUTLIER_LANGS = frozenset({"rus", "ukr", "tat"})
 
@@ -25,11 +25,11 @@ def write_jsonl(path, records) -> None:
 
 
 def load_gold(track_a_dir, subtask: int, lang: str, domain: str, split: str) -> list[dict]:
-    """Записи в официальном формате. Из train удаляется предложение-выброс."""
+    """Records in the official format. The outlier sentence is removed from train."""
     if subtask not in LIST_KEY:
-        raise ValueError(f"subtask должен быть 1, 2 или 3, получено {subtask!r}")
+        raise ValueError(f"subtask must be 1, 2 or 3, got {subtask!r}")
     if split not in ("train", "dev", "test"):
-        raise ValueError(f"split должен быть train, dev или test, получено {split!r}")
+        raise ValueError(f"split must be train, dev or test, got {split!r}")
     suffix = "train_alltasks" if split == "train" else f"{split}_task{subtask}"
     path = Path(track_a_dir) / f"subtask_{subtask}" / lang / f"{lang}_{domain}_{suffix}.jsonl"
     records = read_jsonl(path)
@@ -44,28 +44,28 @@ def parse_va(va: str) -> tuple[float, float]:
 
 
 def gold_to_tuples(record: dict, subtask: int) -> list[tuple]:
-    """Кортежи одной записи (gold или предсказание в официальном формате).
+    """Tuples of one record (gold or a prediction in the official format).
 
-    В train для ST2 тройки лежат внутри Quadruplet, поэтому есть запасной ключ.
+    In the ST2 train files the triplets are stored under Quadruplet, hence the fallback key.
     """
     if subtask not in KEY_FIELDS:
-        raise ValueError(f"Кортежи определены только для подзадач 2 и 3, получено {subtask!r}")
+        raise ValueError(f"Tuples are defined only for subtasks 2 and 3, got {subtask!r}")
     items = record.get(LIST_KEY[subtask])
     if items is None and subtask == 2:
         items = record.get(LIST_KEY[3])
     if items is None:
-        raise KeyError(f"В записи {record.get('ID')!r} нет поля {LIST_KEY[subtask]}")
+        raise KeyError(f"Record {record.get('ID')!r} has no field {LIST_KEY[subtask]}")
     return [tuple(q[f] for f in KEY_FIELDS[subtask]) + parse_va(q["VA"]) for q in items]
 
 
 def records_to_dict(records: list[dict], subtask: int) -> dict[str, list[tuple]]:
-    """Весь корпус: ID -> кортежи. Повтор ID считаем ошибкой данных."""
+    """Whole corpus: ID -> tuples. A repeated ID is a data error."""
     out = {r["ID"]: gold_to_tuples(r, subtask) for r in records}
     if len(out) != len(records):
-        raise ValueError("В записях повторяются ID")
+        raise ValueError("Records contain repeated ID")
     return out
 
 
 def review_id(sentence_id: str) -> str:
-    """Отзыв, к которому относится предложение: часть ID до двоеточия."""
+    """Review a sentence belongs to: the part of the ID before the colon."""
     return sentence_id.split(":", 1)[0]

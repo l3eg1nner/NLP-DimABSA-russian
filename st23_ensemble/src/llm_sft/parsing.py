@@ -1,6 +1,6 @@
-"""Разбор ответа модели в кортежи и фильтрация, с тем же результатом, что у авторов.
+"""Parsing of a model answer into tuples and filtering, with the same result as in the authors' code.
 
-Неточные цитаты удаляются. Починка — отдельный эксперимент, для неё сохраняются сырые ответы.
+Inexact quotes are removed.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ _STR = r"'(.+?)'"
 
 
 def _patterns(subtask: int) -> dict:
-    body = ", ".join([_STR] * (subtask) + [_VA] * 2)  # ST2: 2 строки, ST3: 3 строки
+    body = ", ".join([_STR] * (subtask) + [_VA] * 2)  # ST2: 2 strings, ST3: 3 strings
     return {"(": re.compile(rf"\({body}\)"), "[": re.compile(rf"\[{body}\]")}
 
 
@@ -21,11 +21,11 @@ _PATTERNS = {2: _patterns(2), 3: _patterns(3)}
 
 
 def parse_answer(text: str, subtask: int) -> tuple[list[tuple], list[dict]]:
-    """Кортежи из строк и список неразобранных кусков с причинами.
+    """Tuples of strings and a list of unparsed pieces with reasons.
 
-    Кортеж, не подходящий под шаблон, пропускается. Если не подошёл ни один, ответ читается как литерал Python:
-    так находятся кортежи, где строка записана в двойных кавычках. У авторов здесь eval, у нас ast.literal_eval.
-    Оборванный ответ (без закрывающей скобки списка) у авторов теряется целиком, у нас тоже.
+    A tuple that does not fit the template is skipped. If none fits, the answer is read as a literal of Python:
+    this recovers tuples with strings in double quotes. The authors use eval here, we use ast.literal_eval.
+    A truncated answer (without the closing bracket of the list) is lost as a whole in the authors' code, and here too.
     """
     body = text.strip()
     if body.startswith("[") and body.endswith("]"):
@@ -62,23 +62,23 @@ def parse_answer(text: str, subtask: int) -> tuple[list[tuple], list[dict]]:
 
 
 def clean_tuples(raw: list[tuple], sentence: str, allow_null: bool = False) -> tuple[list[tuple], list[dict]]:
-    """Кортежи одного ответа для голосования и список удалённых с причинами.
+    """Tuples of one answer for voting and a list of removed ones with reasons.
 
-    Порядок действий авторов, отдельно для каждого ответа и до голосования: обрезать VA до [1, 9], удалить NULL,
-    удалить кортежи, чьих строк нет в тексте (без учёта регистра), удалить повторы ключа внутри ответа.
+    The authors' order of steps, for each answer separately and before voting: clip VA to [1, 9], remove NULL,
+    remove tuples whose strings are not in the text (case-insensitive), remove repeated keys within the answer.
     """
     kept, dropped, seen, low = [], [], set(), sentence.lower()
     try:
         values = [tuple(float(x) for x in t[-2:]) for t in raw]
     except ValueError:
-        # У авторов нечисловой VA обнуляет весь ответ: исключение ловится снаружи.
+        # In the authors' code a non-numeric VA empties the whole answer: the exception is caught outside.
         return [], [{"tuple": list(t), "reason": "bad_va"} for t in raw]
     for t, va in zip(raw, values):
-        # Категория (ST3) не цитата, её не трогаем.
+        # The category (ST3) is not a quote, it is left as is.
         aspect, opinion = t[0].replace("\\'", "'"), t[-3].replace("\\'", "'")
         key = (aspect, *t[1:-3], opinion)
         if not all(map(math.isfinite, va)):
-            reason = "bad_va"  # у авторов nan и inf превратились бы в 9.00
+            reason = "bad_va"  # in the authors' code nan and inf would become 9.00
         elif not allow_null and "NULL" in (aspect, opinion):
             reason = "null"
         elif any(s != "NULL" and s.lower() not in low for s in (aspect, opinion)):

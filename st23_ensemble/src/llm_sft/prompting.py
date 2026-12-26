@@ -1,7 +1,7 @@
-"""Промпт, шаблон чата и обучающие примеры с маской «потери только на ответе».
+"""Prompt, chat template and training examples with a loss mask that covers only the answer.
 
-Текст промпта берётся из helper.py авторов на закреплённом коммите: лицензии у их репозитория нет,
-поэтому к себе мы его не копируем.
+The prompt text is taken from helper.py of the authors at a pinned commit: their repository has no licence,
+so the prompt is not copied here.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .config import HELPER_SHA256
 
-# Метки диалога, как в llm.py авторов: (до промпта, между промптом и ответом, после ответа).
+# Dialogue markers as in llm.py of the authors: (before the prompt, between prompt and answer, after the answer).
 CHAT_PARTS = {
     "mistral": ("[INST] ", " [/INST]", "</s>"),
     "gemma": ("<start_of_turn>user\n", "<end_of_turn>\n<start_of_turn>model\n", "<end_of_turn>"),
@@ -22,14 +22,14 @@ CHAT_PARTS = {
 
 
 def load_get_prompt(helper_path):
-    """Функция get_prompt авторов. Файл проверяется по хэшу до выполнения."""
+    """The authors' get_prompt function. The file hash is checked before execution."""
     path = Path(helper_path).resolve()
     if hashlib.sha256(path.read_bytes()).hexdigest() != HELPER_SHA256:
-        raise RuntimeError(f"{path}: не та версия helper.py")
+        raise RuntimeError(f"{path}: wrong version of helper.py")
     spec = importlib.util.spec_from_file_location("nchellwig_helper", path)
     module = importlib.util.module_from_spec(spec)
     cwd = os.getcwd()
-    with tempfile.TemporaryDirectory() as tmp:  # при импорте helper.py создаёт logs.txt в текущей папке
+    with tempfile.TemporaryDirectory() as tmp:  # on import helper.py creates logs.txt in the current folder
         os.chdir(tmp)
         try:
             spec.loader.exec_module(module)
@@ -39,20 +39,20 @@ def load_get_prompt(helper_path):
 
 
 def load_tokenizer(model_dir):
-    """Один и тот же токенизатор для обучения и генерации.
+    """The same tokenizer for training and generation.
 
-    transformers предупреждает о regex токенизатора Mistral (fix_mistral_regex). Исправление не включаем:
-    авторы обучали и генерировали без него.
+    transformers warns about the Mistral tokenizer regex (fix_mistral_regex). The fix is not applied:
+    the authors trained and generated without it.
     """
     from transformers import AutoTokenizer
     return AutoTokenizer.from_pretrained(str(model_dir))
 
 
 def label_text(record: dict, subtask: int) -> str:
-    """Ответ модели: str() от списка кортежей. VA остаются строками из файла, без округления, как у авторов."""
+    """Target answer: str() of a list of tuples. VA stay strings from the file, without rounding, as in the authors' code."""
     items = record.get("Quadruplet", record.get("Triplet"))
     if items is None:
-        raise KeyError(f"{record['ID']}: нет разметки")
+        raise KeyError(f"{record['ID']}: no annotation")
     out = []
     for q in items:
         v, a = q["VA"].split("#")
@@ -65,7 +65,7 @@ def label_text(record: dict, subtask: int) -> str:
 class Example:
     id: str
     input_ids: tuple
-    prompt_len: int  # токены с этого номера участвуют в функции потерь
+    prompt_len: int  # tokens from this position on contribute to the loss
 
     @property
     def n_targets(self) -> int:
@@ -79,10 +79,10 @@ def prompt_text(record: dict, cfg, get_prompt) -> str:
 
 
 def encode_prompt(record: dict, cfg, tokenizer, get_prompt) -> list[int]:
-    """BOS добавляет сам токенизатор, ровно один раз: так же при обучении и у авторов в vLLM."""
+    """BOS is added by the tokenizer itself exactly once: the same in training and in the authors' use of vLLM."""
     ids = list(tokenizer(prompt_text(record, cfg, get_prompt)).input_ids)
     if ids[0] != tokenizer.bos_token_id or tokenizer.bos_token_id in ids[1:]:
-        raise RuntimeError("Ожидался один BOS в начале промпта")
+        raise RuntimeError("Exactly one BOS is expected at the start of the prompt")
     return ids
 
 
@@ -91,8 +91,8 @@ def encode_example(record: dict, cfg, tokenizer, get_prompt) -> Example:
     full = prompt_text(record, cfg, get_prompt) + label_text(record, cfg.subtask) + CHAT_PARTS[cfg.model["family"]][2]
     ids = list(tokenizer(full).input_ids)
     if ids[: len(prompt)] != prompt:
-        raise RuntimeError(f"{record['ID']}: токены промпта меняются, когда за ним идёт ответ")
+        raise RuntimeError(f"{record['ID']}: prompt tokens change when the answer follows the prompt")
     if len(ids) > cfg.max_seq_length:
-        raise RuntimeError(f"{record['ID']}: {len(ids)} токенов при max_seq_length={cfg.max_seq_length}, "
-                           "конец ответа был бы обрезан")
+        raise RuntimeError(f"{record['ID']}: {len(ids)} tokens with max_seq_length={cfg.max_seq_length}, "
+                           "the end of the answer would be cut off")
     return Example(record["ID"], tuple(ids), len(prompt))
