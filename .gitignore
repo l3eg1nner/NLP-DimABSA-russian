@@ -5,7 +5,6 @@ __pycache__/
 
 venv/
 .venv/
-.venv-llm/
 .env
 
 data/
@@ -30,9 +29,3 @@ wandb/
 /research/leaderboard_raw.md
 /research/scripts/
 /CLAUDE.md
-
-# Архивы результатов из Colab: нужное распаковано в run_*/
-/experiments/*/*_results.zip
-/experiments/*/runs/*_results.zip
-/experiments/*/runs/*/code/*/src/
-/experiments/*/runs/*/code/*/requirements.txt
