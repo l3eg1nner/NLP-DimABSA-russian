@@ -48,12 +48,11 @@ def code_version(code_dir, repo_dir) -> dict:
                               capture_output=True, text=True, check=True, timeout=60,
                               env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).stdout.strip()
     commit = changed = None
-    if (repo_dir / ".git").exists():
-        try:
-            commit = git("rev-parse", "HEAD")
-            changed = bool(git("status", "--porcelain", "--", "src", "experiments/*/requirements.txt"))
-        except (OSError, subprocess.SubprocessError):
-            pass  # the commit is for reference, the version is defined by the hash and the code copy
+    try:
+        commit = git("rev-parse", "HEAD")
+        changed = bool(git("status", "--porcelain", "--", "src", "requirements-train.txt"))
+    except (OSError, subprocess.SubprocessError):
+        commit = changed = None  # not a git copy; the version is defined by the hash and the code copy
     version = {"code_sha256": sha.hexdigest(), "git_commit": commit, "differs_from_commit": changed, "repo_dir": str(repo_dir)}
     (code_dir / CODE_VERSION).write_text(json.dumps(version, ensure_ascii=False, indent=1), encoding="utf-8")
     return version

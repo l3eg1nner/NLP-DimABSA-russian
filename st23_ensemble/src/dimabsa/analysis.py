@@ -18,7 +18,7 @@ def load_predictions(path, subtask: int) -> dict[str, list[tuple]]:
 
 def load_answers(run_dir, split: str, n_samples: int) -> list[dict[str, list[tuple]]]:
     """Parsed answers of one run with sample numbers 0…n_samples-1."""
-    path, = Path(run_dir).rglob(f"parsed_answers_{split}.jsonl")
+    path, = Path(run_dir).rglob(f"parsed_answers_{split}.jsonl*")
     out: list[dict] = [{} for _ in range(n_samples)]
     for r in read_jsonl(path):
         if r["sample"] < n_samples:

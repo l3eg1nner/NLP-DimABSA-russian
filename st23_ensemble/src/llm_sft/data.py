@@ -14,7 +14,7 @@ def train_records(cfg: RunConfig) -> list[dict]:
         records += load_gold(cfg.track_a_dir, cfg.subtask, cfg.lang, cfg.domain, split)
     ids = {r["ID"] for r in records}
     if len(ids) != len(records):
-        raise RuntimeError("Training data contain repeated ID")
+        raise RuntimeError("Training data contain repeated IDs")
     for split in cfg.eval_splits:
         held_out = load_gold(cfg.track_a_dir, cfg.subtask, cfg.lang, cfg.domain, split)
         if ids & {r["ID"] for r in held_out} or {r["Text"] for r in records} & {r["Text"] for r in held_out}:

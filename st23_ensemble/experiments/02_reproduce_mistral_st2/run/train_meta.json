@@ -26,8 +26,7 @@
  "code_version": {
   "code_sha256": "65abf7f5d114426376420d38dcfea886ce93978bf651dc8c6133e8cc935070bf",
   "git_commit": "ed1fa66657583ebc045d79a9de86e945de99b801",
-  "differs_from_commit": false,
-  "repo_dir": "/content/drive/MyDrive/Colab-Notebooks/nlp-project-DimABSA"
+  "differs_from_commit": false
  },
  "steps": 405,
  "physical_batch_last": 2,

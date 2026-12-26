@@ -17,7 +17,7 @@ def review_counts(preds: dict[str, list[tuple]], gold: dict[str, list[tuple]]) -
     """(number of reviews, 3): cTP, number of predictions, number of gold tuples. The order of reviews follows gold."""
     unknown = preds.keys() - gold.keys()
     if unknown:
-        raise ValueError(f"Predictions for unknown ID: {sorted(unknown)[:3]}")
+        raise ValueError(f"Predictions for unknown IDs: {sorted(unknown)[:3]}")
     index: dict[str, int] = {}
     for sid in gold:
         index.setdefault(review_id(sid), len(index))

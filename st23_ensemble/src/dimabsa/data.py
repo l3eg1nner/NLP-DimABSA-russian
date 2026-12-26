@@ -1,6 +1,7 @@
 """Loading of the official Track A data and conversion of records to tuples."""
 from __future__ import annotations
 
+import gzip
 import json
 from pathlib import Path
 
@@ -14,7 +15,11 @@ OUTLIER_LANGS = frozenset({"rus", "ukr", "tat"})
 
 
 def read_jsonl(path) -> list[dict]:
-    with open(path, encoding="utf-8") as f:
+    """Records of a JSON Lines file; a missing file is looked up with the .gz suffix."""
+    path = Path(path)
+    if not path.exists() and Path(f"{path}.gz").is_file():
+        path = Path(f"{path}.gz")
+    with (gzip.open if path.suffix == ".gz" else open)(path, "rt", encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
 
 
@@ -62,7 +67,7 @@ def records_to_dict(records: list[dict], subtask: int) -> dict[str, list[tuple]]
     """Whole corpus: ID -> tuples. A repeated ID is a data error."""
     out = {r["ID"]: gold_to_tuples(r, subtask) for r in records}
     if len(out) != len(records):
-        raise ValueError("Records contain repeated ID")
+        raise ValueError("Records contain repeated IDs")
     return out
 
 
