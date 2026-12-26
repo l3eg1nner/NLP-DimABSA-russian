@@ -1,6 +1,6 @@
 {
-  "title": "Qwen2.5-7B и Qwen3-8B",
-  "intro": "Два сида на каждом из пяти общих TRAIN-фолдов. Около 10–15 GPU-часов.",
+  "title": "Qwen2.5-7B vs. Qwen3-8B",
+  "intro": "Two seeds on each of five common training folds.",
   "run_id": "qwen_rus-restaurant_st1_backbone_cv",
   "dependencies": {},
   "options": {

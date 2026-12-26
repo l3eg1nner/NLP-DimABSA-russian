@@ -1,6 +1,6 @@
 {
-  "title": "Два ансамбля по три сида",
-  "intro": "Шесть адаптеров по итогам этапа 04. Около 5–30 GPU-часов.",
+  "title": "Two three-seed ensembles",
+  "intro": "Six adapters with the configuration selected in experiment 04.",
   "run_id": "qwen_rus-restaurant_st1_ensemble_seeds42-47",
   "dependencies": {
     "4": "qwen_rus-restaurant_st1_composition_cv"

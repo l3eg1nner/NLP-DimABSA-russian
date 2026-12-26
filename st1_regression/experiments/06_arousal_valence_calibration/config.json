@@ -1,6 +1,6 @@
 {
-  "title": "Сдвиг arousal и valence",
-  "intro": "CPU-постобработка сохранённых предсказаний этапа 05: шесть моделей и два ансамбля.",
+  "title": "Arousal and valence shifts",
+  "intro": "CPU post-processing of experiment 05: six models and two ensembles.",
   "run_id": "qwen_rus-restaurant_st1_arousal_valence",
   "dependencies": {
     "5": "qwen_rus-restaurant_st1_ensemble_seeds42-47"
