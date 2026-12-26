@@ -1,4 +1,4 @@
-"""Отбор пар. Внешний фолд не участвует ни в обучении сети, ни в калибровке."""
+"""Pair selection. The outer fold is used neither to train the network nor to calibrate."""
 import json
 from collections import defaultdict
 from itertools import combinations
@@ -18,23 +18,23 @@ from .train import SEEDS, folder, forward, name, run, train, trained, training_s
 def check_split(log, rows, ids, held, seed):
     valid = [x.id for x in rows if ids[x.id] in held]
     if log["ids"] != valid or log["seed"] != seed or list(held) != log["held"]:
-        raise ValueError(f"Другое разбиение для {held}")
+        raise ValueError(f"Different split for {held}")
 
     group = dict(zip([x.id for x in rows], groups(rows), strict=True))
     parts = [log[key] for key in ("train", "stop", "ids")]
     if sorted(i for part in parts for i in part) != sorted(group):
-        raise ValueError("Есть пропуски или дубли ID")
+        raise ValueError("Missing or duplicate IDs")
 
     for a, b in combinations(parts, 2):
         if {group[k] for k in a} & {group[k] for k in b}:
-            raise ValueError("Отзыв или дубль встретился в разных частях")
+            raise ValueError("A review or its duplicate occurs in different parts")
 
 
 def read_fold(variant, rows, ids, held, seed=SEED):
     log = json.loads((folder(variant, seed) / f"{name(held)}.json").read_text())
     check_split(log, rows, ids, held, seed)
     if log["variant"] != variant:
-        raise ValueError("В папке сохранена другая модель")
+        raise ValueError("The folder contains a different model")
     return dict(zip(log["ids"], log["pairs"], strict=True))
 
 
@@ -44,7 +44,7 @@ def features(text, pairs, detailed, logits=False):
         aspects[a] = max(aspects[a], p)
         opinions[o] = max(opinions[o], p)
 
-    # Например, «вкусный» и «очень вкусный» конкурируют за одну границу.
+    # For example, "tasty" and "very tasty" compete for the same boundary.
     def alternative(scores):
         return {s: max((p for t, p in scores.items() if s != t and (s in t or t in s)), default=0.)
                 for s in scores}
@@ -53,7 +53,7 @@ def features(text, pairs, detailed, logits=False):
     for a, o, v, _, p, *parts in pairs:
         (l, h), (i, j) = locate(text, a, o)
         gap = max(0, l - j, i - h)
-        # У сигмоиды значения 0.99 и 0.999 близки, хотя шансы отличаются в десять раз.
+        # Sigmoid values 0.99 and 0.999 are close, although the odds differ tenfold.
         if logits and detailed:
             parts = logit(np.clip(parts, 1e-5, 1 - 1e-5))
         confidence = [p, *parts] if detailed else [p]
@@ -65,7 +65,7 @@ def calibration_rows(variant, rows, ids, outer):
     for j in range(5):
         if j == outer:
             continue
-        # Для внешнего фолда i беру прогнозы на j от модели, обученной без i и j.
+        # For outer fold i, predictions on j come from a model trained without i and j.
         held = (j,) if outer is None else tuple(sorted((outer, j)))
         predictions = read_fold(variant, rows, ids, held)
         for row in rows:
@@ -74,7 +74,7 @@ def calibration_rows(variant, rows, ids, outer):
 
 
 def calibrate(variant, rows, ids, outer=None, detailed=None, logits=False, keep_one=True):
-    """Обучает отбор пар на прогнозах из фолдов, исключая внешний фолд."""
+    """Fits pair selection on fold predictions, excluding the outer fold."""
     if detailed is None:
         detailed = variant in RECURRENT
 
@@ -86,15 +86,15 @@ def calibrate(variant, rows, ids, outer=None, detailed=None, logits=False, keep_
 
     clf = LogisticRegression(random_state=SEED).fit(x, y)
     if clf.n_iter_.max() >= clf.max_iter:
-        raise RuntimeError("Логистическая регрессия не сошлась")
+        raise RuntimeError("Logistic regression did not converge")
 
-    # Ориентир для порога -- половина F1 пар на train, около 0.6 / 2.
+    # The threshold is set to half of the train pair F1, about 0.6 / 2.
     return {"weights": clf.coef_[0].tolist(), "bias": float(clf.intercept_[0]),
             "threshold": .30, "detailed": detailed, "logits": logits, "keep_one": keep_one}
 
 
 def suppress(row, answers):
-    """Оставляет более уверенную из пар с конфликтующими границами."""
+    """Keeps the more confident of the pairs with conflicting boundaries."""
 
     def intersects(x, y):
         return max(x[0], y[0]) < min(x[1], y[1])
@@ -104,7 +104,7 @@ def suppress(row, answers):
         a, o = locate(row.text, *pair[:2])
         if intersects(a, o):
             continue
-        # Несколько разных мнений одного аспекта допустимы.
+        # Several different opinions about one aspect are allowed.
         if any((a != b and intersects(a, b)) or (o != t and intersects(o, t)) for b, t in kept):
             continue
         kept.append((a, o))
@@ -136,7 +136,7 @@ def decode(rows, raw, params, shift=0., shift_v=0.):
 
 
 def fold_predictions(variant, seeds, detailed=None, data=None, logits=False, keep_one=True):
-    """Возвращает предсказания на внешних фолдах для каждого сида."""
+    """Yields predictions on the outer folds for each seed."""
     run(variant, seeds)
     rows = load()
     ids = folds(rows)
@@ -149,7 +149,7 @@ def fold_predictions(variant, seeds, detailed=None, data=None, logits=False, kee
                 saved = read_fold(variant, rows, ids, (i,), seed)
                 raw = [saved[x.id] for x in valid]
             else:
-                # После округления весов энкодера заново получаю прогнозы фолда.
+                # After rounding the encoder weights, fold predictions are recomputed.
                 raw = forward(trained(variant, seed, (i,)), valid, data)
             yield i, seed, valid, decode(valid, raw, params)
 
@@ -162,7 +162,7 @@ def evaluate(variant, seeds=(SEED,), **options):
 
 
 def compare_on_fold(variant, fold, data, extra, additional=(), lr=.001):
-    """Проверка шага обучения и состава train в 02 и 04b без подбора калибратора."""
+    """Compares learning rates and training data (experiments 02 and 05) without fitting the calibrator."""
     rows = load()
     ids = folds(rows)
     fit, stop = inner_split([x for x in rows if ids[x.id] != fold])

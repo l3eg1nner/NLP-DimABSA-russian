@@ -1,4 +1,4 @@
-"""Общие признаки слов для поиска аспектов, мнений, связей и оценок V/A."""
+"""Shared word features for aspects, opinions, links and V/A scores."""
 from itertools import batched, product
 
 import torch
@@ -18,7 +18,7 @@ RECURRENT = ("lstm_mse", "lstm_mse_ema", "lstm_distance", "lstm", *MULTILINGUAL)
 
 
 def between(h, a, o):
-    # Между цитатами часто есть запятая или «но». Для соседних и пересекающихся цитат даю ноль.
+    # Spans are often separated by a comma or "but". Adjacent and overlapping spans get zero.
     left = torch.minimum(a[:, 2], o[:, 2])
     right = torch.maximum(a[:, 1], o[:, 1])
     start = left.clamp_max(h.size(1) - 1)
@@ -67,22 +67,22 @@ class Joint(nn.Module):
         self.boundaries = nn.Linear(hidden, 4) if variant in ("boundary", "rope_boundary") else None
 
         if self.mixed:
-            # Общую часть инициализирую так же, как у RoPE с тем же сидом.
+            # The shared part is initialised exactly as in the RoPE model with the same seed.
             self.proj = nn.ModuleList(nn.Linear(width, hidden) for _ in range(3))
             self.reduce = nn.Linear(3 * hidden, hidden)
 
     def project(self, batch):
-        """Нормирует признаки и смешивает шесть слоев энкодера."""
+        """Normalises the features and mixes six encoder layers."""
         features = torch.cat([x.vectors for x in batch]).to(self.mix.device).float()
         features = F.layer_norm(features, (features.size(-1),))
 
         weights = self.mix
         if self.training and self.variant in LAYER_DROPOUT:
-            # Маска общая на батч. Если скрыты все слои, softmax даст равные веса.
+            # One mask per batch. If all layers are masked, softmax gives equal weights.
             weights = weights.masked_fill(torch.rand_like(weights) < self.drop.p, -1e3)
 
         if self.mixed:
-            # Три представления слова объединяю до единственной BiLSTM.
+            # Three word representations are merged before the single BiLSTM.
             parts = []
             for w, proj in zip(weights.softmax(1), self.proj, strict=True):
                 mixed = (features * w[None, :, None]).sum(1)
@@ -91,7 +91,7 @@ class Joint(nn.Module):
 
         mixed = (features * weights.softmax(0)[None, :, None]).sum(1)
         if self.training and self.variant in ("combined", "botheng"):
-            # Одна маска на все признаки слова.
+            # One mask for all features of a word.
             mixed = mixed * F.dropout(mixed.new_ones((len(mixed), 1)), p=.1)
         return F.gelu(self.proj(self.drop(mixed)))
 
@@ -100,7 +100,7 @@ class Joint(nn.Module):
         lengths = [len(x.pieces) for x in batch]
         x = pad_sequence(vectors.split(lengths), batch_first=True)
         if self.recurrent:
-            # Обратное направление должно начинаться с последнего слова, без паддинга.
+            # The backward direction must start from the last word, not from padding.
             packed = pack_padded_sequence(self.drop(x), lengths, batch_first=True,
                                           enforce_sorted=False)
             output, _ = self.context(packed)
@@ -110,7 +110,7 @@ class Joint(nn.Module):
         return self.drop(self.norm(x + ctx))
 
     def relations(self, h, pairs):
-        """Предсказывает V/A и, для совместной модели, логит связи."""
+        """Predicts V/A and, for the joint model, the link logit."""
         a = torch.tensor([(i, *a) for i, a, _ in pairs], device=h.device)
         o = torch.tensor([(i, *o) for i, _, o in pairs], device=h.device)
         if not self.conditional:
@@ -122,7 +122,7 @@ class Joint(nn.Module):
         return logits[:, 0], self.va(quotes)
 
     def loss(self, batch):
-        """Учитывает ошибку V/A только для пар из разметки."""
+        """Computes the V/A loss for gold pairs only."""
         h = self.words(batch)
         if self.conditional:
             return conditional.loss(self, h, batch)
@@ -148,7 +148,7 @@ class Joint(nn.Module):
                 loss += .15 * spans.span_loss(head(h), lengths, gold, self.variant == "local")
 
         if self.boundaries is not None:
-            # Начало и конец каждой цитаты получают отдельный сигнал, даже если вторая граница неверна.
+            # Start and end of each span get separate signals, even if the other boundary is wrong.
             edges = h.new_zeros(len(batch), h.size(1), 4)
             for i, x in enumerate(batch):
                 for a, o in x.gold:
@@ -164,7 +164,7 @@ class Joint(nn.Module):
 
         ratings = (target[matched] - 5) / 4
         if self.distance_loss:
-            # В шкале [-1, 1] диагональ квадрата V/A равна sqrt(8).
+            # On the [-1, 1] scale the diagonal of the V/A square is sqrt(8).
             loss += .5 * torch.linalg.vector_norm(va[matched] - ratings, dim=1).mean() / 8**.5
         else:
             loss += .5 * F.mse_loss(va[matched], ratings)
@@ -197,7 +197,7 @@ def predict(model, rows, data, diagnostic=False):
         for i, row in enumerate(group):
             found = aspects[i]
             if diagnostic:
-                # Только в 01 измеряю качество мнений при известных аспектах.
+                # Opinion quality with gold aspects is measured in experiment 01 only.
                 detected.append([row.text[l:r] for (l, r), _, p in found if not model.spans or p >= .5])
                 gold = dict.fromkeys(a for a, *_ in row.spans())
                 found = [(s, tokens(batch[i].offsets, s), 1.) for s in gold]

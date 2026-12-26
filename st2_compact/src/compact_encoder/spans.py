@@ -1,4 +1,4 @@
-"""Разметка BIO и восстановление цитат по offset_mapping."""
+"""BIO labels, span matrices and recovery of spans from offset_mapping."""
 import re
 from dataclasses import dataclass
 
@@ -14,7 +14,7 @@ def tokens(offsets, span):
     left, right = span
     indices = [i for i, (a, b) in enumerate(offsets) if a < b and b > left and a < right]
     if not indices:
-        raise ValueError(f"Токенизатор пропустил спан {span}")
+        raise ValueError(f"The tokenizer skipped span {span}")
     return indices[0], indices[-1] + 1
 
 
@@ -23,14 +23,14 @@ def encode(tokenizer, text):
         encoded = tokenizer(text, return_offsets_mapping=True, add_special_tokens=False)
         ids, spans = encoded["input_ids"], encoded["offset_mapping"]
     else:
-        # Для mDeBERTa беру смещения из SentencePiece. Быстрая конвертация теряет редкие символы.
+        # For mDeBERTa offsets come from SentencePiece: the fast conversion loses rare characters.
         pieces = tokenizer._tokenizer.spm.encode(text, out_type="immutable_proto").pieces
         ids = [p.id for p in pieces]
         spans = [(p.begin, p.end) for p in pieces]
 
     offsets = []
     for a, b in spans:
-        # У SentencePiece в начало токена иногда входит пробел.
+        # SentencePiece tokens sometimes start with a space.
         while a < b and text[a].isspace():
             a += 1
         while b > a and text[b - 1].isspace():
@@ -51,12 +51,12 @@ class Sentence:
 
 def prepare(tokenizer, text, spans=()):
     ids, offsets = encode(tokenizer, text)
-    # В ukr есть невидимые разделители, которые SentencePiece удаляет.
+    # The ukr corpus has invisible separators that SentencePiece removes.
     words = [m.span() for m in WORD.finditer(text) if m.group() not in ("\u200b", "\ufeff")]
     pieces = []
     for word in words:
         l, r = tokens(offsets, word)
-        pieces.append((l + 1, r + 1))  # Перед текстом будет CLS.
+        pieces.append((l + 1, r + 1))  # CLS precedes the text.
 
     gold = {(tokens(words, a), tokens(words, o)): (v, ar) for a, o, v, ar in spans}
     return Sentence([tokenizer.cls_token_id, *ids, tokenizer.sep_token_id], words, pieces, gold, text=text)
@@ -71,7 +71,7 @@ def tags(n, spans):
 
 
 def decode(x, probs):
-    """Возвращает границы в символах, в токенах и уверенность спана."""
+    """Yields character bounds, token bounds and span confidence."""
     current = []
     path = probs.argmax(-1).tolist()
     for i, tag in enumerate(path + [0]):
@@ -80,13 +80,13 @@ def decode(x, probs):
             score = float(probs[current, path[l:r + 1]].mean())
             yield (x.offsets[l][0], x.offsets[r][1]), (l, r + 1), score
             current = []
-        # I после O трактуем как начало, иначе целое мнение может пропасть.
+        # I after O is treated as a start, otherwise a whole opinion may be lost.
         if tag in (1, 2):
             current.append(i)
 
 
 def rotate(vectors, positions):
-    # После поворота скалярное произведение зависит от разности позиций границ.
+    # After the rotation the dot product depends on the distance between the boundaries.
     dim = vectors.size(-1)
     freq = torch.arange(0, dim, 2, device=vectors.device) / dim
     angle = positions[:, None] / 10000**freq
@@ -105,7 +105,7 @@ class SpanHead(nn.Module):
         nn.init.zeros_(self.width.weight)
 
     def forward(self, h):
-        """Строит матрицу логитов для всех пар «первое и последнее слово»."""
+        """Builds the logit matrix over all (first word, last word) pairs."""
         a, b = self.left(h), self.right(h)
         q, k = a[..., :-1], b[..., :-1]
         pos = torch.arange(h.size(1), device=h.device)
@@ -119,8 +119,8 @@ class SpanHead(nn.Module):
 
 
 def span_loss(logits, lengths, spans, local=False):
-    # За раз решаем две задачи: у положительных логит выше нуля, у остальных ниже.
-    # logsumexp сильнее штрафует самые трудные ошибки в каждом предложении.
+    # Two goals at once: logits of positives above zero, all others below.
+    # logsumexp puts more weight on the hardest errors in each sentence.
     positives = torch.zeros(logits.shape, dtype=torch.bool)
     for i, labels in enumerate(spans):
         for l, r in labels:
@@ -134,7 +134,7 @@ def span_loss(logits, lengths, spans, local=False):
     loss = sum(torch.logsumexp(F.pad(s.flatten(1), (0, 1)), dim=1).mean() for s in (pos, neg))
 
     if local:
-        # Фиксирую одну верную границу и учу выбирать вторую среди допустимых.
+        # One gold boundary is fixed, the other is chosen among the valid positions.
         scores = logits.masked_fill(~valid, -1e4)
         i, l, r = positives.nonzero(as_tuple=True)
         loss += .5 * (F.cross_entropy(scores[i, l, :], r) + F.cross_entropy(scores[i, :, r], l))
@@ -149,7 +149,7 @@ def candidates(offsets, probs):
 
 
 def pool(hidden, spans):
-    """Усредняет векторы на отрезках [l, r) через префиксные суммы."""
+    """Averages vectors over [l, r) segments using prefix sums."""
     batch, left, right = spans.T
     sums = F.pad(hidden.float().cumsum(1), (0, 0, 1, 0))
     return (sums[batch, right] - sums[batch, left]) / (right - left)[:, None]

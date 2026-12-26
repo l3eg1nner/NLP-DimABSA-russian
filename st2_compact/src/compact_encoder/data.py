@@ -1,4 +1,4 @@
-"""Track A, subtask 2. Все границы заданы в символах исходного текста, правая не включена."""
+"""Track A, subtask 2. All spans are character offsets in the source text, right end exclusive."""
 import json
 import re
 from dataclasses import dataclass
@@ -8,12 +8,13 @@ from pathlib import Path
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
 
 SEED = 143
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
+OUTPUT_DIR = Path(__file__).resolve().parents[2] / "outputs"
 EXTERNAL = ROOT / "external/DimABSA2026"
 DATA = EXTERNAL / "task-dataset/track_a/subtask_2"
 LANGS = ("rus", "ukr", "tat")
 OUTLIER = "24713:3_998"
-# У этих переводов совпадает нормализованный текст с официальным dev или test.
+# The normalised text of these translations coincides with an official dev or test sentence.
 EXCLUDED = {("ukr", "17398:0_697"), ("tat", "20417:24_872")}
 
 
@@ -32,11 +33,11 @@ class Example:
 
 
 def locate(text, aspect, opinion):
-    """Находит ближайшие упоминания аспекта и мнения в тексте."""
+    """Finds the closest pair of aspect and opinion mentions in the text."""
 
     def occurrences(s):
         spans = [m.span() for m in re.finditer(re.escape(s), text, flags=re.IGNORECASE)]
-        # Например, «зал» встречается и в слове «оказался».
+        # For example, "зал" (hall) also occurs inside the word "оказался" (turned out).
         words = [(l, r) for l, r in spans if (not l or not text[l-1].isalnum())
                  and (r == len(text) or not text[r].isalnum())]
         return words or spans
@@ -48,7 +49,7 @@ def locate(text, aspect, opinion):
     options = product(occurrences(aspect), occurrences(opinion))
     pair = min(options, key=distance, default=None)
     if pair is None:
-        raise ValueError(f"В тексте нет пары {aspect!r}, {opinion!r}: {text!r}")
+        raise ValueError(f"Pair {aspect!r}, {opinion!r} not found in the text: {text!r}")
     return pair
 
 
@@ -62,7 +63,7 @@ def read(path, train=False):
             labels = row["Quadruplet" if train else "Triplet"]
             if train and row["ID"] == OUTLIER:
                 continue
-            # Иначе часть настоящих аспектов получит метку O.
+            # Otherwise some of the real aspects would be labelled O.
             if train and any(x[k] == "NULL" for x in labels for k in ("Aspect", "Opinion")):
                 continue
 
@@ -70,14 +71,14 @@ def read(path, train=False):
             for x in labels:
                 v, r = map(float, x["VA"].split("#"))
                 if not (1 <= v <= 9 and 1 <= r <= 9):
-                    raise ValueError(f"Неверный VA, {row['ID']}: {x}")
+                    raise ValueError(f"Invalid VA, {row['ID']}: {x}")
                 pairs.append((x["Aspect"], x["Opinion"], v, r))
 
-            text = row["Text"] if train else row.get("Text", "")  # В submission нет Text
+            text = row["Text"] if train else row.get("Text", "")  # A submission file has no Text field
             rows.append(Example(row["ID"], text, pairs))
 
     if not rows or len({x.id for x in rows}) != len(rows):
-        raise ValueError(f"Пустой файл или повторяющиеся ID: {path}")
+        raise ValueError(f"Empty file or duplicate IDs: {path}")
     return rows
 
 
@@ -87,12 +88,12 @@ def load(lang="rus", split="train"):
 
 
 def normalize(text):
-    """Приводит текст к единому виду только для поиска дублей."""
+    """Normalises the text; used only to find duplicates."""
     return " ".join(re.findall(r"\w+", text.lower().replace("\u0451", "е")))
 
 
 def english():
-    # Здесь самостоятельные отзывы, ID не связаны с русскими. Повтор текста оставляю один раз.
+    # These are independent reviews, their IDs are unrelated to the Russian ones. Repeated texts are kept once.
     rows = {}
     for x in load("eng"):
         rows.setdefault(normalize(x.text), x)
@@ -100,7 +101,7 @@ def english():
 
 
 def groups(rows):
-    """Объединяет в одну группу отзывы с общими предложениями."""
+    """Puts reviews that share a sentence into one group."""
     group = {x.review: x.review for x in rows}
     seen = {}
     for x in rows:

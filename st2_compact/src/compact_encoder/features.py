@@ -1,4 +1,4 @@
-"""Объединяем подтокены в слова на нескольких глубинах энкодера."""
+"""Pools subtokens into words at several encoder depths."""
 from hashlib import sha256
 from itertools import batched
 
@@ -7,7 +7,7 @@ from torch.nn.utils.rnn import pad_sequence
 from transformers import AutoModel, AutoTokenizer, BertTokenizerFast
 from transformers.utils import cached_file
 
-from .data import ROOT
+from .data import OUTPUT_DIR
 from .spans import pool, prepare
 
 NAME = "ai-forever/ruRoberta-large"
@@ -25,7 +25,7 @@ ENCODERS = {
 def tokenizer(encoder="ru"):
     name, revision, _, _ = ENCODERS[encoder]
     if encoder == "bert":
-        # В чекпойнте есть только vocab.txt. Сохраняем регистр имен и названий.
+        # The checkpoint only has vocab.txt. Case of names is preserved.
         vocab = cached_file(name, "vocab.txt", revision=revision)
         return BertTokenizerFast(vocab_file=vocab, do_lower_case=False)
     return AutoTokenizer.from_pretrained(name, revision=revision, use_fast=encoder != "mdeberta")
@@ -44,10 +44,10 @@ def extract(inputs, device, encoder="ru", model=None, pad_id=0):
     order = sorted(range(len(inputs)), key=lambda i: len(inputs[i].ids))
     for ids in batched(order, 32):
         batch = [inputs[i] for i in ids]
-        # У XLM-R индекс 0 соответствует началу текста, у ruRoBERTa -- паддингу.
+        # Index 0 is the start-of-text token in XLM-R and padding in ruRoBERTa.
         seq = pad_sequence([torch.tensor(x.ids) for x in batch], batch_first=True, padding_value=pad_id).to(device)
         if seq.size(1) > 512:
-            raise ValueError("Разбей длинный отзыв на предложения до обработки")
+            raise ValueError("Split long reviews into sentences first")
 
         layers = model(seq, attention_mask=seq.ne(pad_id), output_hidden_states=True).hidden_states
         spans = [(i, l, r) for i, x in enumerate(batch) for l, r in x.pieces]
@@ -65,7 +65,7 @@ def default_device():
 
 
 def inputs(rows, device="cpu", encoder="ru", labeled=False, model=None, tok=None):
-    """Кэшируем только замороженные признаки. Для упакованных весов считаем их заново."""
+    """Caches frozen features only. For quantised weights they are recomputed."""
     if tok is None:
         tok = tokenizer(encoder)
     items = [prepare(tok, x.text, x.spans() if labeled else ()) for x in rows]
@@ -76,7 +76,7 @@ def inputs(rows, device="cpu", encoder="ru", labeled=False, model=None, tok=None
         _, revision, layers, _ = ENCODERS[encoder]
         texts = "\0".join(x.text for x in rows)
         key = sha256((revision + str(layers) + texts).encode()).hexdigest()[:16]
-        path = ROOT / "outputs/features" / f"{encoder}-{key}.pt"
+        path = OUTPUT_DIR / "features" / f"{encoder}-{key}.pt"
         if path.exists():
             vectors = torch.load(path, weights_only=True, map_location="cpu", mmap=True)
         else:

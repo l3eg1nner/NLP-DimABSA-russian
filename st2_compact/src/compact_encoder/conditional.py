@@ -1,4 +1,4 @@
-"""Второй проход по словам. Одно и то же мнение может относиться к разным аспектам."""
+"""Second pass over the words: the same opinion may refer to several aspects."""
 from collections import defaultdict
 from functools import cache
 
@@ -14,18 +14,18 @@ from .spans import decode, pool, prepare, tags
 
 @cache
 def marker_encoder():
-    # Первая загрузка энкодера не должна менять случайные маски обучаемой головы.
+    # The first load of the encoder must not change the random masks of the trainable head.
     with torch.random.fork_rng(devices=[]):
         return tokenizer(), AutoModel.from_pretrained(NAME, revision=REVISION, add_pooling_layer=False)
 
 
 @cache
 def marked(text, left, right):
-    """Повторно кодирует текст с выделенным в скобках аспектом."""
+    """Re-encodes the text with the aspect marked by brackets."""
     tok, encoder = marker_encoder()
     row = prepare(tok, text[:left] + "[" + text[left:right] + "]" + text[right:])
 
-    # Скобки остаются во входе энкодера. В BIO-разметке нужны только исходные слова.
+    # The encoder sees the brackets; BIO labels cover the original words only.
     for bracket in (left, right + 1):
         i = row.offsets.index((bracket, bracket + 1))
         del row.offsets[i], row.pieces[i]
@@ -67,7 +67,7 @@ def loss(model, h, batch):
         a_labels.append(y)
 
         if model.training and model.variant == "jitter":
-            # Пропускаем крайнее слово или захватываем соседнее. Мнение остается прежним.
+            # Drop a boundary word or include a neighbouring one. The opinion stays the same.
             for (l, r), opinions in list(grouped.items()):
                 choices = [(l, r-1)] if r-l > 1 else [(l, r+1), (l-1, r)]
                 for a, b in choices:
@@ -76,7 +76,7 @@ def loss(model, h, batch):
                         break
 
         if model.training and model.variant in ("noise", "jitter") and (y == 0).any():
-            # Ложный аспект, который сама модель считает наиболее правдоподобным.
+            # The false aspect that the model itself considers most likely.
             scores = a_logits[i, :n].detach().softmax(-1)[:, 1]
             j = scores.masked_fill(y.to(h.device) != 0, -1).argmax().item()
             grouped[j, j + 1] = []

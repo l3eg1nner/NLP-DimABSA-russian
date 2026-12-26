@@ -1,4 +1,4 @@
-"""Метрика ST2 без нормализации, диагностика и калибровка только по dev."""
+"""ST2 metric without normalisation, diagnostics and dev-based V/A calibration."""
 import json
 import re
 import subprocess
@@ -17,7 +17,7 @@ def clip(x):
 
 
 def unique(candidates):
-    # Если цитата встречается в тексте дважды, оставляю более уверенный вариант.
+    # If a span occurs twice in the text, the more confident candidate is kept.
     best = {}
     for pair in sorted(candidates, key=lambda x: -x[4]):
         best.setdefault((pair[0].lower(), pair[1].lower()), pair)
@@ -25,12 +25,12 @@ def unique(candidates):
 
 
 def threshold_pairs(ranked, threshold, keep_one):
-    # unique и rank уже упорядочили пары по убыванию уверенности.
+    # unique and rank have already sorted the pairs by decreasing confidence.
     return [p[:4] for i, p in enumerate(ranked) if p[4] >= threshold or (keep_one and i == 0)]
 
 
 def adjust(predictions, shift=0., shift_v=0.):
-    # Поправку вычитаю до округления, как при записи ответа.
+    # The shift is subtracted before rounding, as when the answer is written.
     return [[(a, o, round(clip(v - shift_v), 2), round(clip(r - shift), 2))
              for a, o, v, r in pairs] for pairs in predictions]
 
@@ -40,7 +40,7 @@ def select(predictions, threshold):
 
 
 def matches(row, pred):
-    # Официальный скрипт обнуляет попадание, если в ответе есть дубль.
+    # The official script does not count a hit if the answer contains a duplicate.
     by_key = defaultdict(list)
     for a, o, v, r in pred:
         by_key[a.lower(), o.lower()].append((v, r))
@@ -51,7 +51,7 @@ def matches(row, pred):
 
 
 def counts(rows, predictions):
-    """Считает число эталонных пар, ответов, совпадений и сумму их весов по отзывам."""
+    """Counts gold pairs, predicted pairs, matches and the sum of match weights per review."""
     result = defaultdict(lambda: np.zeros(4))
     for x, pred in zip(rows, predictions, strict=True):
         hits = list(matches(x, pred))
@@ -79,7 +79,7 @@ def diagnose(rows, result):
                for a in found}
     metrics["aspect_f1"] = f1({(i, a) for i, a, _ in gold}, aspects)
 
-    # При заданном аспекте измеряем только качество извлечения мнения.
+    # With gold aspects given, only opinion extraction is measured.
     oracle = {(x.id, a.lower(), o.lower()) for x, pairs in zip(rows, result["oracle"], strict=True)
               for a, o, *_ in pairs}
     metrics["oracle_f1"] = f1(gold, oracle)
@@ -96,7 +96,7 @@ def bootstrap(n):
 
 
 def calibration(dev, pred):
-    """Поправки V и A по точным совпадениям. Бутстрэпим целые отзывы."""
+    """V and A shifts from exact matches. The bootstrap resamples whole reviews."""
     reviews = defaultdict(lambda: np.zeros(3))
     for row, pairs in zip(dev, pred, strict=True):
         totals = reviews[row.review]
@@ -131,5 +131,5 @@ def official(lang, rows, predictions, path):
                                       "-g", str(gold), "-p", str(path)], text=True)
     value = float(re.search(r"cF1: ([\d.]+)", output)[1])
     if abs(value - score(rows, predictions)["cf1"]) > 0.000051:
-        raise ValueError(f"Расхождение с официальным оценщиком\n{output}")
+        raise ValueError(f"Mismatch with the official scorer\n{output}")
     return value

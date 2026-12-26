@@ -1,19 +1,17 @@
-"""Подбор момента остановки на внутренних разбиениях и обучение до выбранной невязки."""
+"""Selects the stopping point on inner splits, then trains to the selected loss value."""
 import json
 from copy import deepcopy
 from dataclasses import replace
 from itertools import batched, combinations
-from pathlib import Path
 
 import numpy as np
 import torch
 
-from .data import EXCLUDED, SEED, english, folds, inner_split, load
+from .data import EXCLUDED, OUTPUT_DIR, SEED, english, folds, inner_split, load
 from .features import ENCODERS, default_device, inputs
 from .metrics import score, select
 from .model import ENGLISH, MULTILINGUAL, RECURRENT, Joint, predict
 
-OUTPUT_DIR = Path(__file__).resolve().parents[1] / "output"
 SEEDS = (SEED, 152, 167)
 BATCH_SIZE = 32
 PATIENCE = 4
@@ -29,7 +27,7 @@ def build_model(variant):
 
 
 def forward(model, rows, data):
-    """Убирает разметку и из примеров, и из признаков перед предсказанием."""
+    """Removes gold labels from both examples and features before prediction."""
     texts = [replace(x, pairs=[]) for x in rows]
     items = [replace(data[x.id], gold={}) for x in rows]
     return predict(model, texts, items)
@@ -49,7 +47,7 @@ def epoch_loss(model, samples, optimizer=None):
             total += loss.item() * len(batch)
 
     if not np.isfinite(total):
-        raise FloatingPointError("Некорректное значение loss")
+        raise FloatingPointError("Non-finite loss")
     return total / len(samples)
 
 
@@ -64,7 +62,7 @@ def translations(device, encoder):
 
 
 def training_samples(rows, data, translations, additional):
-    # Переводы добавляю только для тех ID, которые попали в обучение.
+    # Translations are added only for the IDs in the training part.
     samples = [data[x.id] for x in rows]
     samples.extend(item for x in rows for item in translations.get(x.id, ()))
     samples.extend(additional)
@@ -72,7 +70,7 @@ def training_samples(rows, data, translations, additional):
 
 
 def train(variant, samples, stop_rows, data, seed, device="cpu", target=None, lr=.001):
-    """Останавливается по валидации или по заданной невязке на train."""
+    """Stops on validation or at the given train loss."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     model = build_model(variant).to(device)
@@ -90,7 +88,7 @@ def train(variant, samples, stop_rows, data, seed, device="cpu", target=None, lr
 
         model.eval()
         if use_ema:
-            # Вклад каждой предыдущей эпохи уменьшается вдвое.
+            # The contribution of each previous epoch is halved.
             if epoch == 1:
                 current = deepcopy(model).requires_grad_(False)
             else:
@@ -98,12 +96,12 @@ def train(variant, samples, stop_rows, data, seed, device="cpu", target=None, lr
                     avg.lerp_(param.detach(), .5)
 
         if target is not None:
-            # На внешнем фолде и полном train останавливаюсь по невязке с внутренних фолдов.
+            # On outer folds and on the full train set, stop at the loss found on inner folds.
             if loss <= target:
                 return current, history, epoch
             continue
 
-        # На валидации считаю только тот критерий, по которому выбираю эпоху.
+        # Only the criterion that selects the epoch is computed on validation.
         if model.recurrent:
             pred = select(forward(current, stop_rows, data), .5)
             history[-1]["val_cf1"] = score(stop_rows, pred)["cf1"]
@@ -120,7 +118,7 @@ def train(variant, samples, stop_rows, data, seed, device="cpu", target=None, lr
             model.load_state_dict(weights)
             return model, history, best_epoch
 
-    raise RuntimeError("Обучение не сошлось, проверь кривые и learning rate")
+    raise RuntimeError("Training did not converge, check the curves and the learning rate")
 
 
 def folder(variant, seed=SEED):
@@ -132,7 +130,7 @@ def name(held):
 
 
 def target_loss(variant, held):
-    """Медиана невязок с разбиений, где исключены все фолды из held."""
+    """Median loss over the splits that exclude all folds in held."""
     losses = []
     for other in combinations(range(5), len(held) + 1):
         if set(held) <= set(other):
@@ -143,7 +141,7 @@ def target_loss(variant, held):
 
 
 def pending_runs(variant, seeds, final):
-    # На внутренних разбиениях оцениваю невязку один раз, с основным сидом.
+    # The loss target is estimated once on the inner splits, with the main seed.
     jobs = [(SEED, pair) for pair in combinations(range(5), 2)]
     splits = [(i,) for i in range(5)]
     if final:

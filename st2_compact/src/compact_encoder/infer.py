@@ -1,4 +1,4 @@
-"""Хранение весов ruRoBERTa и предсказание по текстам без доступа к датасету."""
+"""Weight storage and prediction on raw texts without access to the dataset."""
 import argparse
 import json
 from pathlib import Path
@@ -15,7 +15,7 @@ INT4_GROUPS = {"int4": 64, "int4_32": 32, "int4_16": 16}
 
 
 def pack(w, precision):
-    """Квантует матрицы весов, сохраняя смещения и LayerNorm в FP32."""
+    """Quantises weight matrices; biases and LayerNorm stay in FP32."""
     if precision == "fp32" or w.ndim != 2:
         return w
     if precision == "int8":
@@ -24,7 +24,7 @@ def pack(w, precision):
     if precision not in INT4_GROUPS:
         raise ValueError(precision)
 
-    # Масштаб на группу храню в FP16, два кода со сдвигом на 7 в одном байте.
+    # One FP16 scale per group; two codes shifted by 7 are packed into a byte.
     groups = w.reshape(w.size(0), -1, INT4_GROUPS[precision])
     scale = (groups.abs().amax(dim=2) / 7).clamp_min(2**-24).half()
     codes = (groups / scale.float().unsqueeze(2)).round().clamp(-7, 7) + 7
@@ -45,7 +45,7 @@ def restore(value):
 
 def encoder(precision):
     model = AutoModel.from_pretrained(NAME, revision=REVISION, add_pooling_layer=False).eval()
-    # Для оценки и записи в файл использую одни и те же округленные веса.
+    # The same rounded weights are used for evaluation and for the exported file.
     weights = {}
     for key, w in model.state_dict().items():
         weights[key] = pack(w, precision)
@@ -60,7 +60,7 @@ def export(folder, model, state, head, params, shifts, shifts_v):
     model.config.save_pretrained(folder)
     tokenizer().save_pretrained(folder)
 
-    # Обе BIO-головы нужны только при обучении. В ответ идут границы из матриц спанов.
+    # Both BIO heads are needed only in training. Predictions use the span matrices.
     weights = {k: w for k, w in head.state_dict().items() if not k.startswith(("aspect.", "opinion."))}
     torch.save({**state, "head": weights, "variant": head.variant, "params": params,
                 "shifts": shifts, "shifts_v": shifts_v}, folder / "model.pt")
@@ -74,11 +74,11 @@ class Extractor:
         cfg = AutoConfig.from_pretrained(folder, local_files_only=True)
         self.model = AutoModel.from_config(cfg, add_pooling_layer=False).eval()
 
-        # Распаковываю матрицы по одной, чтобы не держать вторую копию энкодера в FP32.
+        # Matrices are unpacked one by one to avoid a second FP32 copy of the encoder.
         for key, tensor in self.model.state_dict().items():
             tensor.copy_(restore(state["encoder"][key]))
 
-        # В первом экспорте layereng еще не было поля variant.
+        # The first export of layereng had no "variant" field.
         self.head = Joint(state.get("variant", "layereng")).eval()
         self.head.aspect = self.head.opinion = None
         self.head.load_state_dict(state["head"])
@@ -87,9 +87,9 @@ class Extractor:
         self.shifts_v = state["shifts_v"]
 
     def __call__(self, texts, lang="rus"):
-        """Возвращает список четверок (аспект, мнение, V, A) для каждого текста."""
+        """Returns a list of (aspect, opinion, V, A) tuples for each text."""
         if isinstance(texts, str):
-            raise TypeError("Передай список предложений")
+            raise TypeError("Pass a list of sentences")
         texts = list(texts)
         rows = [Example(str(i), x, []) for i, x in enumerate(texts) if x.strip(" \t\n\r\u200b\ufeff")]
         answers = [[] for _ in texts]

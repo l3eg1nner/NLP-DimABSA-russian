@@ -1,4 +1,4 @@
-"""Получить только нужные файлы ST2. Существующие файлы не перезаписываем."""
+"""Fetches the ST2 files that are needed and verifies their hashes. Existing files are not overwritten."""
 from hashlib import sha1
 from urllib.request import urlopen
 
@@ -35,11 +35,11 @@ def setup():
             with urlopen(url, timeout=90) as response:
                 data = response.read()
         if sha1(f"blob {len(data)}\0".encode() + data).hexdigest() != expected:
-            raise ValueError(f"Файл отличается от {REVISION}: {path}")
+            raise ValueError(f"File differs from {REVISION}: {path}")
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-    print(f"ST2: проверено {len(FILES)} файлов, {REVISION[:8]}")
+    print(f"ST2: {len(FILES)} files verified, {REVISION[:8]}")
 
 
 if __name__ == "__main__":

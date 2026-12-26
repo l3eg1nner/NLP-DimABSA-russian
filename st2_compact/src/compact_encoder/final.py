@@ -1,4 +1,4 @@
-"""Выбор размера файла на train. Сдвиги V/A по dev, затем официальный test на трех языках."""
+"""Selects the weight format on CV, estimates V/A shifts on dev, runs the official test in three languages."""
 import argparse
 import json
 from datetime import date
@@ -30,7 +30,7 @@ def compare_formats(variant=VARIANT, folder=OUTPUT_DIR):
 
     for mode in ("fp32", "int8", *INT4_GROUPS):
         model, state = encoder(mode)
-        # Размер настоящего файла, включая масштабы и голову. Токенизатор лежит отдельно.
+        # Size of the actual file, including scales and the head. The tokenizer is stored separately.
         with TemporaryDirectory() as tmp:
             export(tmp, model, state, head, params, zeros, zeros.copy())
             size = (Path(tmp) / "model.pt").stat().st_size
@@ -47,13 +47,13 @@ def compare_formats(variant=VARIANT, folder=OUTPUT_DIR):
 
 
 def choose(table):
-    """Выбирает самый маленький файл в пределах допуска по cF1 на CV."""
+    """Selects the smallest file within the CV cF1 tolerance."""
     means = table.groupby("precision_weights")[["cf1", "mb"]].mean()
     eligible = means.cf1 >= means.loc["fp32", "cf1"] - TOLERANCE
     return means.loc[eligible, "mb"].idxmin()
 
 
-def final(mode, variant=VARIANT, folder=OUTPUT_DIR, selection="Минимальный размер в пределах 0.005 от FP32 по CV"):
+def final(mode, variant=VARIANT, folder=OUTPUT_DIR, selection="Smallest size within 0.005 of FP32 on CV"):
     rows = load()
     params = calibrate(variant, rows, folds(rows), logits=True, keep_one=False)
     model, state = encoder(mode)
@@ -104,8 +104,8 @@ if __name__ == "__main__":
     formats = compare_formats(variant, folder)
     selected = choose(formats)
     best = formats.groupby("precision_weights").cf1.mean().idxmax()
-    print("По CV выбрал", best, "по качеству и", selected, "по размеру", flush=True)
+    print("Selected on CV:", best, "by quality,", selected, "by size", flush=True)
     if best != selected:
-        quality = final(best, variant, folder / "quality", "Максимальный средний cF1 по CV")
+        quality = final(best, variant, folder / "quality", "Highest mean CV cF1")
         print(quality.groupby(["lang", "mode"]).cf1.agg(["mean", "std"]).round(4))
     print(final(selected, variant, folder).groupby(["lang", "mode"]).cf1.agg(["mean", "std"]).round(4))

@@ -1,15 +1,14 @@
-"""Инварианты данных, обучения, упаковки и готовых прогнозов."""
+"""Invariants of the data, training, weight packing and saved predictions."""
 import json
 from dataclasses import replace
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
-from zipfile import Path as ZipPath
 
 import numpy as np
 import pandas as pd
 import torch
 
-from st2.src.data import (
+from compact_encoder.data import (
     EXCLUDED,
     LANGS,
     SEED,
@@ -23,13 +22,14 @@ from st2.src.data import (
     normalize,
     read,
 )
-from st2.src.final import VARIANT, choose
-from st2.src.infer import INT4_GROUPS, Extractor, pack, restore
-from st2.src.metrics import adjust, calibration, score, select, unique
-from st2.src.model import RECURRENT, Joint, between
-from st2.src.spans import Sentence, pool, rotate, span_loss
-from st2.src.train import OUTPUT_DIR, PATIENCE, SEEDS, forward, target_loss
-from st2.src.validation import (
+from compact_encoder.final import VARIANT, choose
+from compact_encoder.infer import INT4_GROUPS, Extractor, pack, restore
+from compact_encoder.metrics import adjust, calibration, score, select, unique
+from compact_encoder.model import RECURRENT, Joint, between
+from compact_encoder.recompute import PREDICTIONS, prediction_file
+from compact_encoder.spans import Sentence, pool, rotate, span_loss
+from compact_encoder.train import OUTPUT_DIR, PATIENCE, SEEDS, forward, target_loss
+from compact_encoder.validation import (
     calibrate,
     check_split,
     decode,
@@ -91,7 +91,7 @@ class Checks(TestCase):
     def test_no_labels_during_inference(self):
         row = load()[0]
         item = Sentence([], [], [], {"gold": 1})
-        with patch("st2.src.train.predict") as predict:
+        with patch("compact_encoder.train.predict") as predict:
             forward(None, [row], {row.id: item})
         _, rows, items = predict.call_args.args
         self.assertEqual(rows[0], replace(row, pairs=[]))
@@ -108,7 +108,7 @@ class Checks(TestCase):
         torch.testing.assert_close(rotate(q, pos).norm(dim=-1), q.norm(dim=-1))
 
     def test_between(self):
-        # Соседние и вложенные цитаты не имеют промежутка, в том числе в конце строки.
+        # Adjacent and nested spans have no gap, including at the end of a sentence.
         h = torch.arange(5).view(1, 5, 1)
         a = torch.tensor([[0, 0, 1], [0, 3, 5], [0, 4, 5], [0, 4, 5]])
         o = torch.tensor([[0, 1, 2], [0, 4, 5], [0, 4, 5], [0, 0, 1]])
@@ -169,7 +169,7 @@ class Checks(TestCase):
         self.assertEqual(shifted, [[("чай", "горячий", 9., 1.)]])
 
     def test_va_loss(self):
-        # Если сеть предсказывает центр, ошибка по нормированной V равна 1, по A равна 0.
+        # If the network predicts the centre, the normalised error is 1 for V and 0 for A.
         x = Sentence([], [(0, 3), (4, 8)], [(1, 2), (2, 3)],
                      {((0, 1), (1, 2)): (9., 5.)}, torch.zeros(2, 6, 8))
         losses = []
@@ -182,7 +182,7 @@ class Checks(TestCase):
         self.assertAlmostEqual(losses[0] - losses[1], .5 * (.5 - 1 / 8**.5), places=5)
 
     def test_boundaries(self):
-        # «суп очень вкусный» -- начало и конец аспекта совпадают, у мнения разные.
+        # "суп очень вкусный" (very tasty soup): aspect start and end coincide, opinion ones differ.
         x = Sentence([], [(0, 3), (4, 9), (10, 17)], [(1, 2), (2, 3), (3, 4)],
                      {((0, 1), (1, 3)): (7., 6.)}, torch.zeros(3, 6, 8))
         net = Joint("rope_boundary", width=8).eval()
@@ -231,16 +231,15 @@ class Checks(TestCase):
 
 class Predictions(TestCase):
     def test_report(self):
-        report = OUTPUT_DIR.parent / "report"
-        cv = pd.read_csv(report / "formats.csv")
-        journal = pd.read_csv(report / "test.csv")
-        archive = ZipPath(report / "predictions.zip")
+        experiments = PREDICTIONS.parents[1]
+        cv = pd.read_csv(experiments / "07_weight_quantization/formats.csv")
+        journal = pd.read_csv(PREDICTIONS.parent / "test_scores.csv")
         self.assertFalse(journal.duplicated(["series", "version", "seed", "lang", "mode"]).any())
         for mode in [choose(cv), cv.groupby("precision_weights").cf1.mean().idxmax()]:
             table = journal[journal.version == f"{VARIANT}_logit_{mode}"]
-            self.check_scores(archive / mode, table)
+            self.check_scores(PREDICTIONS / mode, table)
 
-    @skipUnless((OUTPUT_DIR / "test/scores.csv").exists(), "Сначала запусти st2.src.final")
+    @skipUnless((OUTPUT_DIR / "test/scores.csv").exists(), "Needs outputs/ (trained weights): run compact_encoder.final first")
     def test_scores(self):
         for path in OUTPUT_DIR.rglob("scores.csv"):
             self.check_scores(path.parent, pd.read_csv(path))
@@ -255,7 +254,7 @@ class Predictions(TestCase):
             rows = gold[lang]
             citations = []
             for item in group.itertuples():
-                pred = read(out / f"{lang}_{seed}_{item.mode}.jsonl")
+                pred = read(prediction_file(out, lang, seed, item.mode))
                 self.assertEqual([x.id for x in rows], [x.id for x in pred])
                 metrics = score(rows, [x.pairs for x in pred])
                 self.assertAlmostEqual(metrics["cf1"], item.official, places=4)
@@ -266,7 +265,7 @@ class Predictions(TestCase):
             self.assertEqual(citations[0], citations[2])
 
 
-@skipUnless((OUTPUT_DIR / "test/scores.csv").exists(), "Сначала запусти st2.src.final")
+@skipUnless((OUTPUT_DIR / "test/scores.csv").exists(), "Needs outputs/ (trained weights): run compact_encoder.final first")
 class Results(TestCase):
     def test_stopping(self):
         rows = load()
@@ -301,11 +300,11 @@ class Results(TestCase):
     def test_replay(self):
         self.check_formats(OUTPUT_DIR, VARIANT)
 
-    @skipUnless((OUTPUT_DIR / "simple/test/scores.csv").exists(), "Отдельный контроль layereng")
+    @skipUnless((OUTPUT_DIR / "simple/test/scores.csv").exists(), "Needs outputs/simple/: control model layereng")
     def test_simple(self):
         self.check_formats(OUTPUT_DIR / "simple", "layereng")
 
-    @skipUnless((OUTPUT_DIR / "mixed_models/test/scores.csv").exists(), "Отдельный контроль mixedeng")
+    @skipUnless((OUTPUT_DIR / "mixed_models/test/scores.csv").exists(), "Needs outputs/mixed_models/: control model mixedeng")
     def test_mixed(self):
         self.check_formats(OUTPUT_DIR / "mixed_models", "mixedeng")
 
@@ -321,7 +320,7 @@ class Results(TestCase):
         out = folder / "test"
         predictor = Extractor(folder / "model")
         config = json.loads((out / "config.json").read_text())
-        # У пары около порога 0.30 даже порядок суммирования на CPU может изменить ответ.
+        # For a pair near the 0.30 threshold even the CPU summation order can change the answer.
         self.addCleanup(torch.set_num_threads, torch.get_num_threads())
         torch.set_num_threads(config["threads"])
         self.assertEqual(precision, config["precision"])
