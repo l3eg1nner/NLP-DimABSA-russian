@@ -1,5 +1,8 @@
-# Локальное окружение: uv venv --python 3.10 .venv && uv pip install -p .venv -r requirements-dev.txt
+# CPU environment, Python 3.10: voting, evaluation, figures, notebooks, tests
 numpy==2.2.6
-scipy==1.15.3  # нужен только официальному оценщику
+scipy==1.15.3       # required by the official evaluator
 matplotlib==3.10.3  # src/plots.py
+requests==2.32.5    # src/yadisk_store.py
 pytest==8.4.1
+nbformat==5.11.1    # check of the notebooks in the tests
+ipykernel==7.3.0    # analysis notebooks
