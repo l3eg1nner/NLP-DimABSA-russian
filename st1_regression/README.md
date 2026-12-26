@@ -12,7 +12,7 @@ The system is Qwen3-8B with LoRA and a two-output regression head. Three seeds a
 2. **Training.** Smooth L1 loss (beta 0.5), AdamW, learning rates 1e-4 (LoRA) and 1e-3 (head), batch 32, 7 epochs. All ten Track A corpora are used.
 3. **Data preparation.** Repeated annotations of one (sentence, aspect) pair are averaged. One Russian sentence with an invalid arousal of 16.5 and its translations are removed. Training pairs whose review id or exact text also occurs in dev or test are removed: 34,100 → 27,947 pairs. Most of them come from the Chinese laptop and finance corpora, where review ids recur between splits.
 4. **Ensemble.** Predictions of three seeds are averaged. The adapters share one backbone; inference takes three passes.
-5. **VA shift.** For each axis the mean error (prediction − gold) on the two Russian dev sets (165 pairs) is subtracted if it exceeds three standard errors, estimated by a bootstrap over reviews. The constants are about 0.67 for arousal and 0.21 for valence. Mean gold arousal is 6.87 in train and 6.23–6.26 in dev, so models trained on train overestimate it.
+5. **VA shift.** For each axis the mean error (prediction − gold) on the two Russian dev sets (165 pairs) is subtracted if it exceeds three standard errors, estimated by a bootstrap over reviews. The constants are about 0.67 for arousal and 0.21 for valence. Mean gold arousal is 6.87 in train and 6.23–6.26 in dev, so models trained on train overestimate it. Mean gold valence does not differ (6.58 in train, 6.56 in dev): the valence constant corrects a bias of the models.
 
 The model design follows [TeleAI](https://github.com/yanzhou06/SemEval-2026-Task3-subtask1-code). Backbone and data composition were selected by cross-validation on training folds grouped by review.
 
@@ -38,8 +38,8 @@ Intervals are percentile intervals over 4,000 resamples of reviews with fixed mo
 
 Limitations:
 
-- Without the shift the ensembles score about 1.33, worse than both published systems. The advantage depends on dev and test sharing an annotation offset relative to train.
-- The shift hurts negative aspects, which is an effect of the arousal constant. For gold valence below 4 (291 pairs), RMSE_VA of ensemble A rises from 1.537 to 1.679. For valence of 6 and above (1,244 pairs) it falls from 1.113 to 0.918.
+- Without the shift the ensembles score about 1.33, worse than both published systems. The advantage depends on the bias of the models being similar on dev and test.
+- The arousal constant hurts negative aspects, the valence constant helps them. For gold valence below 4 (291 pairs), RMSE_VA of ensemble A is 1.537 without a shift, 1.746 with the arousal shift and 1.679 with both. For valence of 6 and above (1,244 pairs) both shifts lower it from 1.113 to 0.918.
 - The predictions of PAI are not public, so a paired comparison is not possible.
 - The gain is specific to Russian. On the Ukrainian and Tatar translations the ensembles, without a shift, score 1.38/1.37 and 1.68/1.66 (A/B). PAI reports 1.189 and 1.529.
 - Every variant listed here was scored on the test set. The intervals do not account for this.
@@ -57,11 +57,10 @@ Limitations:
 
 ## Reproduce
 
-Python 3.12. All commands run from `st1_regression/`. The official data and scorer are expected in `<repo root>/external/DimABSA2026`:
+Python 3.12. All commands run from `st1_regression/`. The official data and scorer are expected in `<repo root>/external/DimABSA2026`; the clone command is in the [root README](../README.md#quick-start).
 
 ```bash
-git clone https://github.com/DimABSA/DimABSA2026 ../external/DimABSA2026
-git -C ../external/DimABSA2026 checkout --detach bdc93be1224106ae7d3eb95739c02a76ed4ae8a1
+python3.12 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 export PYTHONPATH=src
 ```
