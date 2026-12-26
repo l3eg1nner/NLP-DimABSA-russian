@@ -29,14 +29,3 @@ wandb/
 /research/leaderboard_raw.md
 /research/scripts/
 /CLAUDE.md
-
-# Python checks and ST1 runtime artifacts
-.pytest_cache/
-.rclone.conf
-rclone.conf
-
-# Архивы результатов из Colab: содержимое распаковано в runs/
-/experiments/*/*_results.zip
-/experiments/*/runs/*_results.zip
-
-/AGENTS.md
