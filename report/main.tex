@@ -187,7 +187,7 @@ ST2/ST3 dev & 43 & 48 & 102 & 6.73 & 6.29\\
 ST2/ST3 test & 192 & 630 & 1310 & 5.87 & 6.08\\
 \bottomrule
 \end{tabular}
-\caption{Official splits of the Russian corpus. An instance is a scored aspect in ST1 and a tuple in ST2/ST3. One training tuple with an invalid arousal of 16.5 is excluded from the means.}
+\caption{Official splits of the Russian corpus. An instance is a scored aspect in ST1 and a tuple in ST2/ST3. The training sentence with an invalid arousal of 16.5 is excluded from the means and from training.}
 \label{tab:splits}
 \end{table}
 
@@ -209,7 +209,7 @@ ST2 and ST3 use continuous F1 (higher is better). A predicted tuple counts only 
 where $P$ and $G$ are the predicted and gold tuples and $\sqrt{128}$ is the largest possible distance. This cF1 equals the harmonic mean of continuous precision and recall. We report cF1${}\times100$. All test scores come from the official scorer.
 
 \subsection{Experiment Setup}
-Table~\ref{tab:setup} lists the main settings. Directions 1 and 3 choose models by cross-validation (CV) over train folds grouped by review. Direction~2 keeps the recipe of nchellwig and takes Mistral as its base for its higher published test score. The shift constants of the final systems are about 0.7--1.1 for arousal and 0.2--0.45 for valence.\footnote{For one of the three compact models the valence bias does not pass the three-SE rule and is not corrected.} The test labels are public, and test was scored after most experiments; constants and hyperparameters were taken from prior work or set on cross-validation and dev.
+Table~\ref{tab:setup} lists the main settings. Directions 1 and 3 choose models by cross-validation (CV) over train folds grouped by review. The compact model is the best one on CV, although a variant without word masking scores higher on test (57.52). Direction~2 keeps the recipe of nchellwig and takes Mistral as its base for its higher published test score. The shift constants of the final systems are about 0.7--1.1 for arousal and 0.2--0.45 for valence.\footnote{For one of the three compact models the valence bias does not pass the three-SE rule and is not corrected.} The test labels are public, and test was scored after most experiments; constants and hyperparameters were taken from prior work or set on cross-validation and dev.
 
 \begin{table}[!tbh]
 \centering\footnotesize
@@ -226,7 +226,8 @@ Training data & ten corpora & Russian & Rus., Ukr., Tat., Eng.\\
 Learning rate & $10^{-4}$, head $10^{-3}$ & $2\cdot10^{-4}$ & $10^{-3}$\\
 Batch / epochs & 32 / 7 & 16 / 5 & 32 / early stopping\\
 Runs & 6 seeds, 2 ensembles & 8 adapters & 3 seeds\\
-Training hardware & A100 & L4 (ST2), A100 (ST3) & CPU\\
+Training & A100, 1.5 h per seed & L4 (ST2) and A100 (ST3), 19.5 h & CPU\\
+Inference per input & 3 passes & 120 sampled answers & 1 pass\\
 \bottomrule
 \end{tabular}
 \caption{Main settings of the final systems. All use AdamW.}
@@ -278,7 +279,7 @@ Direction 3 & ruRoBERTa-large, 355M & -- & 56.93 & --\\
  & & & \ci{54.48}{59.23} & \\
 \bottomrule
 \end{tabular}
-\caption{Russian test set. ST1: RMSE$_{VA}$; ST2, ST3: cF1${}\times100$; 95\% intervals in brackets. Published systems are ordered by ST2, where available. $^{*}$The model for ST2 and ST3 is not disclosed. Single: one adapter per subtask, mean of two training seeds.}
+\caption{Russian test set. ST1: RMSE$_{VA}$; ST2, ST3: cF1${}\times100$; 95\% intervals in brackets. Published systems (references in Section~\ref{sec:related}) are ordered by ST2, where available. $^{*}$The model for ST2 and ST3 is not disclosed. Single: one adapter per subtask, mean of two training seeds.}
 \label{tab:main}
 \end{table}
 
@@ -342,7 +343,7 @@ The shift is not equally good for all aspects (Fig.~\ref{fig:polarity}). Positiv
 
 \paragraph{Direction 2.} On ST2 voting and the shifts contribute about equally (3.6 and 3.0 points). The number of trainings matters (Table~\ref{tab:choices}), while doubling the samples of one model does not help. On ST3 eight adapters are hardly better than one, and almost all the gain comes from the shift. The limit there is the category: it is correct for 90.9\% of the matched pairs, and perfect categories would raise the score from 57.38 to 63.01. A frequent error is a drink annotated as \texttt{FOOD\#QUALITY} and predicted as \texttt{DRINKS\#QUALITY}; part of these cases looks like inconsistent annotation. Voting rules that favor longer spans gave no reliable gain on dev and were not used.
 
-\paragraph{Direction 3.} Better span scoring, additional restaurant reviews and careful pair selection close most of the gap to the published LLM systems. In a two-fold comparison, translations of the same sentences added nothing, while independent English restaurant reviews helped most (57.1 to 59.4). The final model keeps the translations because they gave a small gain in an earlier five-fold comparison. The main weakness is long opinions: recall is 70\% for one word, 61\% for two and 22\% for three or more. A wider span search did not improve the final score. The encoder can also be compressed: without 10 of its 24 blocks an earlier version runs 1.6 times faster on CPU and loses 0.6 points on test; storing the final model in 4 bits makes its file six times smaller at almost the same test score.
+\paragraph{Direction 3.} Better span scoring, additional restaurant reviews and careful pair selection close most of the gap to the published LLM systems. In a two-fold comparison, translations of the same sentences added nothing, while independent English restaurant reviews helped most (57.1 to 59.4). The final model keeps the translations because they gave a small gain in an earlier five-fold comparison. The main weakness is long opinions: recall is 70\% for one word, 61\% for two and 22\% for three or more. A wider span search did not improve the final score. The encoder can also be compressed: without 10 of its 24 blocks an earlier version runs 1.6 times faster on CPU and loses 0.6 points on test; storing the final model in 4 bits reduces its file from 1420 to 225~MB at almost the same test score (56.79 against 56.93), although the weights are expanded to FP32 at inference.
 
 \begin{table}[!tbh]
 \centering\footnotesize
