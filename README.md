@@ -6,6 +6,8 @@ Course project on the Russian corpus of [SemEval-2026 Task 3 (DimABSA)](https://
 
 **Report: [report/report.pdf](report/report.pdf)**
 
+**Demo: [dmitrys-01-dimabsa-team-ru.hf.space](https://dmitrys-01-dimabsa-team-ru.hf.space)** (in Russian). The compact ST2 encoder runs live on any review text; for the two large systems, which need a GPU, the demo shows stored predictions for selected test sentences.
+
 ## Task
 
 DimABSA replaces polarity labels with two scores from 1 to 9: valence (V, negative to positive) and arousal (A, calm to excited).
@@ -90,7 +92,7 @@ Each direction contains `src/`, `tests/`, requirements files and `experiments/NN
 
 ## Data, weights and license
 
-The DimABSA data may be used for research only and must not be redistributed, so the repository contains no corpus files. Prediction files hold sentence ids, extracted spans and scores. Model weights are not stored in git; they are to be published on Hugging Face.
+The DimABSA data may be used for research only and must not be redistributed, so the repository contains no corpus files. Prediction files hold sentence ids, extracted spans and scores. Model weights are not stored in git.
 
 The code is released under the [MIT License](LICENSE). The license does not cover the DimABSA data or the corpus excerpts (example sentences, extracted spans, aspect terms) in prediction files, notebooks and documents. These remain under the terms of the DimABSA organizers: research use only, no redistribution. Base models keep their own licenses.
 

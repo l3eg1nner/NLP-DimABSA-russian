@@ -6,11 +6,13 @@ Subtask 2 of DimABSA (SemEval-2026 Task 3), Russian restaurant reviews. The inpu
 
 This direction tests how far a single frozen encoder with a small trainable head can go. The system has 354.9M parameters, of which 546,291 are trained, and processes a sentence in one pass. On the Russian test (630 sentences, 1,310 pairs) it reaches **56.93 ± 0.52 cF1** (mean ± SD of three single models), 95% CI over reviews [54.48, 59.23]. This is 1 point below the best published result.
 
+**Demo:** [dmitrys-01-dimabsa-team-ru.hf.space](https://dmitrys-01-dimabsa-team-ru.hf.space) (in Russian) runs the compact model on any review text of up to 600 characters.
+
 ## Method
 
 1. **Features.** Frozen [ruRoBERTa-large](https://huggingface.co/ai-forever/ruRoberta-large). Subtokens of layers 6, 10, 14, 18, 21 and 24 are averaged into words and combined with trained layer weights.
 2. **Head.** Projection to 192 features and a BiLSTM. Two span matrices with rotary positions (RoPE) score all (first word, last word) pairs for aspects and opinions. An MLP scores aspect-opinion links, a linear layer predicts VA. BIO tagging is an auxiliary loss, and the VA loss is the Euclidean distance used by the metric.
-3. **Training.** Russian train data, its Ukrainian and Tatar translations, and 1,243 English restaurant sentences. Whole layers (p = 0.25) and whole words (p = 0.1) are masked. Weights are averaged over epochs (EMA). In code this variant is called `botheng`.
+3. **Training.** Russian train data, its Ukrainian and Tatar translations (without two that coincide with dev or test sentences), and 1,243 English restaurant sentences. Whole layers (p = 0.25) and whole words (p = 0.1) are masked. Weights are averaged over epochs (EMA). In code this variant is called `botheng`.
 4. **Pair selection.** Logistic regression over the logits of the aspect, opinion and link scores, competing spans and distance, fitted on out-of-fold predictions. Threshold 0.30; an empty answer is allowed.
 5. **VA shift.** The mean signed error of V and A on exactly matched dev pairs is subtracted if it exceeds three standard errors. It is estimated per seed and language and does not change the spans. For seed 143 on Russian the valence error does not pass this rule, so only arousal is corrected.
 
@@ -90,7 +92,7 @@ OMP_NUM_THREADS=5 MKL_NUM_THREADS=5 python -m compact_encoder.final
 python -m compact_encoder.infer outputs/model "Суп холодный, а пирог вкусный." --lang rus
 ```
 
-Model weights are not stored in git; they are to be published on Hugging Face.
+Model weights are not stored in git.
 
 ## Layout
 
