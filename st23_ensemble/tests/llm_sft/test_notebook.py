@@ -65,7 +65,7 @@ def test_config_cell_matches_run_config(cells, exp):
     full = RunConfig(yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"], **model)
     smoke = RunConfig(smoke_test=True, yadisk_dir=ns["YADISK_DIR"], **ns["CONFIG"], **model)
     assert ns["YADISK_DIR"] == "nlp-project-DimABSA" and full.remote_root.startswith(f"nlp-project-DimABSA/{DISK_DIR[exp]}/")
-    assert ns["REPO_DIR"] == "/content/nlp-project-DimABSA" and ns["REPO_URL"].endswith("/nlp-project-DimABSA.git")
+    assert ns["REPO_DIR"] == "/content/nlp-project-DimABSA" and ns["REPO_URL"].endswith("/NLP-DimABSA-russian.git")
     assert full.run_name != smoke.run_name
     # The smoke test deletes the previous adapter and trains again, so it always needs space for checkpoints.
     assert smoke.disk_need_bytes(has_adapter=True) == smoke.disk_need_bytes()
