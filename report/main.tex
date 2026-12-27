@@ -33,6 +33,8 @@
 \author{Ilya Peganov \and Dmitry Sorochan \and Arnak Hovsepyan}
 \date{December 2026}
 
+\hypersetup{pdftitle={Dimensional Aspect-Based Sentiment Analysis of Russian Restaurant Reviews}, pdfauthor={Ilya Peganov, Dmitry Sorochan, Arnak Hovsepyan}}
+
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -226,7 +228,7 @@ Training data & ten corpora & Russian & Rus., Ukr., Tat., Eng.\\
 Learning rate & $10^{-4}$, head $10^{-3}$ & $2\cdot10^{-4}$ & $10^{-3}$\\
 Batch / epochs & 32 / 7 & 16 / 5 & 32 / early stopping\\
 Runs & 6 seeds, 2 ensembles & 8 adapters & 3 seeds\\
-Training & A100, 1.5 h per seed & L4 (ST2) and A100 (ST3), 19.5 h & CPU\\
+Training & A100, 1.5 h per seed & per adapter: L4, 3.9 h (ST2); A100, 1.0 h (ST3) & CPU\\
 Inference per input & 3 passes & 120 sampled answers & 1 pass\\
 \bottomrule
 \end{tabular}

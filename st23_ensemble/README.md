@@ -85,7 +85,7 @@ git -C ../external/nchellwig-dimabsa checkout 069f626bcff409f58dde23fd252237aa9c
 
 Tests of training, answer generation and prompts (`tests/llm_sft/`) also need `torch`, `transformers` and `peft`, which are not in `requirements.txt`; without them these tests are skipped. Tests of process supervision need Linux (`/proc`, `prctl`) and are skipped on other systems.
 
-**Full training** runs in Google Colab: `train_and_generate.ipynb` in [02](experiments/02_reproduce_mistral_st2/train_and_generate.ipynb), [03](experiments/03_mistral_gemma_train_only_st2/train_and_generate.ipynb) and [05](experiments/05_mistral_gemma_ensemble_st3/train_and_generate.ipynb). The notebooks install `requirements-train.txt` and save checkpoints to Yandex Disk with the token from the Colab secret `YANDEX_DISK_TOKEN`. The eight trainings took 19.5 GPU-hours (15.6 on L4, 3.9 on A100 40 GB), sampling not included. The adapters are not stored in git.
+**Full training** runs in Google Colab: `train_and_generate.ipynb` in [02](experiments/02_reproduce_mistral_st2/train_and_generate.ipynb), [03](experiments/03_mistral_gemma_train_only_st2/train_and_generate.ipynb) and [05](experiments/05_mistral_gemma_ensemble_st3/train_and_generate.ipynb). The notebooks install `requirements-train.txt` and save checkpoints to Yandex Disk with the token from the Colab secret `YANDEX_DISK_TOKEN`. The four ST2 trainings took 15.6 h on L4 and the four ST3 trainings 3.9 h on A100 40 GB, sampling not included. The adapters are not stored in git.
 
 ## Layout
 
