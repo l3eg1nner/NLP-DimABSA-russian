@@ -83,9 +83,9 @@ Experiments 01 (`run.py`, about 17 minutes), 02 and 03 (`analysis.py`) and some 
 git -C ../external/nchellwig-dimabsa checkout 069f626bcff409f58dde23fd252237aa9cf27255
 ```
 
-Tests of training, answer generation and prompts (`tests/llm_sft/`) also need `torch`, `transformers` and `peft`, which are not in `requirements.txt`; without them these tests are skipped.
+Tests of training, answer generation and prompts (`tests/llm_sft/`) also need `torch`, `transformers` and `peft`, which are not in `requirements.txt`; without them these tests are skipped. Tests of process supervision need Linux (`/proc`, `prctl`) and are skipped on other systems.
 
-**Full training** runs in Google Colab: `train_and_generate.ipynb` in [02](experiments/02_reproduce_mistral_st2/train_and_generate.ipynb), [03](experiments/03_mistral_gemma_train_only_st2/train_and_generate.ipynb) and [05](experiments/05_mistral_gemma_ensemble_st3/train_and_generate.ipynb). The notebooks install `requirements-train.txt` and save checkpoints to Yandex Disk with the token from the Colab secret `YANDEX_DISK_TOKEN`. The eight trainings took 19.5 GPU-hours (15.6 on L4, 3.9 on A100 40 GB), sampling not included. The adapters are to be published on Hugging Face.
+**Full training** runs in Google Colab: `train_and_generate.ipynb` in [02](experiments/02_reproduce_mistral_st2/train_and_generate.ipynb), [03](experiments/03_mistral_gemma_train_only_st2/train_and_generate.ipynb) and [05](experiments/05_mistral_gemma_ensemble_st3/train_and_generate.ipynb). The notebooks install `requirements-train.txt` and save checkpoints to Yandex Disk with the token from the Colab secret `YANDEX_DISK_TOKEN`. The eight trainings took 19.5 GPU-hours (15.6 on L4, 3.9 on A100 40 GB), sampling not included. The adapters are not stored in git.
 
 ## Layout
 

@@ -70,6 +70,7 @@ def test_missing_yandex_access_stops_before_training(file, failure, monkeypatch)
     assert calls == (["YANDEX_DISK_TOKEN"] if failure == "secret" else ["YANDEX_DISK_TOKEN", "probe"])
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="llm_sft.supervise uses /proc and prctl, Linux only")
 def test_supervisor_runs_the_module_and_uploads_a_log_without_the_token(tmp_path):
     from directory_disk import DirectoryDisk
     from llm_sft import runner

@@ -7,6 +7,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 
 @pytest.fixture
+def linux():
+    if sys.platform != "linux":
+        pytest.skip("llm_sft.supervise uses /proc and prctl, Linux only")
+
+
+@pytest.fixture
 def disk():
     pytest.importorskip("requests")
     from fake_yadisk import FakeDisk

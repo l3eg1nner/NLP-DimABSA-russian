@@ -192,8 +192,9 @@ def test_dev_then_test_end_to_end(make, official):
             run.main(["test", *args])
         f.write_bytes(before)
     run.main(["test", *args])
-    answers = next((Path(json.loads((folder / "config.json").read_text())["sources"]["2"]["runs_dir"])).glob("*/parsed_answers_test.jsonl"))
-    answers.write_bytes(b"x\n" * 1440)
+    runs = Path(json.loads((folder / "config.json").read_text())["sources"]["2"]["runs_dir"])
+    answers = min(runs.glob("*/parsed_answers_test.jsonl"))
+    answers.write_bytes(b"x\n" * answers.read_bytes().count(b"\n"))  # the number of answers depends on the model
     with pytest.raises(SystemExit, match="the runs"):
         run.main(["test", *args])
 

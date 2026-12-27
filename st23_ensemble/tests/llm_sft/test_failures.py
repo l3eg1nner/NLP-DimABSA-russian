@@ -555,6 +555,7 @@ def stage(tmp_path, monkeypatch):
     return start
 
 
+@pytest.mark.usefixtures("linux")
 @pytest.mark.parametrize("new_session", [False, True])
 def test_stopped_cell_kills_whole_tree(stage, new_session):
     def stop(pid):
@@ -570,6 +571,7 @@ def test_stopped_cell_kills_whole_tree(stage, new_session):
         other.wait()
 
 
+@pytest.mark.usefixtures("linux")
 def test_dead_main_process_does_not_hang_reading(stage):
     """The main process is killed while its descendant keeps stdout open, like EngineCore."""
     t = time.time()
@@ -578,12 +580,14 @@ def test_dead_main_process_does_not_hang_reading(stage):
     assert time.time() - t < 30 and not alive(pid)
 
 
+@pytest.mark.usefixtures("linux")
 def test_normal_exit_leaves_no_children(stage):
     t = time.time()
     pid, error = stage("")
     assert error is None and not alive(pid) and time.time() - t < 30
 
 
+@pytest.mark.usefixtures("linux")
 def test_killed_kernel_takes_stage_down(tmp_path):
     """Kernel restart: the stage runs in its own session but must end together with the kernel."""
     (tmp_path / "stage_mod.py").write_text(SPAWN % False + "time.sleep(60)\n")
@@ -597,12 +601,14 @@ def test_killed_kernel_takes_stage_down(tmp_path):
     wait_for(lambda: not alive(pid), 25)
 
 
+@pytest.mark.usefixtures("linux")
 def test_error_text_contains_reason(tmp_path):
     (tmp_path / "bad_mod.py").write_text("raise RuntimeError('Run the cell again')\n")
     with pytest.raises(RuntimeError, match="RuntimeError: Run the cell again"):
         runner.run_stage(sys.executable, tmp_path, "bad_mod", RunConfig(work_dir=str(tmp_path / "runs")))
 
 
+@pytest.mark.usefixtures("linux")
 def test_out_of_memory_is_found_far_from_the_end(tmp_path):
     (tmp_path / "bad_mod.py").write_text("print('torch.OutOfMemoryError: CUDA out of memory')\n"
                                          "print('traceback\\n' * 100)\nraise RuntimeError('Engine core failed')\n")

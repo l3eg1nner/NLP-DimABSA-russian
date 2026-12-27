@@ -78,11 +78,13 @@ python -m pytest tests
 jupyter execute --output /tmp/analysis_06.ipynb experiments/06_arousal_valence_calibration/analysis.ipynb
 ```
 
-`tests/test_training.py` checks training, resuming and the full protocol on a tiny random model. It is skipped unless `torch` (a CPU build is enough) and `requirements-train.txt` are installed. The full suite takes about 5 minutes.
+The shift constants are read from [selection.json](experiments/06_arousal_valence_calibration/runs/qwen_rus-restaurant_st1_arousal_valence/selection.json) and are not re-estimated: model outputs for the second dev set (84 of the 165 pairs) are not included in the repository, only the constants fitted with them. The bias on the first dev set (81 pairs) can be recomputed from the saved `dev_raw.jsonl` files.
+
+`tests/test_training.py` checks training, resuming and the full protocol on a tiny random model. It is skipped unless `torch` (a CPU build is enough) and `requirements-train.txt` are installed. The full suite takes about 5 minutes. The test of the stage supervisor needs Linux (`/proc`, `prctl`) and is skipped on other systems.
 
 **Full training.** Run `experiments/NN_*/notebook.ipynb` in Google Colab in the order 01–06. Experiments 01 and 03–05 need a GPU, 02 and 06 a CPU. Checkpoints and results are stored on Yandex Disk, which requires the Colab secret `YANDEX_DISK_TOKEN`. Recorded training time: 7.6 h on L4 for experiment 01; 6.3, 2.7 and about 8.7 h on A100 for 03, 04 and 05 (1.5 h per final model).
 
-Adapter weights are not stored in git; they are to be published on Hugging Face. Their checksums are in [adapters.json](experiments/05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/adapters.json).
+Adapter weights are not stored in git; their checksums are in [adapters.json](experiments/05_final_ensemble/runs/qwen_rus-restaurant_st1_ensemble_seeds42-47/adapters.json).
 
 ## Layout
 

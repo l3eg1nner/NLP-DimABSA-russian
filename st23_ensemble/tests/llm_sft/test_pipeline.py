@@ -133,6 +133,7 @@ def test_smoke_path(cfg, store, disk, monkeypatch, capsys):
     assert not any(TOKEN.encode() in data for data in disk.files.values())
 
 
+@pytest.mark.usefixtures("linux")
 def test_run_stage_hides_token_and_reports_errors(tmp_path, store, disk, capsys):
     (tmp_path / "stage_mod.py").write_text(
         "import os, sys\nt = os.environ['YANDEX_DISK_TOKEN']\nprint('token', t)\nraise RuntimeError('CUDA out of memory ' + t)\n")

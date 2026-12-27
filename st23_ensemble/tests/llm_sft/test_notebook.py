@@ -221,6 +221,7 @@ def test_commit_is_recorded_and_broken_git_is_ignored(colab):
     assert colab.ns["version"]["git_commit"] is None
 
 
+@pytest.mark.usefixtures("linux")
 def test_checks_and_code_copy_in_archive(colab, disk, tmp_path, monkeypatch, capsys):
     """GPU and Yandex Disk cells, then a stage: a copy of its code and the hash go to the run folder and to the archive."""
     smi = tmp_path / "bin" / "nvidia-smi"
