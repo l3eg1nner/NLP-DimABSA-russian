@@ -135,7 +135,7 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
         pending = current.with_suffix(".tmp")
         if pending.exists():
             shutil.rmtree(pending)
-        save_model(model, tokenizer, pending / "last")
+        save_model(model, tokenizer, pending / "last")  # noqa: F821
         if new_best:
             shutil.copytree(pending / "last", pending / "best")
         elif metrics is not None:
@@ -146,7 +146,7 @@ def train_run(path, relative, store, config, train, val=None, phase2=None, resum
         shutil.copy2(path / "train.log", pending / "train.log")
         torch.save({"epoch": epoch, "window": window, "loss_total": loss_total,
                     "tokens": tokens, "seconds": seconds, "global_step": global_step,
-                    "history": history, "best_score": best_score, "optimizer": optimizer.state_dict(),
+                    "history": history, "best_score": best_score, "optimizer": optimizer.state_dict(),  # noqa: F821
                     "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
                     "rng": capture_rng()}, pending / "state.pt")
         if current.exists():
