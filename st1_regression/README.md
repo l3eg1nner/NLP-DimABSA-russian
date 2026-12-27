@@ -75,7 +75,7 @@ Tests, and the analysis notebook of any experiment:
 
 ```bash
 python -m pytest tests
-jupyter execute --inplace experiments/06_arousal_valence_calibration/analysis.ipynb
+jupyter execute --output /tmp/analysis_06.ipynb experiments/06_arousal_valence_calibration/analysis.ipynb
 ```
 
 `tests/test_training.py` checks training, resuming and the full protocol on a tiny random model. It is skipped unless `torch` (a CPU build is enough) and `requirements-train.txt` are installed. The full suite takes about 5 minutes.

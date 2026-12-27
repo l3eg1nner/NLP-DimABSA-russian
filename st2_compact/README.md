@@ -12,7 +12,7 @@ This direction tests how far a single frozen encoder with a small trainable head
 2. **Head.** Projection to 192 features and a BiLSTM. Two span matrices with rotary positions (RoPE) score all (first word, last word) pairs for aspects and opinions. An MLP scores aspect-opinion links, a linear layer predicts VA. BIO tagging is an auxiliary loss, and the VA loss is the Euclidean distance used by the metric.
 3. **Training.** Russian train data, its Ukrainian and Tatar translations, and 1,243 English restaurant sentences. Whole layers (p = 0.25) and whole words (p = 0.1) are masked. Weights are averaged over epochs (EMA). In code this variant is called `botheng`.
 4. **Pair selection.** Logistic regression over the logits of the aspect, opinion and link scores, competing spans and distance, fitted on out-of-fold predictions. Threshold 0.30; an empty answer is allowed.
-5. **VA shift.** The mean signed error of V and A on exactly matched dev pairs is subtracted if it exceeds three standard errors. It is estimated per seed and language and does not change the spans.
+5. **VA shift.** The mean signed error of V and A on exactly matched dev pairs is subtracted if it exceeds three standard errors. It is estimated per seed and language and does not change the spans. For seed 143 on Russian the valence error does not pass this rule, so only arousal is corrected.
 
 Model choices are based on five folds grouped by review, with seeds 143, 152 and 167.
 
@@ -25,7 +25,7 @@ Model choices are based on five folds grouped by review, with seeds 143, 152 and
 | **This work, FP32** | **354.9M** | **56.93 ± 0.52** |
 | This work, 4-bit weight file | 354.9M | 56.79 ± 0.69 |
 | nchellwig, Gemma-3, 15 samples | 27B | 56.40 |
-| Habib, three encoders | about 0.8B (estimate) | 54.92 |
+| Habib, three encoders | not stated | 54.92 |
 
 Contribution of the main steps on cross-validation, without the VA shift:
 
@@ -76,7 +76,7 @@ export PYTHONPATH=src
 python -m compact_encoder.setup
 python -m compact_encoder.recompute
 python -m unittest discover -s tests
-jupyter nbconvert --to notebook --execute --inplace experiments/08_final_test/08_final_test.ipynb
+jupyter nbconvert --to notebook --execute --output-dir /tmp experiments/08_final_test/08_final_test.ipynb
 ```
 
 Notebooks 00, 07 and 08 run without weights. Notebooks 01-06 keep their recorded outputs: running them trains the missing models. Six tests need trained weights and are skipped without them.

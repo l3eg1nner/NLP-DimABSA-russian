@@ -71,6 +71,9 @@ Then one command per direction, each with its own environment:
 
 Tests, notebooks and full training are described in the README of each direction.
 
+The report is built with TeX Live: `cd report && latexmk -pdf main.tex` writes `main.pdf`; `report.pdf` is a copy of it.
+Figure 2 is redrawn from saved predictions in the environment of direction 1 (the tracked figure files are overwritten): `st1_regression/.venv/bin/python report/figures/va_by_polarity.py st1_regression st23_ensemble st2_compact external/DimABSA2026`.
+
 ## Repository structure
 
 ```

@@ -22,7 +22,7 @@ Russian test set, 630 sentences, 1,310 tuples. cF1 × 100, official evaluator, 9
 |---|---|---|
 | PAI, best published result | 57.93 | 55.99 |
 | PALI, second on ST3 | – | 54.96 |
-| Published Mistral-24B (nchellwig), the starting point | 57.45 | 52.87 |
+| nchellwig (Hellwig et al., 2026), Mistral-24B, the starting point | 57.45 | 52.87 |
 | One Mistral-24B, both shifts (mean of two seeds) | 59.33 [56.57; 62.03] | 56.88 [54.03; 59.70] |
 | Ensemble, arousal shift only | 61.97 [59.24; 64.63] | 56.37 [53.56; 59.18] |
 | **Ensemble, both shifts** | **63.05 [60.21; 65.77]** | **57.38 [54.47; 60.28]** |
@@ -82,6 +82,8 @@ Experiments 01 (`run.py`, about 17 minutes), 02 and 03 (`analysis.py`) and some 
 [ -d ../external/nchellwig-dimabsa ] || git clone https://github.com/NilsHellwig/nchellwig-dimabsa ../external/nchellwig-dimabsa
 git -C ../external/nchellwig-dimabsa checkout 069f626bcff409f58dde23fd252237aa9cf27255
 ```
+
+Tests of training, answer generation and prompts (`tests/llm_sft/`) also need `torch`, `transformers` and `peft`, which are not in `requirements.txt`; without them these tests are skipped.
 
 **Full training** runs in Google Colab: `train_and_generate.ipynb` in [02](experiments/02_reproduce_mistral_st2/train_and_generate.ipynb), [03](experiments/03_mistral_gemma_train_only_st2/train_and_generate.ipynb) and [05](experiments/05_mistral_gemma_ensemble_st3/train_and_generate.ipynb). The notebooks install `requirements-train.txt` and save checkpoints to Yandex Disk with the token from the Colab secret `YANDEX_DISK_TOKEN`. The eight trainings took 19.5 GPU-hours (15.6 on L4, 3.9 on A100 40 GB), sampling not included. The adapters are to be published on Hugging Face.
 
