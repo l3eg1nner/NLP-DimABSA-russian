@@ -14,7 +14,7 @@
 
 - The ST2 score grows with the number of trainings and saturates: 60.85 with two models, 61.48 with four, 61.74 with six, 61.97 with eight (averages over all balanced combinations).
 - With equal numbers of votes, replacing half of the ST2 models by ST3 models changes nothing: +0.08 [−0.69; +0.87].
-- On ST3 the category is correct for 90.9% of the matched pairs. Perfect categories would give 61.92.
+- On ST3 the category is correct for 90.9% of the matched pairs. Perfect categories would give 61.92 (63.01 after the valence shift of experiment 07).
 - The vote share ranks pairs well: 87% are correct with 111–120 votes, 40% with 61–70.
 
 **Takeaway.** More trainings help on ST2. ST3 is limited by the category.

@@ -71,3 +71,11 @@ Test pairs matched with gold. Error: mean of prediction − gold; VA quality: 1 
 | ST3, Mistral + Gemma pair (05) (M0t+G0t) | < 5 | 169 | -0.221 → -0.629 | -0.525 → -0.525 | 0.9148 → 0.8956 |
 | ST3, Mistral + Gemma pair (05) (M1t+G1t) | ≥ 5 | 568 | +0.746 → +0.341 | +0.002 → +0.002 | 0.9192 → 0.9466 |
 | ST3, Mistral + Gemma pair (05) (M1t+G1t) | < 5 | 170 | -0.182 → -0.588 | -0.450 → -0.450 | 0.9192 → 0.9010 |
+
+## Upper bound with perfect categories (diagnostic, not used for selection)
+
+Both shifts; the category of every matched (aspect, opinion) pair is replaced by the gold one. Stored in `upper_bound.json`.
+
+| Predictions | cF1 | cF1, perfect categories |
+|---|---|---|
+| `test_st3_all_va_shifted` | 57.38 | 63.01 |

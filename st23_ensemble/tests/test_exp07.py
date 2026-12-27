@@ -142,7 +142,7 @@ def test_dev_then_test_end_to_end(make, official):
     assert [f.name for f in out.iterdir()] == ["decisions.json"]
     run.main(["test", *args])
     first = {f.relative_to(out).as_posix(): f.read_bytes() for f in out.rglob("*") if f.is_file()}
-    assert set(first) == {"decisions.json", "metrics.json", "report.md", "predictions/test_st2_all_va_shifted.jsonl",
+    assert set(first) == {"decisions.json", "metrics.json", "upper_bound.json", "report.md", "predictions/test_st2_all_va_shifted.jsonl",
                           "predictions/test_st3_all_va_shifted.jsonl"}
     d, m = json.loads(first["decisions.json"]), json.loads(first["metrics.json"])
     old = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))["test"]["groups"]
@@ -159,6 +159,10 @@ def test_dev_then_test_end_to_end(make, official):
         assert fast_cf1(saved, gold) == pytest.approx(m["test"]["groups"][f"st{s}_all"]["variants"]["both"]["cF1"], abs=1e-7)
     for x in m["diagnostics_not_for_selection"]["polarity"].values():
         assert all(x["both"][k]["arousal_error"] == x["arousal"][k]["arousal_error"] for k in ("positive", "negative"))
+    bound = json.loads(first["upper_bound.json"])
+    assert set(bound) == {"test_st3_all_va_shifted"}
+    x = bound["test_st3_all_va_shifted"]
+    assert x["cF1"] == m["test"]["groups"]["st3_all"]["variants"]["both"]["cF1"] <= x["cF1_perfect_category"] <= 1
     assert "| Arousal only |" in first["report.md"].decode()
 
     run.main(["dev", *args])
