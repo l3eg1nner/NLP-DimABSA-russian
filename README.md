@@ -2,6 +2,8 @@
 
 Course project on the Russian corpus of [SemEval-2026 Task 3 (DimABSA)](https://github.com/DimABSA/DimABSA2026). Three systems are studied: an 8B language model that scores given aspects, an ensemble of 24B and 27B models that extracts sentiment tuples, and a frozen 355M encoder with a small trained head for the same extraction task. The first two score higher than the best published results on all three subtasks; the compact encoder is one point below the best published result on ST2.
 
+**Authors:** Ilya Peganov, Dmitry Sorochan, Arnak Hovsepyan
+
 **Report: [report/report.pdf](report/report.pdf)**
 
 ## Task
@@ -81,13 +83,16 @@ report/            report (PDF, LaTeX source, figures)
 st1_regression/    direction 1
 st23_ensemble/     direction 2
 st2_compact/       direction 3
+LICENSE            MIT License, code only
 ```
 
 Each direction contains `src/`, `tests/`, requirements files and `experiments/NN_name/`, one folder per experiment with a short README, configuration, metrics and predictions. Experiments with negative results are included.
 
-## Data and weights
+## Data, weights and license
 
 The DimABSA data may be used for research only and must not be redistributed, so the repository contains no corpus files. Prediction files hold sentence ids, extracted spans and scores. Model weights are not stored in git; they are to be published on Hugging Face.
+
+The code is released under the [MIT License](LICENSE). The license does not cover the DimABSA data or the corpus excerpts (example sentences, extracted spans, aspect terms) in prediction files, notebooks and documents. These remain under the terms of the DimABSA organizers: research use only, no redistribution. Base models keep their own licenses.
 
 ## References
 
