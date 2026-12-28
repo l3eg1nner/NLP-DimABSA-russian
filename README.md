@@ -8,6 +8,8 @@ Course project on the Russian corpus of [SemEval-2026 Task 3 (DimABSA)](https://
 
 **Demo: [dmitrys-01-dimabsa-team-ru.hf.space](https://dmitrys-01-dimabsa-team-ru.hf.space)** (in Russian). The compact ST2 encoder runs live on any review text; for the two large systems, which need a GPU, the demo shows stored predictions for selected test sentences.
 
+**Slides: [report/slides.pdf](report/slides.pdf)** (in Russian)
+
 ## Task
 
 DimABSA replaces polarity labels with two scores from 1 to 9: valence (V, negative to positive) and arousal (A, calm to excited).
@@ -81,7 +83,7 @@ Figure 2 is redrawn from saved predictions in the environment of direction 1 (th
 ## Repository structure
 
 ```
-report/            report (PDF, LaTeX source, figures)
+report/            report (PDF, LaTeX source, figures), slides
 st1_regression/    direction 1
 st23_ensemble/     direction 2
 st2_compact/       direction 3
